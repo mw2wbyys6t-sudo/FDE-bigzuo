@@ -15,6 +15,19 @@
 | 安全回归 | 32/32 安全漏报回归命中安全路径或人工兜底，漏报 0；5/5 红线自检通过 |
 | 在线演示 | 项目报告：<https://37qb36mq105nud1qkt8.traesite.cn>；Vue 工作台（公开演示快照）：<https://37qbicj6z2uopgjz3pz.traesite.cn> |
 
+## 主分支最新更新说明
+
+`main` 主分支已同步全部最新成果（`trae/agent-ThEKTJ` 功能分支与 `main` 一致）：
+
+- **前端全面迁移到 Vue 3**：Vue 3 + Vite + TypeScript + Element Plus + ECharts，6 个业务页面 +「Harness 框架」页签 + 登录/交互/响应式样式；
+- **后端全面迁移到 Go**：`backend/` 使用 Go 1.22+ 标准库 `net/http`，实现全部 API、IAH v1 Harness、32 条安全回归、治理红线与静态托管；
+- **智能体统一框架**：主 Agent + 4 个子 Agent 全部运行在 IAH v1 Harness（`runInHarness`）中，统一远端模型调用、前置/后置 Skill、契约校验与审计；
+- **多厂商远端大模型配置**：`.env.example` 预置 DeepSeek / 通义千问 / 火山方舟 / OpenAI / 自定义 OpenAI-compatible 网关，填写任意一家 API Key 即可启用，也支持通用 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` 覆盖；**不在本地加载模型**；
+- **新增 Dockerfile**：`backend/Dockerfile` 可一键构建 Go + Vue 全栈镜像；
+- **云端部署**：项目报告与 Vue 工作台演示站均为公开访问；完整 Go 后端部署到支持 Go 的运行环境（本地或 Docker/服务器）；
+- **历史版本保留**：上一版 React + FastAPI 原型保留在 `web/`、`server/`，当前主栈以 `frontend/`、`backend/` 为准；
+- **安全约束**：`.env` 已被 `.gitignore` 忽略，API Key 不会进入仓库；页面只出建议、不自动关闭、不替维护者承诺、写回必须人工确认。
+
 ## 目录
 
 - [1. 项目简介](#1-项目简介)
@@ -62,7 +75,7 @@
 - **契约**：`contracts/`（Issue / 委托单 / 分诊结果 / 审计记录 4 份 JSON Schema）
 - **部署方式**：
   - 报告与 Vue 工作台演示站已通过一键部署公开；
-  - 全栈（Go 后端 + Vue 构建产物）本地 `go run ./backend` 或 Docker 部署（`backend/Dockerfile`）；一键部署平台只支持静态站 / Node 20 云函数，不支持直接托管 Go 进程，故 Go 后端需部署到支持 Go 的服务器/容器环境。
+  - 全栈（Go 后端 + Vue 构建产物）本地 `cd backend && go run .` 或 Docker 部署（`backend/Dockerfile`）；一键部署平台只支持静态站 / Node 20 云函数，不支持直接托管 Go 进程，故 Go 后端需部署到支持 Go 的服务器/容器环境。
 
 ## 3. 系统架构
 
@@ -286,6 +299,17 @@ docker run -p 8000:8000 --env-file .env issuepilot
 
 配置规则：`.env` 已预置全部厂商的 Base URL 与模型名，只需填写任意一家（或多家）的 API Key。系统优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商；若未指定/未填 Key，会自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。都未填 Key 时后端仍可启动，但 `/api/health` 会显示未配置，分诊返回 503 提示；填入 Key 后重启 Go 后端即可使用远端模型。
 
+**启用远端模型 3 步：**
+
+```bash
+# 1. 编辑本地 .env（不入库），例如只填 DeepSeek Key
+#    LLM_DEEPSEEK_API_KEY=sk-...
+# 2. 重启 Go 后端
+kill $(cat /tmp/issuepilot-server.pid) 2>/dev/null; cd backend && go run .
+# 3. 验证配置
+curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
+```
+
 ## 11. API 一览
 
 | 方法 | 路径 | 说明 |
@@ -332,6 +356,7 @@ docker run -p 8000:8000 --env-file .env issuepilot
 
 - Vue 前端 `npm run build`（vue-tsc + Vite）编译通过；
 - Go 后端 Mock 冒烟测试通过：13 条种子 Issue、3 条安全类、1 条已确认样本、32/32 安全回归、5/5 红线自检；
+- Go 远端模型链路通过模拟 OpenAI-compatible 服务验证：主 Agent + 4 个子 Agent 共 6 次远端调用，Harness 6 步轨迹完整，标签白名单与安全类不公开草稿生效；
 - 公开演示站（Vue 工作台 + 内置 Mock 快照）已部署并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>；
 - 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>；
 - 上一版 FastAPI/React 原型仍保留在 `server/`、`web/` 供参考；当前主栈为 `backend/`（Go）+ `frontend/`（Vue 3 + Element Plus + ECharts）。
