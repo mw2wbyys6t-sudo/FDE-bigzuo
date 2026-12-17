@@ -1,88 +1,236 @@
 # IssuePilot · 开源社区 Issue 智能分诊多智能体系统
 
-FDE 大作业 · 五人团队项目原型。
+> FDE 大作业 · 五人团队项目 · 基于 Harness 的多智能体 Issue 分诊工作台
+>
+> **定位**：让开源社区维护者从每天约两小时的人工分诊中解放出来。系统只出分诊建议与回复草稿；安全类零漏并优先升级；**不自动关闭 Issue，不替维护者承诺，所有写回必须人工确认**。
 
-## 当前进度
+| 维度 | 当前状态 |
+|---|---|
+| 团队规模 | 5 人（P1 统筹 / P2 设计·前端·后端完善 / P3 主 Agent / P4 4 个子 Agent / P5 测试·修复） |
+| Agent 与 Skill | 1 个主 Agent（两阶段）+ 4 个子 Agent；7 个确定性 Skill（3 底座 + 4 工具包） |
+| 统一框架 | IssuePilot Agent Harness（IAH v1）：所有 Agent 在 Harness 中运行 |
+| 大模型接入 | 远端 OpenAI-compatible API（DeepSeek / 通义 / 火山方舟 / OpenAI 等）；不在本地运行模型 |
+| Web 原型 | React + Vite + TypeScript + Tailwind + Recharts，共 6 个页面 + Harness 框架页签 |
+| 后端原型 | FastAPI + Pydantic；内存存储，后续由 P2 完善 SQLite |
+| 安全回归 | 32/32 安全漏报回归命中安全路径或人工兜底，漏报 0；5/5 红线自检通过 |
 
-- 已完成 **项目分析、调研与五人分工报告**：`IssuePilot-项目分析与五人分工报告.html`
-- 已完成 **全栈可演示原型**：
-  - 后端：FastAPI + Pydantic（`server/`），主 Agent + 4 个子 Agent 的远端大模型调用、安全预检、路由编排、审计日志与人工确认
-  - 前端：React + Vite + TypeScript + Tailwind CSS + Recharts（`web/`），含 6 个页面
-  - 契约：`contracts/`（Issue / 委托单 / 分诊结果 / 审计记录）
-- 后续由 **P2** 在原型基础上完善后端（SQLite 持久化、API、静态托管与联调），P3/P4 调优远端 Agent 提示词与输出契约，P5 补全自动化测试。
+## 目录
 
-## 大模型调用方式（重要）
+- [1. 项目简介](#1-项目简介)
+- [2. 在线报告与交付物](#2-在线报告与交付物)
+- [3. 系统架构](#3-系统架构)
+- [4. 统一智能体框架：IAH v1（Harness）](#4-统一智能体框架iah-v1harness)
+- [5. Agent 与 Skill 清单](#5-agent-与-skill-清单)
+- [6. 网页产品原型](#6-网页产品原型)
+- [7. 五人分工](#7-五人分工)
+- [8. 技术栈与目录结构](#8-技术栈与目录结构)
+- [9. 快速开始](#9-快速开始)
+- [10. 远端大模型配置](#10-远端大模型配置)
+- [11. API 一览](#11-api-一览)
+- [12. 安全设计与治理红线](#12-安全设计与治理红线)
+- [13. 演示脚本与最终展示效果](#13-演示脚本与最终展示效果)
+- [14. 验证记录与待办](#14-验证记录与待办)
+- [15. 调研参考](#15-调研参考)
 
-**大模型调用统一走远端 OpenAI-compatible API，不在本地加载任何模型。**
+---
 
-- 默认 `ISSUEPILOT_MODE=api`：在本地 `.env` 配置 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL` 后，主 Agent 与 4 个子 Agent 的推理全部通过远端 HTTP API 完成。
-- Key 只从 `.env` / 进程环境读取，不写进代码、日志或前端；`.env` 已被 `.gitignore` 忽略，仓库只提交 `.env.example`。
-- 未配置模型 API 时，分诊接口返回明确的 `503` 提示，**不会静默改用本地规则替身**；系统不会在本地运行模型。
-- `ISSUEPILOT_MODE=mock` 仅作为**自动化测试 / 离线演示**的确定性替身，需要显式开启，不是运行时回退。
-- P1 的安全预检、承诺词拦截与 32 条安全回归用例属于确定性安全护栏（规则代码，不是本地大模型），用于保证安全零漏报与治理红线。
+## 1. 项目简介
 
-### 配置示例
+社区 Issue 堆积时，bug、需求、提问混在一起，维护者每天要花大量时间分拣；更危险的是**安全问题被当成普通问题拖了几周**。IssuePilot 用「路由器」多智能体模式串起一条分诊链路：
 
-```bash
-cp .env.example .env
-# 编辑 .env，填入远端 API 配置（不要把 Key 发到聊天里，也不要提交 .env）
-# ISSUEPILOT_MODE=api
-# LLM_BASE_URL=https://api.deepseek.com/v1
-# LLM_API_KEY=sk-...
-# LLM_MODEL=deepseek-chat
+```text
+识别 Issue 类型 → 核查重现与证据 → 匹配标签与负责人 → 生成回复草稿，安全类优先升级
 ```
 
-常见 OpenAI-compatible 网关：DeepSeek、通义千问 compatible-mode、火山方舟、OpenAI 等，只需替换 `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`。
+**治理红线（写进代码）：**
 
-## 基于 Harness 的统一智能体框架（IAH v1）
+- 系统只出分诊建议与回复草稿，Issue 处置由维护者决定；
+- **不自动关闭 Issue**（代码中没有 close 能力，`close_issue` 写回会被 400 拦截）；
+- **不替维护者承诺**（已修复 / 会尽快 / 保证 / 下个版本一定等承诺词与关闭表述会被拦截）；
+- 所有写回仅限白名单（`add_labels` / `add_comment` / `assign_owner`），且必须人工确认；
+- 安全类不生成公开回复草稿，只出内部升级建议并引导私有漏洞报告渠道；
+- 类型不明、证据不足、模块不明、低置信、模型失败 → 统一落人工（绝不硬猜）。
 
-所有智能体统一运行在 **IssuePilot Agent Harness（IAH v1）** 中，由 `server/harness.py` 提供 Harness 运行时：
+## 2. 在线报告与交付物
 
-- **Harness Loop**：`context_isolation → pre_skill → model_call → post_guardrail → contract_validation → audit`；
-- 主 Agent + 4 个子 Agent 全部通过 `server/agent_framework.py` 的 `run_agent_json()` 调用远端模型，并必须经过 Harness 的前置 Skill、后置护栏与契约校验；
-- 统一 Skill 白名单（只读）、步骤预算（max_steps=8）、模型与耗时观测、失败升级人工；
-- 后置护栏：安全预检 OR、证据一致性、标签白名单、承诺词 / 关闭表述拦截、治理动作裁决；
-- P1 编排器位于 Harness 外层，负责路由、并行、超时与降级；
-- 网页「规则与数据 → Harness 框架」页签可查看 Harness Loop、核心组件、5 个 Agent、7 个 Skill；轨迹详情展示每个 Agent 的 Harness 步骤。
+- **在线报告（公开访问）**：<https://37qb36mq105nud1qkt8.traesite.cn>
+- **本地报告**：`IssuePilot-项目分析与五人分工报告.html`（项目分析、调研、五人分工、Harness 框架、网页呈现、四天计划、验收与风险）
+- **可运行原型**：`server/` + `web/` + `contracts/`
+- **契约**：`contracts/`（Issue / 委托单 / 分诊结果 / 审计记录 4 份 JSON Schema）
+- **部署方式**：报告为公开静态网站；原型通过 FastAPI 本地运行（`http://127.0.0.1:8000`）
 
-## 五人分工摘要
+## 3. 系统架构
 
-| 成员 | 负责 |
+```text
+┌─────────────────────────────────────────────────────────────────────┐
+│  Web 工作台（P2）  React + Vite + TS + Tailwind + Recharts            │
+│  总览 / Issue 工作台 / 分诊详情 / 运行轨迹 / 规则与数据 / 安全中心       │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                │ REST /api
+┌───────────────────────────────▼─────────────────────────────────────┐
+│  FastAPI（P2 完善后端）  app.py / store.py / config.py                │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                │
+┌───────────────────────────────▼─────────────────────────────────────┐
+│  P1 编排底座（Orchestration Harness，确定性代码）                       │
+│  安全预检 → 路由器 → 并行/顺序 → 超时/重试 → 失败降级人工 → 审计日志      │
+│  3 个底座 Skill：编排调度器 / 委托契约校验器 / 审计日志器                 │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                │ 每个 Agent 都在 Harness 中执行
+┌───────────────────────────────▼─────────────────────────────────────┐
+│  IAH v1 Agent Harness（server/harness.py）                           │
+│  context_isolation → pre_skill → model_call → post_guardrail        │
+│  → contract_validation → audit（max_steps=8，Skill 白名单只读）       │
+└───────────────┬─────────────────────────────────┬───────────────────┘
+                │                                 │
+┌───────────────▼──────────────┐   ┌──────────────▼───────────────────┐
+│  主 Agent（P3）                │   │  4 个子 Agent（P4）                │
+│  入口理解 / 委托规划 / 汇总裁决  │   │  类型识别 / 证据核查 / 标签负责人 /  │
+│  最终分诊建议                   │   │  回复草稿 + 4 个专属工具包          │
+└───────────────┬──────────────┘   └──────────────┬───────────────────┘
+                │                                 │
+┌───────────────▼─────────────────────────────────▼───────────────────┐
+│  远端模型网关 LLMClient（OpenAI-compatible API，httpx）                 │
+│  不在本地加载模型；超时/重试/JSON 提取；失败 → human_triage + 审计         │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+## 4. 统一智能体框架：IAH v1（Harness）
+
+**选型结论：所有智能体统一运行在 IssuePilot Agent Harness（IAH v1）中。**
+
+- **Harness 运行时**：`server/harness.py`；每个 LLM Agent 都必须经过同一条 Harness Loop：
+
+```text
+context_isolation → pre_skill → model_call → post_guardrail → contract_validation → audit
+```
+
+| Harness 环节 | 作用 |
 |---|---|
-| P1 统筹（你） | 编排底座（3 个底座 Skill）、契约、安全治理、集成验收 |
-| P2 设计 / 前端 / 后端完善 | 6 个页面设计与实现 + FastAPI / SQLite / API / 联调完善 |
-| P3 主 Agent | 主 Agent 设计与实现（入口理解、委托规划、汇总裁决、最终建议） |
-| P4 子 Agent | 4 个子 Agent 的设计与实现（类型识别、证据核查、标签负责人、回复草稿）+ 4 个工具包 |
-| P5 测试 / 修复 | 单测、契约、集成、E2E、安全漏报回归；以 `test:` / `fix:` 为主 |
+| context_isolation | Issue 文本按不可信数据隔离，注入安全预检 / 提示注入信号 |
+| pre_skill | 按 Agent 白名单注入只读规则、表、模板与契约要求 |
+| model_call | 经 LLMClient 调**远端 OpenAI-compatible API**（不运行本地模型） |
+| post_guardrail | 安全 OR 强制、证据一致性、标签白名单、承诺词/关闭拦截、治理动作裁决 |
+| contract_validation | 字段 / 类型 / 六项委托契约 / TriageResult 结构校验 |
+| audit | 记录 agent、owner、model、latency、usage 与每一步 Skill 到 trace / audit |
+
+- **AgentSpec 注册**：`server/agent_framework.py` 统一管理每个 Agent 的 system prompt、owner、max_tokens、失败兜底；统一入口 `run_agent_json()`。
+- **确定性 Skill**：P1 的 3 个底座 Skill + P4 的 4 个工具包全部为只读确定性函数，可离线单测；Harness 另有内置护栏 Skill（安全预检、标签白名单、承诺词守卫、委托契约校验、治理动作校验、审计）。
+- **外层编排**：P1 确定性路由器负责顺序 / 并行 / 超时 / 重试 / 降级 / 人工队列，**流程不交给模型决定**。
+- **失败行为**：超时、鉴权失败、非 JSON、护栏失败、契约不合法 → P1 统一 `human_triage` + 审计；**不静默回退到本地规则替身**。
+- **为何不直接套重型框架**：当前是固定路由器模式，需要强审计、强红线与 4 天周期可控性；LangGraph / CrewAI / AutoGen / OpenAI Agents SDK 不引入，但保留适配层，未来可替换外层编排或 Harness 适配器，AgentSpec / Skill / 契约层不变。
+- **网页可视化**：「规则与数据 → Harness 框架」页签展示 IAH v1 Loop、10 个核心组件、5 个 Agent、7 个 Skill 与模型接入状态；「运行轨迹」中每个事件展示 Harness 步骤标签与输出 JSON。
+
+## 5. Agent 与 Skill 清单
+
+### 5 个 Agent（主 Agent 1 个 + 子 Agent 4 个）
+
+| Agent | Owner | 输入 | 输出 | 失败 / 兜底 |
+|---|---|---|---|---|
+| **主 Agent**（委托规划 + 汇总裁决两阶段） | P3 | Issue + 4 路子 Agent 结果 | 委托单草案、冲突裁决、TriageResult 建议 | 任一阶段失败 → 人工 + 审计 |
+| 子 Agent 1 · 类型识别 | P4 | Issue 文本 + 安全预检信号 | type / confidence / evidence_spans / security_signals | unknown / 低置信 / 冲突 → 人工 |
+| 子 Agent 2 · 证据核查 | P4 | Issue 内容 + 类型结果 | checklist / missing / follow_up_questions / status | 契约不合法 → 人工；证据不足 → 追问草稿 |
+| 子 Agent 3 · 标签负责人 | P4 | 类型 + 证据 + 标签/模块/负责人表 | labels / module / owner_candidates | 模块不明 → 待确认；契约不合法 → 人工 |
+| 子 Agent 4 · 回复草稿 | P4 | Issue + 类型 + 证据 + 标签结果 | draft_md / internal_note / follow_up_questions / promise_check | 安全类不公开；契约不合法 → 人工 |
+
+### 7 个确定性 Skill
+
+| Skill | Owner | 类型 | 输入 → 输出 |
+|---|---|---|---|
+| 编排调度器 | P1 | 底座 Skill | 任务 → 执行计划（顺序/并行/超时/重试/降级） |
+| 委托契约校验器 | P1 | 底座 Skill | 委托单 → 校验结果（目标/上下文/权限/预期输出/完成标准/失败行为） |
+| 审计日志器 | P1 | 底座 Skill | 执行轨迹 → 审计记录（append-only） |
+| 类型识别工具包 | P4 | 工具包 | 结构化输入 → 类型识别所需输出（安全信号/证据片段） |
+| 证据核查工具包 | P4 | 工具包 | 结构化输入 → 证据清单/缺失项/追问项 |
+| 标签负责人工具包 | P4 | 工具包 | 结构化输入 → 标签/模块/负责人候选 |
+| 回复草稿工具包 | P4 | 工具包 | 结构化输入 → 回复草稿/承诺词检查/安全内部建议 |
+
+## 6. 网页产品原型
+
+共 6 个页面 + Harness 框架页签，暖灰纸感 + 墨绿主色 + 安全红只用于安全元素；桌面与移动端适配。
+
+| 路由 | 页面 | 具体呈现内容 |
+|---|---|---|
+| `/` | 分诊总览 | 4 个 KPI（待人工确认 / 安全 P0 / 待分诊与待人工 / 平均分诊耗时）；类型环形图；近 7 天进件与安全趋势；需优先关注列表；Agent 健康状态与平均耗时；最近活动；未配置模型 API / Mock 模式提示 |
+| `/issues` | Issue 工作台 | 安全类始终置顶；类型/优先级/状态徽章；标签与负责人；证据缺失提示；搜索、类型/状态筛选；新建模拟 Issue；对待分诊 Issue 点击「运行分诊」 |
+| `/issues/:id` | 分诊详情 | Issue 原文（标记不可信输入）；主 Agent 摘要、6 项决策、可展开委托规划；4 个子 Agent 结果卡；右侧人工确认面板（白名单动作、备注、已确认结果）；治理红线说明 |
+| `/traces` / `/traces/:id` | 运行轨迹与审计 | 轨迹列表；详情时间线（预检 → 主 Agent 规划 → 路由 → 4 个子 Agent → 汇总 → 契约审计）；每步 Harness 步骤与输出 JSON；运行模式/远端模型名；按 Agent 的审计记录 |
+| `/config` | 规则与数据 | **Harness 框架** 页签（IAH v1 Loop、10 个组件、模型状态、5 个 Agent、7 个 Skill）；标签规范表、模块与负责人、路由表、类型规则、回复模板 |
+| `/security` | 安全中心 | 安全队列与 P0 升级路径；安全升级 SOP；红线自检（禁止自动关闭、禁止承诺、写回需人工确认、安全类不公开、安全零漏）；承诺词拦截测试；32 条安全漏报回归用例表 |
+
+主要交互：运行/重新分诊、复制回复草稿、勾选白名单动作并确认应用（模拟写回）、打回人工、展开 Harness/输出 JSON、切换规则页签、查看安全回归。
+
+## 7. 五人分工
+
+| 成员 | 定位 | 主要职责 |
+|---|---|---|
+| **P1（统筹 / 你）** | 架构、编排、安全、集成 | 3 个底座 Skill、Harness/路由编排、契约与 CODEOWNERS、安全治理（预检/白名单/审计/密钥）、集成验收 |
+| **P2** | 网站设计 / 前端 / 后端完善 | 设计系统与 6 个页面、React 实现、FastAPI 应用与接口、SQLite 持久化、静态托管、前后端联调 |
+| **P3** | 主 Agent | 主 Agent 设计与实现：入口理解、委托规划、汇总 4 路结果、冲突裁决、最终分诊建议 |
+| **P4** | 子 Agent | 4 个子 Agent 的设计与实现：类型识别、证据核查、标签负责人、回复草稿 + 4 个工具包 + 数据规则 |
+| **P5** | 测试与修复 | 单测/契约/集成/E2E/安全漏报回归；以 `test:` 与 `fix:` 提交为主，fix 由对应 Owner 审阅 |
 
 治理红线：**系统只出分诊建议与回复草稿；不自动关闭 Issue；不替维护者承诺；所有写回需人工确认；安全类不生成公开回复草稿。**
 
-## 快速开始
+## 8. 技术栈与目录结构
 
-环境要求：Python 3.11+（已用 3.14 验证）、Node.js 20+（已用 24 验证）。
+**技术栈：** Python 3.11+（已用 3.14 验证）、FastAPI、Pydantic、httpx、uvicorn；React 19、Vite、TypeScript、Tailwind CSS、Recharts、lucide-react、react-router-dom；JSON Schema 契约；SQLite 由 P2 后续完善。
 
-### 1. 配置远端模型并启动后端
+```text
+.
+├─ IssuePilot-项目分析与五人分工报告.html   # 项目方案报告（在线：37qb36mq105nud1qkt8.traesite.cn）
+├─ contracts/                               # 4 份 JSON Schema 契约（P1 维护）
+│  ├─ issue.schema.json
+│  ├─ delegation.schema.json
+│  ├─ triage_result.schema.json
+│  └─ audit_record.schema.json
+├─ server/                                  # FastAPI 原型（P2 后续完善后端）
+│  ├─ app.py                                # API 路由、静态托管
+│  ├─ config.py                             # .env / 环境变量加载（不打印 Key）
+│  ├─ llm.py                                # 远端 OpenAI-compatible 客户端
+│  ├─ harness.py                            # IAH v1 Harness 运行时
+│  ├─ agent_framework.py                    # AgentSpec 注册 + 统一调用入口
+│  ├─ core.py                               # 预检 / 编排 / Agent 调用 / 安全回归
+│  ├─ seed.py                               # 种子 Issue、标签、模块、负责人、回归用例
+│  ├─ store.py                              # 内存存储（重启重置）
+│  └─ requirements.txt
+├─ web/                                     # React 工作台
+│  ├─ src/pages/                            # 6 个页面
+│  ├─ src/components/                       # Layout / 通用 UI
+│  ├─ src/api.ts / types.ts / utils.ts
+│  ├─ src/index.css                         # 设计令牌与组件样式
+│  └─ dist/                                 # 构建产物（git 忽略）
+├─ .env.example                             # 环境变量示例（真实 .env 不入库）
+├─ .gitignore
+└─ README.md
+```
+
+## 9. 快速开始
+
+环境要求：Python 3.11+、Node.js 20+。
+
+### 1）配置远端模型并启动后端
 
 ```bash
 cp .env.example .env   # 填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
 python3 -m pip install -r server/requirements.txt
 python3 server/app.py
 # API: http://127.0.0.1:8000/api/health
-# 若 web/dist 已构建，直接访问 http://127.0.0.1:8000/ 即可看到完整页面
+# 若 web/dist 已构建，直接访问 http://127.0.0.1:8000/ 即可看到完整工作台
 ```
 
-远端模型模式下，种子 Issue 启动时均为 `pending`，在 Issue 工作台逐条点击「运行分诊」即可调用远端模型；模型调用失败或输出不符合契约时会自动转人工并记录审计，不会静默走本地规则。
+远端模型模式下，种子 Issue 启动时为 `pending`，在 Issue 工作台逐条点击「运行分诊」即可调用远端模型；未配置 API 时返回明确 503 提示，不会静默使用本地规则替身。
 
-### 2. 前端开发模式（可选）
+### 2）前端开发模式（可选）
 
 ```bash
 cd web
 npm install
 npm run dev
-# http://127.0.0.1:5173 ，/api 已代理到 127.0.0.1:8000
+# http://127.0.0.1:5173 ，/api 代理到 127.0.0.1:8000
 ```
 
-### 3. 构建前端并由后端托管
+### 3）构建前端并由后端托管
 
 ```bash
 cd web && npm run build && cd ..
@@ -90,79 +238,103 @@ python3 server/app.py
 # 打开 http://127.0.0.1:8000/
 ```
 
-### 4. 仅离线测试 / 演示（不调用模型）
+### 4）仅离线测试 / 演示（不调用模型）
 
 ```bash
 ISSUEPILOT_MODE=mock python3 server/app.py
-# 显式 Mock 模式：确定性规则替身，预置演示数据，仅用于自动化测试与离线演示。
+# 显式 Mock 测试模式：确定性规则替身，预置演示数据，仅用于自动化测试与离线演示。
 ```
 
-## 演示路径（约 3 分钟）
+## 10. 远端大模型配置
 
-1. **总览**：查看待人工确认、安全 P0 插队、类型分布与近 7 天趋势；未配置模型 API 时会有明确配置提示。
-2. **Issue 工作台**：安全类置顶；筛选/搜索；可新建模拟 Issue；点击「运行分诊」调用远端模型。
-3. **安全 Issue**（如 `#1287`）：查看 P0 升级路径；不生成公开回复草稿；仅允许标签 / 负责人写回。
-4. **普通 bug**（如 `#1284`）：查看主 Agent 汇总 + 4 个子 Agent 结果、证据不足追问、标签与负责人候选。
-5. **人工确认**：勾选白名单动作并确认（模拟写回）；打回人工；系统不提供关闭能力。
-6. **运行轨迹**：查看每个 Agent 的输入摘要、输出 JSON、命中规则、模型与耗时。
-7. **安全中心**：32 条安全漏报回归用例、承诺词拦截与红线自检全部通过。
+**大模型调用统一走远端 OpenAI-compatible API，不在本地加载任何模型。**
 
-## 页面
+- 默认 `ISSUEPILOT_MODE=api`；
+- `.env` 已被 `.gitignore` 忽略，仓库只提交 `.env.example`；Key 不写入代码、日志或前端；
+- 未配置模型 API → 分诊接口返回明确 `503`；远端失败 / 超时 / 契约不合法 → 自动转人工并记审计；
+- `ISSUEPILOT_MODE=mock` 仅作显式测试替身，不是运行时回退；
+- P1 安全预检、承诺词过滤与 32 条安全回归属于确定性安全护栏（不是本地大模型）。
 
-| 路由 | 页面 | 说明 |
-|---|---|---|
-| `/` | 分诊总览 | KPI、类型分布、7 天趋势、安全队列、Agent 健康、最近活动 |
-| `/issues` | Issue 工作台 | 队列、搜索筛选、新建模拟 Issue、运行分诊 |
-| `/issues/:id` | 分诊详情 | Issue 原文、主 Agent 汇总、4 个子 Agent 结果、人工确认 |
-| `/traces` | 运行轨迹 | 全部分诊 trace 列表 |
-| `/traces/:traceId` | 轨迹详情 | 时间线、输出 JSON、审计记录、运行模式与模型 |
-| `/config` | 规则与数据 | **智能体框架（IAF v1：5 Agent / 7 Skill / 模型接入）**、标签表、模块与负责人、路由表、类型规则、回复模板 |
-| `/security` | 安全中心 | 安全队列、SOP、安全回归、红线自检 |
+| 环境变量 | 说明 |
+|---|---|
+| `ISSUEPILOT_MODE` | `api`（默认）或 `mock`（仅测试） |
+| `LLM_BASE_URL` | 远端 OpenAI-compatible Base URL，如 `https://api.deepseek.com/v1` |
+| `LLM_API_KEY` | 远端 API Key（只放本地 `.env`） |
+| `LLM_MODEL` | 模型名，如 `deepseek-chat` / `qwen-plus` / `gpt-4o-mini` |
+| `LLM_TIMEOUT_SECONDS` | 超时秒数，默认 60 |
+| `LLM_TEMPERATURE` | 温度，默认 0.1 |
+| `LLM_MAX_TOKENS` | 单次最大输出，默认 1600 |
 
-## 主要 API
+常见网关：DeepSeek（`https://api.deepseek.com/v1`）、通义 compatible-mode（`https://dashscope.aliyuncs.com/compatible-mode/v1`）、火山方舟（`https://ark.cn-beijing.volces.com/api/v3`）、OpenAI（`https://api.openai.com/v1`）。
+
+## 11. API 一览
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/health` | 健康检查 + 模型接入状态（不返回 Key） |
-| GET | `/api/stats` | 总览统计 |
-| GET | `/api/issues` | Issue 列表（支持 `q` / `type` / `status`） |
+| GET | `/api/stats` | 总览统计 + 模型状态 |
+| GET | `/api/issues` | Issue 列表（`q` / `type` / `status`） |
 | POST | `/api/issues` | 新建模拟 Issue |
 | GET | `/api/issues/{id}` | Issue 详情 + 分诊结果 + 轨迹 |
-| POST | `/api/issues/{id}/triage` | 运行分诊（远端主 Agent + 4 个子 Agent；未配置模型返回 503） |
-| POST | `/api/issues/{id}/approve` | 人工确认写回（仅白名单动作；`close_issue` 会被 400 拦截） |
+| POST | `/api/issues/{id}/triage` | 运行分诊（远端主 Agent + 4 个子 Agent；未配置模型 503） |
+| POST | `/api/issues/{id}/approve` | 人工确认写回（仅白名单；`close_issue` 被 400 拦截） |
 | POST | `/api/issues/{id}/reject` | 打回人工队列 |
-| GET | `/api/traces` / `/api/traces/{traceId}` | 轨迹列表 / 详情 |
+| GET | `/api/traces` / `/api/traces/{traceId}` | 轨迹列表 / 详情（含 Harness 步骤与审计） |
 | GET | `/api/audit` | 审计记录（可按 `issue_id` / `trace_id` 过滤） |
-| GET | `/api/config` | 规则与数据 |
-| GET | `/api/security` | 安全队列 + 安全回归 + 红线自检 |
+| GET | `/api/config` | 框架 / Harness / 标签 / 模块 / 路由 / 类型规则 / 模板 |
+| GET | `/api/security` | 安全队列 + 32 条安全回归 + 红线自检 + SOP |
 
-## 目录结构
+## 12. 安全设计与治理红线
 
-```text
-.
-├─ IssuePilot-项目分析与五人分工报告.html   # 项目方案报告
-├─ contracts/                               # 4 份 JSON Schema 契约（P1 维护）
-├─ server/                                  # FastAPI 原型（后续 P2 完善后端）
-│  ├─ app.py                                # API 路由与静态托管
-│  ├─ config.py                             # 配置加载（.env / 环境变量，不打印 Key）
-│  ├─ llm.py                                # 远端 OpenAI-compatible 客户端
-│  ├─ harness.py                            # IAH v1 Harness 运行时（context/pre-skill/guard/contract/audit）
-│  ├─ agent_framework.py                    # AgentSpec 注册表 + 统一远端调用入口
-│  ├─ core.py                               # 预检 / 主 Agent / 4 子 Agent / 安全回归
-│  ├─ seed.py                               # 种子 Issue、标签、模块、负责人、回归用例
-│  ├─ store.py                              # 内存存储（后续替换 SQLite）
-│  └─ requirements.txt
-├─ web/                                     # React 工作台
-│  ├─ src/pages/                            # 6 个页面
-│  ├─ src/components/                       # 布局与通用 UI
-│  └─ dist/                                 # 构建产物（git 忽略）
-├─ .env.example                             # 环境变量示例（真实 .env 不入库）
-└─ .gitignore
-```
+- **安全零漏**：确定性安全信号词 / 提示注入预检 OR 子 Agent 判定；任一命中即安全路径；冲突 / 低置信 → 安全 + 人工；32 条伪装安全回归全部命中。
+- **安全升级路径**：P0 插队；只生成内部升级建议，不生成公开回复草稿；引导私有漏洞报告 / `SECURITY.md` 流程；安全负责人人工处置。
+- **禁止自动关闭**：动作白名单不存在 close；回复草稿扫描关闭表述；审批接口传入 `close_issue` 返回 400。
+- **禁止替维护者承诺**：承诺词与关闭表述拦截（已修复 / 会尽快 / 保证 / 下个版本一定 / 可以关闭等）；草稿默认需人工复核。
+- **提示注入防护**：Issue 文本按不可信数据隔离；Agent 只读、无任意工具执行；输出必须过契约；预检注入信号强制安全 + 人工。
+- **密钥与敏感信息**：Key 只在 `.env`；前端不接触；日志与审计不记录 Key；`/api/health` 不返回 Key 或完整 Base URL。
+- **写回最小权限**：默认模拟写回；真实接入仅允许 `add_labels` / `add_comment` / `assign_owner`，且必须人工确认；安全类禁止公开评论。
+- **审计与可追溯**：按 Agent 记录输入摘要、输出、决定、命中规则、模型、耗时、Harness 步骤；append-only。
 
-## 说明
+## 13. 演示脚本与最终展示效果
 
-- 远端模型模式下，主 Agent 与 4 个子 Agent 的推理全部走远端 API；P1 安全预检、路由、契约校验、审计与承诺词过滤为确定性护栏。
-- 原型阶段写回均为模拟动作，不写入真实 GitHub 仓库。
-- 后端当前使用内存存储（重启重置），由 P2 后续完善 SQLite 持久化与联调。
-- 更多设计依据、调研与四天计划见 [项目分析与五人分工报告](IssuePilot-项目分析与五人分工报告.html)。
+1. **总览**：看到模型接入状态（远端模型 / 未配置提示）、KPI、类型分布、7 天趋势、安全队列、Agent 健康与平均耗时。
+2. **Issue 工作台**：安全类置顶；新建或选择 Issue，点击「运行分诊」→ 远端主 Agent 规划 → 4 个子 Agent → 主 Agent 汇总。
+3. **安全类详情（如 #1287）**：P0 升级路径、安全信号、无公开草稿；人工确认仅允许标签 / 负责人写回。
+4. **证据不足 bug（如 #1284）**：4 个子 Agent 结果卡、缺失证据清单、追问草稿、标签与负责人候选；勾选白名单动作并确认后状态变「已确认」。
+5. **运行轨迹**：展示每个 Agent 的 Harness 步骤（context → pre_skill → model → guardrail → validate → audit）、输出 JSON、模型名与耗时、审计记录。
+6. **安全中心**：32/32 安全回归通过、漏报 0、红线自检全绿、承诺词全部拦截。
+7. **Harness 框架页签**：展示 IAH v1、Harness Loop、10 个核心组件、5 个 Agent 与 7 个 Skill。
+
+**最终可见成果**：1 个主 Agent + 4 个子 Agent 全部在 Harness 中运行并调用远端模型；7 个确定性 Skill；6 页面 + 框架页签；完整 trace / 审计；安全零漏与治理红线可验证；4 份契约与项目报告。
+
+## 14. 验证记录与待办
+
+**已验证：**
+
+- 前端 `npm run build` 编译通过；
+- Mock 离线冒烟测试通过：13 条种子 Issue、3 条安全类、32/32 安全回归、`close_issue` 与安全类公开评论被拦截；
+- 远端调用链路通过模拟 OpenAI-compatible 服务测试：主 Agent + 4 个子 Agent 共 12 次远端调用；安全类无公开草稿；契约/护栏失败自动转人工；Harness 6 步轨迹与标签白名单过滤生效；
+- 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>。
+
+**后续待办（按分工）：**
+
+- P2：SQLite 持久化、API 完善、静态托管与前后端联调；真实 GitHub 写回适配（最小权限 + 人工确认）；
+- P3 / P4：接入真实远端模型后调优提示词与输出契约，补充评估集；
+- P5：单测 / 契约 / 集成 / E2E / 安全回归自动化与 fix PR；
+- P1：密钥管理、安全复核、集成验收与发布检查。
+
+## 15. 调研参考
+
+- GitHub Agentic Workflows — [Automated issue triage on GitHub](https://github.github.io/gh-aw/gallery/ai-issue-triage/)
+- GitHub Blog — [How GitHub Models can help open source maintainers focus on what matters](https://github.blog/open-source/maintainers/how-github-models-can-help-open-source-maintainers-focus-on-what-matters/)
+- GitHub Blog — [Maintainers don't need more AI bug reports. They need fixes.](https://github.blog/open-source/maintainers/maintainers-dont-need-more-ai-bug-reports-they-need-fixes/)
+- Repogent — [An Autonomous Multi-Agent System for End-to-End Repository Maintenance](https://www.ijltemas.in/ijltemas/uploads/vol15-iss7-pg916-932-202608_pdf.pdf)
+- Anthropic — [Building Effective AI Agents](https://www.anthropic.com/engineering/building-effective-agents)
+- OWASP Gen AI Security Project — [Top 10 for LLM Applications 2026](https://genai.owasp.org/top-10-for-llm-applications-2026/)
+- GitHub Blog — [Private vulnerability reporting is reshaping open source security on GitHub](https://github.blog/security/vulnerability-research/private-vulnerability-reporting-is-reshaping-open-source-security-on-github/)
+- Python Developer's Guide — [Triaging an issue](https://devguide.python.org/triage/triaging/)
+- Couchbase — [Agent Handoff Schema Design for Multi-Agent Systems](https://www.couchbase.com/blog/agent-handoff-schema-design-for-multi-agent-systems/)
+
+---
+
+更完整的设计依据、调研、五人分工、四天计划与验收清单见 [`IssuePilot-项目分析与五人分工报告.html`](IssuePilot-项目分析与五人分工报告.html)。

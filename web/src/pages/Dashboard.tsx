@@ -14,6 +14,8 @@ import {
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
   Cell,
   Pie,
@@ -377,6 +379,45 @@ export function Dashboard() {
               </div>
             ))}
           </div>
+          {stats.agentHealth.some((a) => a.avgMs > 0) && (
+            <div className="mt-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface-2)] p-2.5">
+              <div className="mb-1 flex items-center justify-between px-1 text-[10.5px] text-[var(--muted)]">
+                <span>各 Agent 平均耗时（ms）</span>
+                <span>远端模型耗时计入</span>
+              </div>
+              <div className="h-[168px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={stats.agentHealth.map((a) => ({ ...a, shortName: a.name.replace(/^.*·\\s*/, '') }))}
+                    layout="vertical"
+                    margin={{ top: 4, right: 18, left: 4, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e9e3d5" horizontal={false} />
+                    <XAxis type="number" tick={{ fontSize: 10, fill: '#7b877f' }} axisLine={false} tickLine={false} />
+                    <YAxis
+                      type="category"
+                      dataKey="shortName"
+                      width={90}
+                      tick={{ fontSize: 10, fill: '#5f6c64' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      formatter={(value: number) => [`${value} ms`, '平均耗时']}
+                      contentStyle={{
+                        borderRadius: 12,
+                        border: '1px solid #e2dccd',
+                        background: '#fffdf8',
+                        fontSize: 12,
+                        boxShadow: '0 10px 24px rgba(23,36,30,.08)',
+                      }}
+                    />
+                    <Bar dataKey="avgMs" fill="#0f6b4f" radius={[0, 4, 4, 0]} isAnimationActive={false} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
           <div className="mt-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface-2)] p-3 text-[11.5px] leading-relaxed text-[var(--muted)]">
             <div className="mb-1 flex items-center gap-1.5 font-semibold text-[var(--ink)]">
               <Sparkles size={13} className="text-[var(--green)]" /> 治理红线
