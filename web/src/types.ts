@@ -264,7 +264,39 @@ export interface TraceSummary {
   issueStatus: string
 }
 
+export interface FrameworkAgent {
+  key: string
+  name: string
+  owner: string
+  role: string
+  phases: string[]
+  input: string
+  output: string
+  model: string
+  fallback: string
+}
+
+export interface FrameworkSkill {
+  name: string
+  owner: string
+  type: string
+  input: string
+  output: string
+  description: string
+}
+
+export interface FrameworkInfo {
+  name: string
+  description: string
+  orchestration: string
+  modelLayer: string
+  agents: FrameworkAgent[]
+  skills: FrameworkSkill[]
+}
+
 export interface ConfigResponse {
+  framework?: FrameworkInfo
+  llm?: LlmInfo
   labels: { name: string; color: string; group: string; description: string }[]
   modules: {
     id: string

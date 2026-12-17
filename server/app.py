@@ -421,7 +421,7 @@ def get_stats():
 
 @app.get("/api/config")
 def get_config():
-    return core.get_config()
+    return {**core.get_config(), "llm": get_settings().public_dict()}
 
 
 @app.get("/api/security")

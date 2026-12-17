@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   BookOpen,
+  Bot,
   CheckCircle2,
   GitBranch,
   RefreshCw,
@@ -15,17 +16,18 @@ import {
   ErrorState,
   LabelChips,
   LoadingState,
+  OwnerTag,
   PageHeader,
 } from '../components/ui'
 import { labelBadgeClass } from '../utils'
 
-type TabKey = 'labels' | 'modules' | 'routes' | 'types' | 'templates'
+type TabKey = 'framework' | 'labels' | 'modules' | 'routes' | 'types' | 'templates'
 
 export function ConfigPage() {
   const [config, setConfig] = useState<ConfigResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<TabKey>('labels')
+  const [tab, setTab] = useState<TabKey>('framework')
   const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
@@ -49,6 +51,7 @@ export function ConfigPage() {
   if (!config) return null
 
   const tabs: { key: TabKey; label: string; icon: typeof Tag; count: number }[] = [
+    { key: 'framework', label: '智能体框架', icon: Bot, count: (config.framework?.agents.length ?? 0) + (config.framework?.skills.length ?? 0) },
     { key: 'labels', label: '标签规范表', icon: Tag, count: config.labels.length },
     { key: 'modules', label: '模块与负责人', icon: Users, count: config.modules.length },
     { key: 'routes', label: '路由表', icon: GitBranch, count: config.routeTable.length },
@@ -137,6 +140,101 @@ export function ConfigPage() {
         </div>
 
         <div className="p-5">
+          {tab === 'framework' && config.framework && (
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-[#dacdf6] bg-[linear-gradient(110deg,#f6f2fd,#fffdf8)] p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--violet-soft)] text-[var(--violet)]">
+                        <Bot size={17} />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-[18px] font-bold text-[var(--ink)]">{config.framework.name}</h3>
+                        <p className="text-[12px] text-[var(--muted)]">{config.framework.description}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {config.llm && (
+                      <span className={`badge ${config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-red'}`}>
+                        {config.llm.mode === 'mock' ? 'Mock 测试模式' : config.llm.configured ? `远端模型 · ${config.llm.model}` : '未配置模型 API'}
+                      </span>
+                    )}
+                    <span className="badge badge-violet">5 个 Agent · 7 个 Skill</span>
+                  </div>
+                </div>
+                <div className="mt-3 grid gap-2 text-[12px] text-[#3f4e45] md:grid-cols-2">
+                  <div className="rounded-xl border border-[var(--line-soft)] bg-white/70 px-3 py-2.5">
+                    <span className="font-semibold text-[var(--ink)]">编排层：</span>
+                    {config.framework.orchestration}
+                  </div>
+                  <div className="rounded-xl border border-[var(--line-soft)] bg-white/70 px-3 py-2.5">
+                    <span className="font-semibold text-[var(--ink)]">模型层：</span>
+                    {config.framework.modelLayer}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h4 className="text-[13px] font-semibold text-[var(--ink)]">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h4>
+                  <span className="text-[11.5px] text-[var(--muted)]">统一入口：结构化 JSON 输入 → 远端模型 JSON 输出 → 契约校验 → 失败转人工</span>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {config.framework.agents.map((agent) => (
+                    <div key={agent.key} className="card-soft p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-[13.5px] font-semibold text-[var(--ink)]">{agent.name}</h3>
+                            <OwnerTag owner={agent.owner} />
+                          </div>
+                          <div className="mt-1 text-[12px] text-[var(--muted)]">{agent.role}</div>
+                        </div>
+                        <span className="badge badge-gray mono text-[10px]">{agent.phases.join(' + ')}</span>
+                      </div>
+                      <div className="mt-2.5 space-y-1.5 text-[11.5px] leading-relaxed">
+                        <div><span className="font-semibold text-[var(--muted)]">输入：</span>{agent.input}</div>
+                        <div><span className="font-semibold text-[var(--muted)]">输出：</span>{agent.output}</div>
+                        <div><span className="font-semibold text-[var(--muted)]">模型：</span>{agent.model}</div>
+                        <div><span className="font-semibold text-[var(--muted)]">失败：</span><span className="text-[var(--amber)]">{agent.fallback}</span></div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="mb-2 text-[13px] font-semibold text-[var(--ink)]">Skill 清单（3 个底座 + 4 个工具包）</h4>
+                <div className="overflow-x-auto scroll-thin">
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>Skill</th>
+                        <th>Owner</th>
+                        <th>类型</th>
+                        <th>输入 → 输出</th>
+                        <th>职责</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {config.framework.skills.map((skill) => (
+                        <tr key={skill.name}>
+                          <td className="text-[12.5px] font-semibold">{skill.name}</td>
+                          <td><OwnerTag owner={skill.owner} /></td>
+                          <td className="text-[12px] text-[var(--muted)]">{skill.type}</td>
+                          <td className="text-[12px]">{skill.input} → {skill.output}</td>
+                          <td className="max-w-md text-[12px] text-[var(--muted)]">{skill.description}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
           {tab === 'labels' && (
             <div className="overflow-x-auto scroll-thin">
               <table className="tbl">

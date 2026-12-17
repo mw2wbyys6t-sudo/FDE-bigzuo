@@ -34,6 +34,16 @@ cp .env.example .env
 
 常见 OpenAI-compatible 网关：DeepSeek、通义千问 compatible-mode、火山方舟、OpenAI 等，只需替换 `LLM_BASE_URL` / `LLM_MODEL` / `LLM_API_KEY`。
 
+## 智能体统一框架（IAF v1）
+
+主 Agent + 4 个子 Agent 全部通过 `server/agent_framework.py` 的 `run_agent_json()` 统一调用：
+
+- 统一 `AgentSpec` 注册（prompt、owner、max_tokens、失败兜底）；
+- 统一 JSON 输入输出与契约校验；
+- 统一远端 OpenAI-compatible 模型调用与观测字段（agent / owner / model / latency_ms）；
+- 统一失败降级：失败或契约不合法 → P1 兜底转人工 + 审计，不静默回退本地规则；
+- 网页「规则与数据 → 智能体框架」页签可查看 5 个 Agent 注册表与 7 个 Skill 清单。
+
 ## 五人分工摘要
 
 | 成员 | 负责 |
@@ -105,7 +115,7 @@ ISSUEPILOT_MODE=mock python3 server/app.py
 | `/issues/:id` | 分诊详情 | Issue 原文、主 Agent 汇总、4 个子 Agent 结果、人工确认 |
 | `/traces` | 运行轨迹 | 全部分诊 trace 列表 |
 | `/traces/:traceId` | 轨迹详情 | 时间线、输出 JSON、审计记录、运行模式与模型 |
-| `/config` | 规则与数据 | 标签表、模块与负责人、路由表、类型规则、回复模板 |
+| `/config` | 规则与数据 | **智能体框架（IAF v1：5 Agent / 7 Skill / 模型接入）**、标签表、模块与负责人、路由表、类型规则、回复模板 |
 | `/security` | 安全中心 | 安全队列、SOP、安全回归、红线自检 |
 
 ## 主要 API
@@ -135,6 +145,7 @@ ISSUEPILOT_MODE=mock python3 server/app.py
 │  ├─ app.py                                # API 路由与静态托管
 │  ├─ config.py                             # 配置加载（.env / 环境变量，不打印 Key）
 │  ├─ llm.py                                # 远端 OpenAI-compatible 客户端
+│  ├─ agent_framework.py                    # IAF v1 统一 Agent 框架（AgentSpec 注册 + 统一调用）
 │  ├─ core.py                               # 预检 / 主 Agent / 4 子 Agent / 安全回归
 │  ├─ seed.py                               # 种子 Issue、标签、模块、负责人、回归用例
 │  ├─ store.py                              # 内存存储（后续替换 SQLite）

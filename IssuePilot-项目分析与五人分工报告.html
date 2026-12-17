@@ -1912,6 +1912,144 @@
         回复草稿区提供“复制”与“确认后提交”，不提供任何“关闭 Issue”的入口。
       </p>
     </div>
+
+    <h3 id="framework-iaf">5.8 统一智能体框架：IssuePilot Agent Framework（IAF v1）</h3>
+    <p class="lead">
+      为了让主 Agent（P3）、4 个子 Agent（P4）以及 P1 的编排底座使用同一套工程规范，本项目统一采用
+      <strong>IAF v1（轻量自研 Agent Runtime）+ 远端 OpenAI-compatible 模型网关 + JSON 契约 + 确定性路由编排</strong>。
+      所有大模型推理统一走远端 API，<strong>不在本地加载模型</strong>；CI / 自动化测试可使用显式开启的 Mock 替身，但运行时不会静默回退。
+    </p>
+
+    <div class="callout blue">
+      <h4>框架选型结论与取舍</h4>
+      <p>
+        本项目的流程是固定的「路由器」模式（5 个节点、少量分支、强审计、强红线），不需要动态状态图或自主规划框架。
+        因此选择 <strong>IAF v1 轻量自研</strong>：依赖少、完全可控、易做契约校验与安全护栏、与 4 天周期匹配。
+        不引入重型框架，但保持可替换：未来若需要复杂状态图 / 断点续跑，可将 P1 编排层替换为 LangGraph，Agent、Skill 与契约层不需要重写。
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>候选方案</th><th>是否采用</th><th>结论与原因</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="key">IAF v1 轻量自研 Agent Runtime（本项目）</td><td><span class="label green">采用</span></td><td>统一 `run_agent_json` 入口：结构化输入 → 远端模型 JSON → 契约校验 → 失败转人工；完全符合路由器模式、审计与红线要求，不增加团队学习成本。</td></tr>
+          <tr><td class="key">LangGraph</td><td><span class="label gray">不采用（保留升级路径）</span></td><td>适合复杂状态图、循环、断点续跑；本项目 5 节点固定路由用不上，引入会增加依赖与 4 天工期风险。编排层可后续替换。</td></tr>
+          <tr><td class="key">CrewAI / AutoGen</td><td><span class="label red">不采用</span></td><td>偏自主协作/对话式编排，流程透明度与确定性不足，不利于“安全零漏、无自动关闭、写回白名单”的强约束与审计。</td></tr>
+          <tr><td class="key">OpenAI Agents SDK / 其他托管框架</td><td><span class="label red">不采用</span></td><td>与单一厂商或托管能力耦合较深；我们需要用任意 OpenAI-compatible 远端网关，并保持契约、审计与兜底完全自控。</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g3">
+      <div class="card tight"><span class="label green">编排层 · P1</span><p class="small">确定性路由器：顺序 / 并行 / 超时 / 重试 / 失败降级 / 人工队列；<strong>流程不交给模型决定</strong>。</p></div>
+      <div class="card tight"><span class="label violet">Agent Runtime · IAF v1</span><p class="small">所有 Agent 统一 `AgentSpec` 注册：同一套 `run_agent_json`、统一 JSON 输出、统一契约校验与观测字段。</p></div>
+      <div class="card tight"><span class="label blue">模型层 · LLMClient</span><p class="small">远端 OpenAI-compatible Chat Completions（httpx）；支持 DeepSeek / 通义 / 火山方舟 / OpenAI；不运行本地模型。</p></div>
+      <div class="card tight"><span class="label amber">Skill 层</span><p class="small">7 个确定性 Skill（3 底座 + 4 工具包）：路由计划、契约校验、审计、安全预检、白名单、承诺词拦截、字段映射。</p></div>
+      <div class="card tight"><span class="label red">治理层</span><p class="small">安全零漏 OR 护栏、承诺词/关闭表述拦截、写回白名单、人工确认、append-only 审计；不存在 close 能力。</p></div>
+      <div class="card tight"><span class="label teal">呈现与存储层</span><p class="small">React 6 页面 + 框架展示页签；原型内存存储，P2 完善为 SQLite 持久化与 API 联调。</p></div>
+    </div>
+
+    <h4>统一调用协议（主 Agent 与 4 个子 Agent 完全一致）</h4>
+    <pre><code>AgentSpec.system_prompt + 结构化输入 JSON（Issue 字段 / 前序结论 / 规则表）
+  → LLMClient.chat_json() → POST {LLM_BASE_URL}/chat/completions（远端模型）
+  → 解析 JSON → 该 Agent 的校验函数（类型 / 字段 / 白名单 / 承诺词）
+  → 成功：写入 trace + audit（记录 agent、owner、model、latency_ms、命中规则）
+  → 失败（超时 / 鉴权 / 非 JSON / 契约不合法）：P1 统一兜底 human_triage，记录失败事件
+     （不静默改用本地规则替身；若未配置远端 API 直接返回 503 并提示配置）</code></pre>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Agent（统一注册）</th><th>Owner</th><th>输入</th><th>输出</th><th>模型调用</th><th>失败 / 兜底</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="key">主 Agent（两阶段：委托规划 + 汇总裁决）</td><td><span class="label violet">P3</span></td><td>Issue + 4 路子 Agent 结构化结果</td><td>委托单草案、冲突裁决、TriageResult 建议</td><td>远端大模型（2 次调用）</td><td>任一阶段失败 → 人工分诊 + 审计</td></tr>
+          <tr><td class="key">子 Agent 1 · 类型识别</td><td><span class="label teal">P4</span></td><td>Issue 文本 + P1 安全预检信号</td><td>type / confidence / evidence_spans / security_signals</td><td>远端大模型 + 安全预检 OR 护栏</td><td>unknown / 低置信 / 冲突 → 人工</td></tr>
+          <tr><td class="key">子 Agent 2 · 证据核查</td><td><span class="label teal">P4</span></td><td>Issue 内容 + 类型结果</td><td>checklist / missing / follow_up_questions / status</td><td>远端大模型</td><td>契约不合法 → 人工；证据不足 → 追问草稿</td></tr>
+          <tr><td class="key">子 Agent 3 · 标签负责人</td><td><span class="label teal">P4</span></td><td>类型 + 证据 + 标签 / 模块 / 负责人表</td><td>labels / module / owner_candidates / matched_keywords</td><td>远端大模型 + 白名单校验</td><td>模块不明 → 待确认；契约不合法 → 人工</td></tr>
+          <tr><td class="key">子 Agent 4 · 回复草稿</td><td><span class="label teal">P4</span></td><td>Issue + 类型 + 证据 + 标签负责人结果</td><td>draft_md / internal_note / follow_up_questions / promise_check</td><td>远端大模型 + 承诺词 / 关闭表述拦截</td><td>安全类不公开；契约不合法 → 人工</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">7 个 Skill 保持确定性：编排调度器、委托契约校验器、审计日志器（P1）；类型识别工具包、证据核查工具包、标签负责人工具包、回复草稿工具包（P4）。</p>
+
+    <h3>5.9 网页上具体呈现什么内容</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>页面</th><th>具体呈现内容</th><th>可交互动作</th><th>对应角色</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="key">1 分诊总览<br /><code>/</code></td>
+            <td>4 个 KPI（待人工确认 / 安全 P0 / 待分诊与待人工 / 平均分诊耗时）；Issue 类型环形图；近 7 天进件与安全趋势；需优先关注列表（安全队列 + 待人工）；Agent 健康状态（主 Agent、4 个子 Agent、底座，含运行次数与平均耗时）；最近活动；未配置模型 API / Mock 测试模式提示条。</td>
+            <td>刷新；进入工作台 / 安全中心；点击任一 Issue 或轨迹跳转详情。</td>
+            <td>P2 页面 / P1 数据 / P3·P4 Agent 状态</td>
+          </tr>
+          <tr>
+            <td class="key">2 Issue 工作台<br /><code>/issues</code></td>
+            <td>Issue 队列（安全类始终置顶且带红色 P0 标记）；类型 / 优先级 / 状态徽章；建议/已应用标签；负责人候选；证据缺失提示；搜索框、类型筛选、状态筛选；新建模拟 Issue 弹窗。</td>
+            <td>搜索/筛选；新建模拟 Issue；对待分诊 Issue 点击「运行分诊」（调用远端模型）；点击进入详情。</td>
+            <td>P2 页面 / P5 质量验证</td>
+          </tr>
+          <tr>
+            <td class="key">3 分诊详情<br /><code>/issues/:id</code></td>
+            <td>Issue 原文（标记不可信输入）；主 Agent 汇总与裁决（摘要、6 项决策、可展开的委托规划）；4 个子 Agent 结果卡（类型识别依据与安全信号、证据核查清单、标签与负责人候选、回复草稿/追问项/安全内部建议）；治理红线说明；右侧人工确认面板（白名单动作、确认备注、已确认结果）。</td>
+            <td>重新分诊；复制回复草稿；勾选白名单动作并确认应用（模拟写回）；打回人工；查看运行轨迹。</td>
+            <td>P2 交互 / P3 主 Agent / P4 子 Agent / P1 治理</td>
+          </tr>
+          <tr>
+            <td class="key">4 运行轨迹与审计<br /><code>/traces</code> / <code>/traces/:id</code></td>
+            <td>轨迹列表（Trace ID、Issue、类型、状态、事件数、耗时、时间）；详情时间线（预检、主 Agent 规划、路由、4 个子 Agent、主 Agent 汇总、契约与审计）；每个事件可展开输出 JSON；关键信息（运行模式、远端模型名）；按 Agent 的审计记录。</td>
+            <td>切换并展开事件 JSON；跳转对应 Issue；查看模型与耗时。</td>
+            <td>P1 审计 / P2 展示</td>
+          </tr>
+          <tr>
+            <td class="key">5 规则与数据<br /><code>/config</code></td>
+            <td><strong>新增「智能体框架」页签</strong>：IAF v1 名称、编排层/模型层说明、模型接入状态、5 个 Agent 注册表、7 个 Skill 清单；另有标签规范表、模块与负责人映射、路由表、类型识别规则（含安全信号词）、回复与追问模板。</td>
+            <td>切换页签只读查看；申请变更（演示提示走 Owner 评审）。</td>
+            <td>P1·P3·P4 规则 / P2 页面</td>
+          </tr>
+          <tr>
+            <td class="key">6 安全中心<br /><code>/security</code></td>
+            <td>安全队列（P0、升级路径）；安全升级 SOP；红线自检（禁止自动关闭、禁止承诺、写回需人工确认、安全类不公开、安全零漏）；承诺词拦截用例；32 条安全漏报回归用例表（预测类型、命中信号、通过/漏报）。</td>
+            <td>重新自检；展开全部回归用例；进入安全 Issue 详情确认升级。</td>
+            <td>P1 安全 / P5 回归 / P2 展示</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>5.10 最终能够展现出什么内容</h3>
+    <div class="two-col">
+      <div class="card">
+        <span class="label green">现场演示脚本（约 3–5 分钟）</span>
+        <ol class="steps">
+          <li><strong>打开总览</strong>：看到当前模型接入方式（远端模型 / 未配置提示）、KPI、类型分布与 7 天趋势；Agent 健康显示 5 个 Agent + 底座。</li>
+          <li><strong>进入 Issue 工作台</strong>：安全类排在顶部；输入/选择一条 Issue，点击「运行分诊」，系统通过远端大模型依次完成主 Agent 委托规划 → 4 个子 Agent → 主 Agent 汇总。</li>
+          <li><strong>查看安全类详情</strong>（如 #1287）：P0 升级路径、安全信号、<strong>不生成公开回复草稿</strong>；人工确认区只允许标签 / 负责人写回。</li>
+          <li><strong>查看证据不足的 bug</strong>（如 #1284）：4 张子 Agent 卡片、缺失证据清单、追问草稿、标签与负责人候选；勾选白名单动作并确认，状态变为“已确认”。</li>
+          <li><strong>查看运行轨迹</strong>：时间线、每步输出 JSON、命中规则、远端模型名与耗时、审计记录，证明“可解释、可倒查”。</li>
+          <li><strong>查看安全中心</strong>：32/32 安全回归通过、漏报 0、红线自检全绿、承诺词全部拦截。</li>
+          <li><strong>查看规则与数据</strong>：切到「智能体框架」页签，展示 IAF v1、5 个 Agent 注册表与 7 个 Skill，说明框架统一与角色归属。</li>
+        </ol>
+      </div>
+      <div class="card">
+        <span class="label green">最终可见成果与验收证据</span>
+        <ul class="checklist">
+          <li><strong>框架统一</strong>：1 个主 Agent（两阶段）+ 4 个子 Agent 全部通过 IAF v1 统一入口调用远端模型；7 个确定性 Skill。</li>
+          <li><strong>网页完整</strong>：6 个页面 + 「智能体框架」页签，桌面与移动端可用。</li>
+          <li><strong>可解释</strong>：每次分诊生成 trace 与按 Agent 的审计记录，含输出 JSON、命中规则、模型与耗时。</li>
+          <li><strong>安全可信</strong>：安全回归 32/32、漏报 0；安全类不生成公开草稿；提示注入与诱导关闭被拦截。</li>
+          <li><strong>治理红线</strong>：代码无 close 能力；写回仅白名单且必须人工确认；承诺词 / 关闭表述被拦截。</li>
+          <li><strong>模型合规</strong>：大模型调用统一走远端 OpenAI-compatible API，不在本地运行模型；未配置 API 明确报错，不静默回退。</li>
+          <li><strong>可交付</strong>：4 份契约 + 项目报告 + 公开报告网站 + 可运行原型；P2 后续把内存存储完善为 SQLite。</li>
+        </ul>
+      </div>
+    </div>
   </section>
 
   <!-- ============ 06 四天计划 ============ -->
