@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   Clock3,
   Inbox,
@@ -121,6 +122,31 @@ export function Dashboard() {
           </>
         }
       />
+
+      {stats.llm?.mode === 'api' && !stats.llm.configured && (
+        <div className="flex items-start gap-3 rounded-2xl border border-[#f0c9c4] bg-[var(--red-soft)] p-4 animate-in">
+          <div className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-[var(--red)] text-white">
+            <AlertTriangle size={18} />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-semibold text-[#7f1710]">未配置远端大模型 API</div>
+            <div className="mt-0.5 text-[12px] leading-relaxed text-[#8a3a33]">
+              请在本地 <code className="rounded bg-white/60 px-1 py-0.5">.env</code> 设置{' '}
+              <code className="rounded bg-white/60 px-1 py-0.5">LLM_BASE_URL</code>、{' '}
+              <code className="rounded bg-white/60 px-1 py-0.5">LLM_API_KEY</code>、{' '}
+              <code className="rounded bg-white/60 px-1 py-0.5">LLM_MODEL</code> 后重启服务。大模型调用统一走远端 API，不在本地运行模型，
+              也不会静默回退到规则替身；离线自动化测试请显式设置 <code className="rounded bg-white/60 px-1 py-0.5">ISSUEPILOT_MODE=mock</code>。
+            </div>
+          </div>
+        </div>
+      )}
+
+      {stats.llm?.mode === 'mock' && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#ecd9a3] bg-[var(--amber-soft)] px-4 py-2.5 text-[12px] text-[#6f4b00]">
+          <AlertTriangle size={14} />
+          当前为 Mock 测试模式（确定性规则替身，仅用于自动化测试与离线演示）；正式运行请在 <code className="mx-0.5 rounded bg-white/60 px-1">.env</code> 配置远端大模型 API。
+        </div>
+      )}
 
       {counts.security > 0 && (
         <Link
@@ -279,6 +305,13 @@ export function Dashboard() {
             }
           />
           <div className="space-y-2.5">
+            {[...stats.securityQueue, ...stats.humanQueue].length === 0 && (
+              <div className="rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-2)] px-4 py-8 text-center text-[12.5px] text-[var(--muted)]">
+                {stats.llm?.mode === 'api' && !stats.llm.configured
+                  ? '配置远端大模型 API 后，在 Issue 工作台点击「运行分诊」即可看到需要优先关注的队列。'
+                  : '当前没有需要优先处理的安全 Issue 或待人工 Issue。'}
+              </div>
+            )}
             {[...stats.securityQueue, ...stats.humanQueue].slice(0, 5).map((issue) => (
               <Link
                 key={issue.id}
@@ -320,7 +353,16 @@ export function Dashboard() {
         </div>
 
         <div className="card p-5">
-          <SectionTitle title="Agent 健康状态" subtitle="Mock 模式 · 全链路可离线运行" />
+          <SectionTitle
+            title="Agent 健康状态"
+            subtitle={
+              stats.llm?.mode === 'mock'
+                ? 'Mock 测试模式 · 仅用于离线测试'
+                : stats.llm?.configured
+                  ? '远程大模型 · 调用统一走远端 API'
+                  : '远程大模型 · 等待配置 API'
+            }
+          />
           <div className="space-y-1">
             {stats.agentHealth.map((a) => (
               <div key={a.key} className="flex items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-[var(--surface-2)]">
@@ -355,6 +397,11 @@ export function Dashboard() {
           }
         />
         <div className="grid gap-2 md:grid-cols-2">
+          {stats.recentActivity.length === 0 && (
+            <div className="md:col-span-2 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-2)] px-4 py-6 text-center text-[12.5px] text-[var(--muted)]">
+              还没有运行轨迹。运行一次分诊后，这里会按 Agent 记录分诊依据与活动。
+            </div>
+          )}
           {stats.recentActivity.slice(0, 8).map((item) => (
             <Link
               key={item.id}

@@ -55,7 +55,7 @@ export function Security() {
       <PageHeader
         eyebrow="Security Center"
         title="安全中心"
-        subtitle="安全类零漏报、优先升级、不公开细节；安全回归与治理红线自检全部可复现。"
+        subtitle="安全类零漏报、优先升级、不公开细节；安全预检与回归使用确定性规则（不是本地大模型），大模型推理统一走远端 API。"
         actions={
           <button className="btn btn-ghost btn-sm" onClick={load} disabled={loading}>
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> 重新自检

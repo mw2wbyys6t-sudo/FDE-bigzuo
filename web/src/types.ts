@@ -188,6 +188,14 @@ export interface AuditItem {
   summary?: string
 }
 
+export interface LlmInfo {
+  mode: string
+  configured: boolean
+  model: string
+  base_url_configured: boolean
+  api_key_configured: boolean
+}
+
 export interface StatsResponse {
   counts: {
     total: number
@@ -204,6 +212,7 @@ export interface StatsResponse {
   agentHealth: AgentHealth[]
   securityQueue: Issue[]
   humanQueue: Issue[]
+  llm?: LlmInfo
   generatedAt: string
 }
 
@@ -235,6 +244,8 @@ export interface TraceFull {
   finishedAt: string
   durationMs: number
   eventCount: number
+  mode?: string
+  model?: string
   events: TraceEvent[]
   audit: AuditItem[]
 }

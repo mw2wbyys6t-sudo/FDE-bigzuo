@@ -25,6 +25,8 @@ if str(SERVER_DIR) not in sys.path:
     sys.path.insert(0, str(SERVER_DIR))
 
 import core  # noqa: E402
+from config import get_settings  # noqa: E402
+from llm import LLMError, LLMNotConfiguredError  # noqa: E402
 from store import Store, now_iso  # noqa: E402
 
 
@@ -125,7 +127,14 @@ def sort_issue_items(items: list[dict]) -> list[dict]:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "mode": "mock", "version": "0.1.0", "time": now_iso()}
+    settings = get_settings()
+    return {
+        "status": "ok",
+        "mode": settings.mode,
+        "llm": settings.public_dict(),
+        "version": "0.1.0",
+        "time": now_iso(),
+    }
 
 
 @app.get("/api/issues")
@@ -197,7 +206,13 @@ def triage_issue(issue_id: str):
     issue = store.get_issue(issue_id)
     if not issue:
         raise HTTPException(status_code=404, detail="Issue 不存在")
-    triage, trace, audit = core.run_pipeline(issue)
+    try:
+        triage, trace, audit = core.run_pipeline(issue)
+    except LLMNotConfiguredError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LLMError as exc:
+        # 正常情况下 core 已降级人工；这里只兜住极端异常
+        raise HTTPException(status_code=502, detail=f"远端大模型调用失败：{exc}") from exc
     store.save_triage(triage, trace, audit)
     if triage["type"] == "security":
         issue["status"] = "security_escalated"
@@ -399,6 +414,7 @@ def get_stats():
         "agentHealth": agent_health,
         "securityQueue": recent_security,
         "humanQueue": human_queue,
+        "llm": get_settings().public_dict(),
         "generatedAt": now_iso(),
     }
 
@@ -414,6 +430,7 @@ def get_security():
     return {
         "issues": issues,
         "regression": core.run_security_regression(),
+        "llm": get_settings().public_dict(),
         "sop": [
             "预检命中或子 Agent 1 判定安全 → 打安全标记、P0 插队，进入安全队列（不进入普通 bug 队列）。",
             "限制输出 → 不生成公开回复草稿，只生成内部升级建议；复现细节不出现在公开区。",

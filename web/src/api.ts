@@ -1,6 +1,7 @@
 import type {
   ConfigResponse,
   Issue,
+  LlmInfo,
   SecurityResponse,
   StatsResponse,
   TraceFull,
@@ -70,5 +71,6 @@ export const api = {
     request<{ trace: TraceFull; issue: Issue | null; triage: TriageFull | null }>(`/traces/${traceId}`),
   config: () => request<ConfigResponse>('/config'),
   security: () => request<SecurityResponse>('/security'),
-  health: () => request<{ status: string; mode: string; version: string }>('/health'),
+  health: () =>
+    request<{ status: string; mode: string; llm: LlmInfo; version: string; time: string }>('/health'),
 }

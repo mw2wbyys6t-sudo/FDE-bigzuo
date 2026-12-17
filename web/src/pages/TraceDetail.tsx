@@ -212,6 +212,15 @@ export function TraceDetail() {
                 <span className="text-[var(--muted)]">Triage ID</span>
                 <span className="mono text-[11px]">{trace.triageId}</span>
               </div>
+              {trace.mode && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-[var(--muted)]">运行模式</span>
+                  <span className="font-medium">
+                    {trace.mode === 'mock' ? 'Mock 测试模式' : '远端大模型'}
+                    {trace.model ? ` · ${trace.model}` : ''}
+                  </span>
+                </div>
+              )}
             </div>
             <div className="mt-4 rounded-xl border border-[var(--line-soft)] bg-[var(--surface-2)] px-3 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
               审计日志 append-only：记录每个 Agent 的输入摘要、输出、决定与命中规则，支持倒查是哪个边界出了问题。

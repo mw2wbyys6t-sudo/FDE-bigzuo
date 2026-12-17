@@ -48,6 +48,7 @@ const SUBAGENT_META: Record<string, { index: string; icon: typeof Bot; tone: str
 const ACTION_LABELS: Record<string, { label: string; desc: string }> = {
   add_labels: { label: '应用建议标签', desc: '把建议标签写入 Issue（模拟）' },
   add_comment: { label: '发布回复草稿', desc: '确认后发布回复草稿（模拟）；安全类禁止公开回复' },
+
   assign_owner: { label: '分配负责人候选', desc: '指派给首位负责人候选（模拟）' },
 }
 

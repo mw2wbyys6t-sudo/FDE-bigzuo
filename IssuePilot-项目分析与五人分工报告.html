@@ -603,7 +603,7 @@
       <div class="card">
         <span class="label amber">Should / Won't · 边界</span>
         <ul class="clean">
-          <li><strong>Should</strong>：真实模型可切换（OpenAI-compatible 适配器）+ 离线 mock 模式；GitHub 写回以“模拟动作 + 白名单”呈现。</li>
+          <li><strong>Should</strong>：大模型调用统一走远端 OpenAI-compatible API（不在本地部署模型）；Mock 仅作为显式开启的自动化测试 / 离线演示替身，不作为运行时回退；GitHub 写回以“模拟动作 + 白名单”呈现。</li>
           <li><strong>Should</strong>：响应式、键盘可达、空态/加载/错误态完善；安全中心展示回归看板。</li>
           <li><strong>Won't</strong>：不做自动关闭、自动合并、自动改代码。</li>
           <li><strong>Won't</strong>：不替维护者承诺修复时间/版本；不自动对外发布安全细节。</li>
@@ -807,14 +807,14 @@
           </tr>
           <tr>
             <td class="key">模型接入</td>
-            <td>OpenAI-compatible 适配器 + 离线 Mock 模式；结构化 JSON 输出</td>
-            <td>配置驱动（<code>base_url / model / api_key</code> 全走 <code>.env</code>），不绑定单一厂商；无 Key 时用确定性 Mock 跑通全流程与测试。</td>
+            <td>远端 OpenAI-compatible API（不在本地部署模型）；结构化 JSON 输出</td>
+            <td>配置驱动（<code>base_url / model / api_key</code> 全走 <code>.env</code>），不绑定单一厂商；未配置时返回明确 503 并提示配置，不静默改用规则替身；Mock 仅显式用于自动化测试。</td>
             <td><span class="label green">P1</span></td>
           </tr>
           <tr>
             <td class="key">测试与质量</td>
             <td>pytest + pytest-cov + Playwright（E2E）+ ruff + GitHub Actions</td>
-            <td>Skill 是纯函数优先单测；Agent 用 Mock LLM 做契约测试；Playwright 覆盖 6 个页面与“人工确认 / 禁止关闭”断言；CI 卡契约与红线。</td>
+            <td>Skill 是纯函数优先单测；Agent 在 CI 中用显式 Mock 替身做契约测试（运行时调用远端大模型 API）；Playwright 覆盖 6 个页面与“人工确认 / 禁止关闭”断言；CI 卡契约与红线。</td>
             <td><span class="label orange">P5</span></td>
           </tr>
           <tr>
@@ -834,7 +834,7 @@
         <li><strong>安全优先 OR 判定</strong>：确定性信号词与 LLM 判定任一命中即安全，冲突时安全 + 人工，追求“零漏报”。</li>
         <li><strong>确定性编排 + 概率性 Agent 分离</strong>：路由/重试/超时/并行由 P1 的 Skill 控制；Agent 只负责自己边界内的推理。</li>
         <li><strong>契约先行</strong>：5 份 schema + 示例夹具在 D1 冻结；目录所有权 + CODEOWNERS 保证互不干扰。</li>
-        <li><strong>离线可测</strong>：Mock 模型与 Mock API 保证任何成员都不因他人未完成而阻塞。</li>
+        <li><strong>离线可测</strong>：测试阶段使用显式 Mock 替身与 Mock API，保证任何成员都不因他人未完成而阻塞；正式运行统一调用远端大模型 API。</li>
         <li><strong>可解释与可追溯</strong>：每条结论都有证据片段、命中规则与审计记录，方便维护者复核。</li>
       </ol>
     </div>
@@ -989,7 +989,7 @@
     <div class="grid g3">
       <div class="card tight"><span class="label green">原则 1</span><p class="small"><strong>目录即边界</strong>：每个人只改自己目录，跨目录需求走 Issue，由 Owner 实现。</p></div>
       <div class="card tight"><span class="label green">原则 2</span><p class="small"><strong>契约先行</strong>：D1 冻结 5 份契约与示例夹具；变更只允许向后兼容的增量字段。</p></div>
-      <div class="card tight"><span class="label green">原则 3</span><p class="small"><strong>Mock 解耦</strong>：前端用 MSW、Agent 用 Mock LLM、测试用固定夹具，不互相等待。</p></div>
+      <div class="card tight"><span class="label green">原则 3</span><p class="small"><strong>测试替身解耦</strong>：前端用 MSW、Agent 契约测试用显式 Mock 替身、测试用固定夹具；运行时 Agent 统一调用远端大模型 API。</p></div>
       <div class="card tight"><span class="label green">原则 4</span><p class="small"><strong>只做建议</strong>：任何角色都不写自动关闭；写回仅限人工确认后的白名单动作。</p></div>
       <div class="card tight"><span class="label green">原则 5</span><p class="small"><strong>独立验证</strong>：P5 不改业务逻辑，以 <code>test:</code> / <code>fix:</code> 提交，fix 由对应 Owner 审阅。</p></div>
       <div class="card tight"><span class="label green">原则 6</span><p class="small"><strong>工作量配平</strong>：每人“主线开发 + 横向工作 + 验收产出”总量约 20 点，互为备份。</p></div>
@@ -1014,7 +1014,7 @@
         <ul class="clean">
           <li><strong>3 个底座 Skill</strong>：编排调度器、委托契约校验器、审计日志器。</li>
           <li><strong>路由编排</strong>：按案例“路由器”模式实现类型路由、并行组、超时/重试、失败降级人工；安全类插队。</li>
-          <li><strong>契约与接口</strong>：维护 <code>contracts/</code> 全部 schema、<code>CODEOWNERS</code>、LLM 适配器（Mock/真实切换）；与 P2 约定 OpenAPI / API 契约，后端具体实现由 P2 完善。</li>
+          <li><strong>契约与接口</strong>：维护 <code>contracts/</code> 全部 schema、<code>CODEOWNERS</code>、远端大模型客户端（OpenAI-compatible；Mock 仅测试替身）；与 P2 约定 OpenAPI / API 契约，后端具体实现由 P2 完善。</li>
           <li><strong>安全治理</strong>：安全信号词预检、不可信内容隔离、脱敏、写回白名单、密钥管理、<code>SECURITY.md</code>、提示注入与越权防护。</li>
           <li><strong>集成与验收</strong>：每日站会、D1/D2/D3 闸门、最终联调、部署/演示脚本、README 与验收汇总。</li>
         </ul>
@@ -1262,7 +1262,7 @@
       </div>
       <div class="card">
         <span class="label green">机制 3 · 三套 Mock 并行</span>
-        <p class="small">P2 用 MSW 按契约 Mock API；P3 主 Agent、P4 4 个子 Agent 各自用 Mock LLM 跑；P1 用 Fake Agent 先跑通编排；P5 用固定夹具写测试。四边互不等待。</p>
+        <p class="small">P2 用 MSW 按契约 Mock API；P3 主 Agent、P4 4 个子 Agent 的契约测试使用显式 Mock 替身（运行时调用远端大模型 API）；P1 用 Fake Agent 先跑通编排；P5 用固定夹具写测试。四边互不等待。</p>
       </div>
       <div class="card">
         <span class="label green">机制 4 · 分支与 CI</span>
@@ -1716,7 +1716,8 @@
       <p>
         所有模型 API 与外部服务配置统一由 P1 保存在本地 <code>.env</code>（<code>.env.example</code> 只列键名，不写真实值），
         <strong>只增不删、不写进代码、不进日志、不进提示词</strong>；前端永远不接触 Key。
-        如需切换模型或新增 API，只在 P1 维护的配置中追加，并在 .env.example 同步键名，保证后续可复用。
+        <strong>大模型调用只走远端 OpenAI-compatible API，不在本地加载任何模型</strong>；未配置时明确报错并提示配置，不静默回退到本地规则；
+        Mock 仅作为显式开启的自动化测试替身。如需切换模型或新增 API，只在 P1 维护的配置中追加，并在 .env.example 同步键名，保证后续可复用。
       </p>
     </div>
 
@@ -1794,7 +1795,7 @@
 │  ├─ app.py                        # P2：FastAPI 入口 + OpenAPI + 静态托管
 │  ├─ api/                          # P2：REST 接口（Issue / 分诊 / 人工确认 / 审计 / 配置 / 安全）
 │  ├─ store.py                      # P2：SQLite 持久化与审计查询
-│  ├─ llm/                          # P1：模型适配器（Mock / OpenAI-compatible）
+│  ├─ llm/                          # P1：远端大模型客户端（OpenAI-compatible；Mock 仅测试替身）
 │  ├─ orchestrator/                 # P1：路由表 / 并行 / 超时 / 降级 / 人工队列
 │  ├─ security/                     # P1：安全预检 / 脱敏 / 红线断言 / 写回白名单
 │  ├─ skills/orchestration/         # P1：编排调度器 / 委托契约校验器 / 审计日志器
@@ -1938,7 +1939,7 @@
         <tbody>
           <tr>
             <td class="key">D1<br /><span class="gate">契约日</span></td>
-            <td>产出 5 份契约 + 示例夹具 + OpenAPI 约定；搭 Mock LLM、路由表与编排骨架；<code>CODEOWNERS</code> / <code>SECURITY.md</code> / 分支保护</td>
+            <td>产出 5 份契约 + 示例夹具 + OpenAPI 约定；接入远端 LLM 客户端（OpenAI-compatible）与测试替身、路由表与编排骨架；<code>CODEOWNERS</code> / <code>SECURITY.md</code> / 分支保护</td>
             <td>设计令牌与组件规范；信息架构与 6 页面线框；Vite 工程 + MSW 按契约 Mock；FastAPI / SQLite 后端骨架；先做总览 + 工作台</td>
             <td>主 Agent 骨架与输入/输出 schema；主 Agent 提示词 v0；委托规划与汇总裁决接口</td>
             <td>4 个子 Agent 骨架与接口；4 个工具包接口；4 组数据规则初版（分类 / 证据 / 标签负责人 / 回复模板）</td>
@@ -2033,7 +2034,7 @@
           <li><strong>人工确认</strong>：确认前不写回；仅白名单动作；无关闭按钮与关闭 API</li>
           <li><strong>不替维护者承诺</strong>：承诺词拦截测试通过；草稿默认需人工复核</li>
           <li><strong>审计日志</strong>：按 Agent 记录 Issue 编号、类型、证据、标签、负责人、命中规则（P1）</li>
-          <li><strong>离线可运行</strong>：无真实 API Key 也能用 Mock 模式完整体验；有 Key 可切换真实模型</li>
+          <li><strong>模型接入</strong>：默认走远端 OpenAI-compatible API，不在本地运行模型；未配置 API 返回明确 503 提示；Mock 仅显式用于自动化测试与离线演示</li>
           <li><strong>测试与报告</strong>：单测/契约/集成/E2E/安全回归全绿；验收报告归档（P5）</li>
         </ul>
       </div>
@@ -2084,7 +2085,7 @@
           <tr>
             <td class="key">前端等后端 / Agent 等数据</td>
             <td>串行等待导致进度停滞</td>
-            <td>MSW Mock + Mock LLM + 固定夹具；三套 Mock 从 D1 并行；每日同步一次</td>
+            <td>MSW Mock + 显式 Mock 测试替身 + 固定夹具；运行时统一调用远端大模型 API；三套测试替身从 D1 并行；每日同步一次</td>
             <td>全员（P1 监督）</td>
           </tr>
           <tr>
@@ -2102,7 +2103,7 @@
           <tr>
             <td class="key">模型或外部接口不可用</td>
             <td>演示现场失败或测试不稳定</td>
-            <td>Mock 模式兜底；OpenAI-compatible 可配置切换；缓存与超时；演示前本地跑通离线模式</td>
+            <td>远端模型超时 / 失败自动降级人工并记审计，不静默改用本地规则；OpenAI-compatible 可配置切换厂商；缓存与超时；自动化测试使用显式 Mock 替身</td>
             <td>P1</td>
           </tr>
         </tbody>
@@ -2148,7 +2149,7 @@
         <ol class="steps">
           <li>建 <code>main</code> 保护 + 5 条分支 + <code>CODEOWNERS</code> + <code>.gitignore</code>（含 <code>.env</code>）。</li>
           <li>P1 先提交 <code>contracts/</code>、<code>server/</code> 骨架、<code>.env.example</code>、<code>SECURITY.md</code>。</li>
-          <li>P2/P3/P4/P5 按目录初始化各自工程与 Mock，当天跑通“各自一条最小链路”；原型已提供基础页面、API、SQLite 与模拟流程，P2 在此基础上完善后端。</li>
+          <li>P2/P3/P4/P5 按目录初始化各自工程与测试替身，当天跑通“各自一条最小链路”；原型已提供基础页面、API、内存存储与远端大模型调用流程，P2 在此基础上完善 SQLite 与后端。</li>
         </ol>
       </div>
     </div>

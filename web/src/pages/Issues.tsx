@@ -59,6 +59,7 @@ export function Issues() {
   const [newAuthor, setNewAuthor] = useState('demo-user')
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState('')
+  const [actionError, setActionError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -80,12 +81,12 @@ export function Issues() {
 
   const handleTriage = async (issue: Issue) => {
     setBusyId(issue.id)
+    setActionError('')
     try {
       await api.triage(issue.id)
       navigate(`/issues/${issue.id}`)
     } catch (e) {
-      alert(e instanceof Error ? e.message : '分诊失败')
-      await load()
+      setActionError(e instanceof Error ? e.message : '分诊失败')
     } finally {
       setBusyId(null)
     }
@@ -134,6 +135,19 @@ export function Issues() {
           </button>
         }
       />
+
+      {actionError && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#f0c9c4] bg-[var(--red-soft)] px-4 py-3 text-[12.5px] text-[#8a1b12]">
+          <ShieldAlert size={16} className="mt-0.5 flex-none" />
+          <div className="flex-1">
+            <div className="font-semibold">分诊未完成</div>
+            <div className="mt-0.5 leading-relaxed">{actionError}</div>
+          </div>
+          <button onClick={() => setActionError('')} className="opacity-60 hover:opacity-100">
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       <div className="card p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
