@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 from agent_framework import framework_info, run_agent_json
 from config import get_settings
+from harness import harness_info, run_in_harness
 from llm import LLMClient, LLMError, LLMNotConfiguredError
 from seed import (
     LABELS,
@@ -1447,7 +1448,11 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
     )
 
     try:
-        plan = llm_build_main_plan(issue, client) if use_llm and client else build_main_plan(issue)
+        plan = (
+            run_in_harness("main_plan", lambda: llm_build_main_plan(issue, client), issue=issue, precheck=pre)
+            if use_llm and client
+            else build_main_plan(issue)
+        )
     except LLMNotConfiguredError:
         raise
     except Exception as exc:
@@ -1467,7 +1472,11 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
     )
 
     try:
-        type_result = llm_classify(issue, pre, client) if use_llm and client else classify_issue(issue["title"], issue["body"])
+        type_result = (
+            run_in_harness("type_triage", lambda: llm_classify(issue, pre, client), issue=issue, precheck=pre)
+            if use_llm and client
+            else classify_issue(issue["title"], issue["body"])
+        )
     except LLMNotConfiguredError:
         raise
     except Exception as exc:
@@ -1582,7 +1591,17 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
         need_evidence = issue_type in ("bug", "feature", "security")
         if need_evidence:
             try:
-                evidence_result = llm_check_evidence(issue, type_result, client) if use_llm and client else check_evidence(issue, type_result)
+                evidence_result = (
+                    run_in_harness(
+                        "evidence_check",
+                        lambda: llm_check_evidence(issue, type_result, client),
+                        issue=issue,
+                        precheck=pre,
+                        context={"type_result": type_result},
+                    )
+                    if use_llm and client
+                    else check_evidence(issue, type_result)
+                )
             except LLMNotConfiguredError:
                 raise
             except Exception as exc:
@@ -1646,7 +1665,17 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
             )
 
         try:
-            label_result = llm_match_labels(issue, type_result, evidence_result, client) if use_llm and client else match_labels(issue, type_result, evidence_result)
+            label_result = (
+                run_in_harness(
+                    "label_owner",
+                    lambda: llm_match_labels(issue, type_result, evidence_result, client),
+                    issue=issue,
+                    precheck=pre,
+                    context={"type_result": type_result, "evidence": evidence_result},
+                )
+                if use_llm and client
+                else match_labels(issue, type_result, evidence_result)
+            )
         except LLMNotConfiguredError:
             raise
         except Exception as exc:
@@ -1688,7 +1717,17 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
         )
 
         try:
-            reply_result = llm_build_reply(issue, type_result, evidence_result, label_result, pre, client) if use_llm and client else build_reply(issue, type_result, evidence_result, label_result, pre)
+            reply_result = (
+                run_in_harness(
+                    "reply_draft",
+                    lambda: llm_build_reply(issue, type_result, evidence_result, label_result, pre, client),
+                    issue=issue,
+                    precheck=pre,
+                    context={"type_result": type_result, "evidence": evidence_result},
+                )
+                if use_llm and client
+                else build_reply(issue, type_result, evidence_result, label_result, pre)
+            )
         except LLMNotConfiguredError:
             raise
         except Exception as exc:
@@ -1724,7 +1763,13 @@ def run_pipeline(issue: dict) -> tuple[dict, dict, list[dict]]:
 
     try:
         aggregate = (
-            llm_aggregate_main(issue, type_result, evidence_result, label_result, reply_result, pre, client)
+            run_in_harness(
+                "main_aggregate",
+                lambda: llm_aggregate_main(issue, type_result, evidence_result, label_result, reply_result, pre, client),
+                issue=issue,
+                precheck=pre,
+                context={"type_result": type_result, "evidence": evidence_result},
+            )
             if use_llm and client
             else aggregate_main(issue, type_result, evidence_result, label_result, reply_result, pre)
         )
@@ -2026,6 +2071,7 @@ def run_security_regression() -> dict:
 def get_config() -> dict:
     return {
         "framework": framework_info(),
+        "harness": harness_info(),
         "labels": LABELS,
         "modules": MODULES,
         "owners": OWNERS,
