@@ -262,6 +262,31 @@ body {
 }
 .pulse-soft { animation: pulseSoft 1.8s ease-in-out infinite; }
 
+/* P2 · 键盘可达与分页（WCAG AA 焦点可见） */
+.clickable { cursor: pointer; transition: background-color 0.16s ease, border-color 0.16s ease; }
+.clickable:hover { background: #f7f4ec; }
+:where(a, button, [role="button"], .issue-row, .el-button, .el-pagination button):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.issue-row:focus-visible { border-color: var(--green); box-shadow: 0 0 0 3px rgba(15, 107, 79, 0.12); }
+.pager-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-top: 16px; padding: 12px 16px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.pager-info { font-size: 12px; color: var(--muted); }
+.pager-bar .el-pagination { --el-pagination-button-bg-color: var(--surface-2); --el-pagination-hover-color: var(--green); }
+.storage-line {
+  display: flex; align-items: center; gap: 5px; margin-top: 8px; padding-top: 8px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  font-size: 10.5px; color: rgba(215, 242, 227, 0.62);
+}
+@media (max-width: 640px) {
+  .pager-bar { justify-content: center; }
+}
+
 @media print {
   .no-print { display: none !important; }
 }

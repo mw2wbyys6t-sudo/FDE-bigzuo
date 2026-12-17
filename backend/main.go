@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,7 +20,17 @@ type App struct {
 func main() {
 	settings := getSettings()
 	store := NewStore()
-	store.init(settings)
+	// P2 · 默认启用 SQLite 持久化（ISSUEPILOT_DB 可指定路径；设为 memory 退回内存存储）。
+	dbPath := strings.TrimSpace(os.Getenv("ISSUEPILOT_DB"))
+	if dbPath == "" {
+		dbPath = defaultDBFile
+	}
+	if err := store.initPersistent(settings, dbPath); err != nil {
+		log.Printf("SQLite 持久化不可用，已降级为内存存储: %v", err)
+		store.init(settings)
+	} else if store.db != nil {
+		log.Printf("SQLite persistence enabled: %s", store.dbPath)
+	}
 	app := &App{store: store}
 
 	mux := http.NewServeMux()
@@ -116,7 +127,8 @@ func readJSON(r *http.Request, dst any) error {
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.2.0", "time": nowISO(),
+		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.3.0",
+		"storage": a.store.storageInfo(), "time": nowISO(),
 	})
 }
 
@@ -127,13 +139,63 @@ func (a *App) handleStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleListIssues(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query().Get("q")
-	typ := r.URL.Query().Get("type")
-	status := r.URL.Query().Get("status")
+	query := r.URL.Query()
+	q := query.Get("q")
+	typ := query.Get("type")
+	status := query.Get("status")
 	a.store.mu.RLock()
 	defer a.store.mu.RUnlock()
-	items := a.store.sortedIssues(q, typ, status)
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "generatedAt": nowISO()})
+	all := a.store.sortedIssues(q, typ, status)
+	securityCount := 0
+	for _, item := range all {
+		if tr := toMap(item["triage"]); tr != nil && str(tr["type"]) == "security" {
+			securityCount++
+		}
+	}
+	page, pageSize := parsePagination(query.Get("page"), query.Get("pageSize"))
+	total := len(all)
+	items := all
+	totalPages := 1
+	if pageSize > 0 {
+		totalPages = (total + pageSize - 1) / pageSize
+		if totalPages == 0 {
+			totalPages = 1
+		}
+		if page > totalPages {
+			page = totalPages
+		}
+		start := (page - 1) * pageSize
+		if start > total {
+			start = total
+		}
+		end := start + pageSize
+		if end > total {
+			end = total
+		}
+		items = all[start:end]
+	} else {
+		page = 1
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"items": items, "total": total, "page": page, "pageSize": pageSize, "totalPages": totalPages,
+		"securityCount": securityCount, "generatedAt": nowISO(),
+	})
+}
+
+// parsePagination 解析分页参数：pageSize 缺省/0 表示不分页（兼容旧调用）；上限 100。
+func parsePagination(pageStr, sizeStr string) (page, pageSize int) {
+	page = 1
+	if n, err := strconv.Atoi(strings.TrimSpace(pageStr)); err == nil && n > 0 {
+		page = n
+	}
+	pageSize = 0
+	if n, err := strconv.Atoi(strings.TrimSpace(sizeStr)); err == nil && n > 0 {
+		pageSize = n
+		if pageSize > 100 {
+			pageSize = 100
+		}
+	}
+	return page, pageSize
 }
 
 func (a *App) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +229,7 @@ func (a *App) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 		"triageId": nil, "traceId": nil, "pre_triage": false,
 	}
 	a.store.issues[str(issue["id"])] = issue
+	a.store.persistIssue(issue)
 	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue)})
 }
 
@@ -218,6 +281,7 @@ func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 		issue["status"] = "triaged"
 	}
 	issue["updatedAt"] = nowISO()
+	a.store.persistIssue(issue)
 	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "trace": trace})
 }
 
@@ -268,7 +332,7 @@ func (a *App) handleReject(w http.ResponseWriter, r *http.Request) {
 	triage := a.store.triages[tid]
 	if triage != nil {
 		triage["status"] = "human_queue"
-		a.store.audit = append(a.store.audit, map[string]any{
+		a.store.appendAudit(map[string]any{
 			"id": shortID("aud"), "traceId": triage["traceId"], "triageId": triage["id"],
 			"issueId": issue["id"], "issueNumber": issue["number"], "agent": "human_reject",
 			"agentTitle": "人工打回（维护者）", "owner": "human", "action": "reject", "status": "completed",
@@ -276,9 +340,11 @@ func (a *App) handleReject(w http.ResponseWriter, r *http.Request) {
 			"evidence": toMap(triage["evidence"])["status"], "labels": []any{}, "ownerCandidate": "—",
 			"timestamp": nowISO(), "note": payload.Reason,
 		})
+		a.store.persistTriage(triage)
 	}
 	issue["status"] = "human_queue"
 	issue["updatedAt"] = nowISO()
+	a.store.persistIssue(issue)
 	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "message": "已打回人工队列"})
 }
 

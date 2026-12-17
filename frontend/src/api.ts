@@ -12,7 +12,14 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || ''
 
 export interface DemoData {
-  health: { status: string; mode: string; llm: LlmInfo; version: string; time: string }
+  health: {
+    status: string
+    mode: string
+    llm: LlmInfo
+    version: string
+    time: string
+    storage?: { engine: string; persistent: boolean; file?: string }
+  }
   stats: StatsResponse
   issues: Issue[]
   details: Record<string, { issue: Issue; triage: TriageFull | null; trace: TraceFull | null }>
@@ -81,31 +88,71 @@ export const api = {
   async health() {
     await detectMode()
     if (demoMode && demoData) return demoData.health
-    return request<{ status: string; mode: string; llm: LlmInfo; version: string; time: string }>('/health')
+    return request<{
+      status: string
+      mode: string
+      llm: LlmInfo
+      version: string
+      time: string
+      storage?: { engine: string; persistent: boolean; file?: string }
+    }>('/health')
   },
   async stats() {
     await detectMode()
     if (demoMode && demoData) return demoData.stats
     return request<StatsResponse>('/stats')
   },
-  async issues(params?: { q?: string; type?: string; status?: string }) {
+  async issues(params?: { q?: string; type?: string; status?: string; page?: number; pageSize?: number }) {
     await detectMode()
     if (demoMode && demoData) {
-      let items = [...demoData.issues]
+      // 与 Go 后端保持同一口径：安全类始终置顶，且不被类型/状态筛选掉；搜索仍作用于全部 Issue。
       const q = params?.q?.toLowerCase().trim()
-      if (q) {
-        items = items.filter((i) => `${i.number} ${i.title} ${i.body} ${i.author}`.toLowerCase().includes(q))
+      const typ = params?.type && params.type !== 'all' ? params.type : ''
+      const status = params?.status && params.status !== 'all' ? params.status : ''
+      let items = [...demoData.issues].sort((a, b) => {
+        const sa = a.triage?.type === 'security' ? 1 : 0
+        const sb = b.triage?.type === 'security' ? 1 : 0
+        if (sa !== sb) return sb - sa
+        return b.number - a.number
+      })
+      if (q) items = items.filter((i) => `${i.number} ${i.title} ${i.body} ${i.author}`.toLowerCase().includes(q))
+      if (typ) {
+        items = items.filter((i) => {
+          const isSec = i.triage?.type === 'security'
+          if (typ === 'security') return isSec
+          return isSec || i.triage?.type === typ
+        })
       }
-      if (params?.type && params.type !== 'all') items = items.filter((i) => i.triage?.type === params.type)
-      if (params?.status && params.status !== 'all') items = items.filter((i) => i.status === params.status)
-      return { items, total: items.length, generatedAt: new Date().toISOString() }
+      if (status) {
+        items = items.filter((i) => i.triage?.type === 'security' || i.status === status)
+      }
+      const total = items.length
+      const securityCount = items.filter((i) => i.triage?.type === 'security').length
+      const pageSize = Math.max(0, params?.pageSize ?? 0)
+      const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1
+      const page = pageSize > 0 ? Math.min(Math.max(1, params?.page ?? 1), totalPages) : 1
+      if (pageSize > 0) {
+        const start = (page - 1) * pageSize
+        items = items.slice(start, start + pageSize)
+      }
+      return { items, total, page, pageSize, totalPages, securityCount, generatedAt: new Date().toISOString() }
     }
     const search = new URLSearchParams()
     if (params?.q) search.set('q', params.q)
     if (params?.type && params.type !== 'all') search.set('type', params.type)
     if (params?.status && params.status !== 'all') search.set('status', params.status)
+    if (params?.page) search.set('page', String(params.page))
+    if (params?.pageSize) search.set('pageSize', String(params.pageSize))
     const qs = search.toString()
-    return request<{ items: Issue[]; total: number; generatedAt: string }>(`/issues${qs ? `?${qs}` : ''}`)
+    return request<{
+      items: Issue[]
+      total: number
+      page: number
+      pageSize: number
+      totalPages: number
+      securityCount: number
+      generatedAt: string
+    }>(`/issues${qs ? `?${qs}` : ''}`)
   },
   async issue(id: string) {
     await detectMode()
