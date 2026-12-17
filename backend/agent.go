@@ -1264,7 +1264,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 	if useLLM {
 		client = NewLLMClient(settings)
 		if !client.settings.Configured() {
-			return nil, nil, nil, fmt.Errorf("%w: 未配置远端大模型 API：请在本地 .env 中设置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（参考 .env.example）。系统不会在本地加载模型，也不会静默改用规则替身；离线测试请显式设置 ISSUEPILOT_MODE=mock", ErrNotConfigured)
+			return nil, nil, nil, fmt.Errorf("%w: 未配置远端大模型 API：请在本地 .env 中填写任一厂商 Key（LLM_DEEPSEEK_API_KEY / LLM_QWEN_API_KEY / LLM_ARK_API_KEY / LLM_OPENAI_API_KEY / LLM_CUSTOM_API_KEY），或设置通用 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（参考 .env.example）。系统不会在本地加载模型，也不会静默改用规则替身；离线测试请显式设置 ISSUEPILOT_MODE=mock", ErrNotConfigured)
 		}
 	}
 	traceID := shortID("tr")
