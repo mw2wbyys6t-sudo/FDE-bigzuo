@@ -218,8 +218,10 @@ def run_in_harness(agent_key: str, call_fn, *, issue: dict, precheck: dict, cont
     add_step("validate", "contract_validation", "completed", "必填字段、类型与治理动作校验通过")
 
     total_ms = round((time.perf_counter() - started) * 1000)
+    run_id = f"hrn_{uuid.uuid4().hex[:10]}"
+    add_step("audit", "audit_logger", "completed", f"Harness 轨迹写入审计（run_id={run_id}）")
     result["_harness"] = {
-        "run_id": f"hrn_{uuid.uuid4().hex[:10]}",
+        "run_id": run_id,
         "framework": "IAH v1",
         "agent_key": agent_key,
         "max_steps": HARNESS_INFO["maxSteps"],
@@ -229,5 +231,4 @@ def run_in_harness(agent_key: str, call_fn, *, issue: dict, precheck: dict, cont
         "duration_ms": total_ms,
         "status": "completed",
     }
-    add_step("audit", "audit_logger", "completed", f"Harness 轨迹写入审计（run_id={result['_harness']['run_id']}）")
     return result

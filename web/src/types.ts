@@ -285,6 +285,18 @@ export interface FrameworkSkill {
   description: string
 }
 
+export interface HarnessInfo {
+  name: string
+  description: string
+  loop: string[]
+  maxSteps: number
+  modelLayer: string
+  skillsPolicy: string
+  failure: string
+  components: { name: string; desc: string }[]
+  skills: { name: string; owner: string; desc: string }[]
+}
+
 export interface FrameworkInfo {
   name: string
   description: string
@@ -296,6 +308,7 @@ export interface FrameworkInfo {
 
 export interface ConfigResponse {
   framework?: FrameworkInfo
+  harness?: HarnessInfo
   llm?: LlmInfo
   labels: { name: string; color: string; group: string; description: string }[]
   modules: {

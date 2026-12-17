@@ -51,7 +51,7 @@ export function ConfigPage() {
   if (!config) return null
 
   const tabs: { key: TabKey; label: string; icon: typeof Tag; count: number }[] = [
-    { key: 'framework', label: '智能体框架', icon: Bot, count: (config.framework?.agents.length ?? 0) + (config.framework?.skills.length ?? 0) },
+    { key: 'framework', label: 'Harness 框架', icon: Bot, count: (config.framework?.agents.length ?? 0) + (config.framework?.skills.length ?? 0) },
     { key: 'labels', label: '标签规范表', icon: Tag, count: config.labels.length },
     { key: 'modules', label: '模块与负责人', icon: Users, count: config.modules.length },
     { key: 'routes', label: '路由表', icon: GitBranch, count: config.routeTable.length },
@@ -175,6 +175,48 @@ export function ConfigPage() {
                   </div>
                 </div>
               </div>
+
+              {config.harness && (
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="badge badge-green">Harness 运行时</span>
+                        <h3 className="font-display text-[16px] font-bold text-[var(--ink)]">{config.harness.name}</h3>
+                      </div>
+                      <p className="mt-1 max-w-3xl text-[12px] leading-relaxed text-[var(--muted)]">{config.harness.description}</p>
+                    </div>
+                    <span className="badge badge-gray mono">max_steps={config.harness.maxSteps}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    {config.harness.loop.map((s, i) => (
+                      <span key={s} className="inline-flex items-center gap-1.5">
+                        <span className="rounded-lg border border-[var(--line)] bg-white px-2 py-1 text-[11px] font-medium text-[#3f4e45]">{s}</span>
+                        {i < config.harness!.loop.length - 1 && <span className="text-[11px] text-[var(--muted)]">→</span>}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-3 grid gap-2 text-[11.5px] leading-relaxed md:grid-cols-3">
+                    <div className="rounded-xl border border-[var(--line-soft)] bg-white/80 px-3 py-2.5">
+                      <span className="font-semibold text-[var(--ink)]">Skill 策略：</span>{config.harness.skillsPolicy}
+                    </div>
+                    <div className="rounded-xl border border-[var(--line-soft)] bg-white/80 px-3 py-2.5">
+                      <span className="font-semibold text-[var(--ink)]">失败升级：</span>{config.harness.failure}
+                    </div>
+                    <div className="rounded-xl border border-[var(--line-soft)] bg-white/80 px-3 py-2.5">
+                      <span className="font-semibold text-[var(--ink)]">模型层：</span>{config.harness.modelLayer}
+                    </div>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                    {config.harness.components.map((c) => (
+                      <div key={c.name} className="rounded-xl border border-[var(--line-soft)] bg-white/80 px-3 py-2">
+                        <div className="text-[11.5px] font-semibold text-[var(--ink)]">{c.name}</div>
+                        <div className="mt-0.5 text-[10.5px] leading-relaxed text-[var(--muted)]">{c.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">

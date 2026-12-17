@@ -1913,19 +1913,21 @@
       </p>
     </div>
 
-    <h3 id="framework-iaf">5.8 统一智能体框架：IssuePilot Agent Framework（IAF v1）</h3>
+    <h3 id="framework-iaf">5.8 基于 Harness 的统一智能体框架：IssuePilot Agent Harness（IAH v1）</h3>
     <p class="lead">
-      为了让主 Agent（P3）、4 个子 Agent（P4）以及 P1 的编排底座使用同一套工程规范，本项目统一采用
-      <strong>IAF v1（轻量自研 Agent Runtime）+ 远端 OpenAI-compatible 模型网关 + JSON 契约 + 确定性路由编排</strong>。
-      所有大模型推理统一走远端 API，<strong>不在本地加载模型</strong>；CI / 自动化测试可使用显式开启的 Mock 替身，但运行时不会静默回退。
+      按“整个系统要基于 Harness”的要求，主 Agent（P3）与 4 个子 Agent（P4）<strong>不再直接暴露为散落的模型调用</strong>，
+      而是全部运行在统一的 <strong>IssuePilot Agent Harness（IAH v1）</strong> 中：
+      <strong>Harness 运行时（上下文隔离 → 前置 Skill → 远端模型 → 后置护栏 → 契约校验 → 审计）+ AgentSpec 注册表 + 远端 OpenAI-compatible 模型网关 + P1 确定性路由编排</strong>。
+      所有大模型推理统一走远端 API，<strong>不在本地加载模型</strong>；CI / 自动化测试可使用显式开启的 Mock 替身，运行时不会静默回退。
     </p>
 
     <div class="callout blue">
       <h4>框架选型结论与取舍</h4>
       <p>
-        本项目的流程是固定的「路由器」模式（5 个节点、少量分支、强审计、强红线），不需要动态状态图或自主规划框架。
-        因此选择 <strong>IAF v1 轻量自研</strong>：依赖少、完全可控、易做契约校验与安全护栏、与 4 天周期匹配。
-        不引入重型框架，但保持可替换：未来若需要复杂状态图 / 断点续跑，可将 P1 编排层替换为 LangGraph，Agent、Skill 与契约层不需要重写。
+        本项目的流程是固定「路由器」模式（5 个节点、少量分支、强审计、强红线），因此采用
+        <strong>IAH v1（基于 Harness 的轻量自研运行时）</strong>：所有 Agent 都必须在 Harness 里执行，由 Harness 统一管理上下文隔离、只读 Skill 白名单、远端模型调用、后置护栏、契约校验、步骤预算、失败升级与审计观测。
+        它不是一个“裸调模型”的封装，而是完整的 Agent Harness 结构；同时依赖少、完全可控、易做安全治理。
+        不引入重型框架，但保持可替换：未来若需要复杂状态图 / 断点续跑，可将 P1 编排层或 Harness 适配层替换为 LangGraph / OpenAI Agents SDK，AgentSpec、Skill 与契约层不需要重写。
       </p>
     </div>
 
@@ -1935,30 +1937,35 @@
           <tr><th>候选方案</th><th>是否采用</th><th>结论与原因</th></tr>
         </thead>
         <tbody>
-          <tr><td class="key">IAF v1 轻量自研 Agent Runtime（本项目）</td><td><span class="label green">采用</span></td><td>统一 `run_agent_json` 入口：结构化输入 → 远端模型 JSON → 契约校验 → 失败转人工；完全符合路由器模式、审计与红线要求，不增加团队学习成本。</td></tr>
-          <tr><td class="key">LangGraph</td><td><span class="label gray">不采用（保留升级路径）</span></td><td>适合复杂状态图、循环、断点续跑；本项目 5 节点固定路由用不上，引入会增加依赖与 4 天工期风险。编排层可后续替换。</td></tr>
+          <tr><td class="key">IAH v1（Harness 运行时，本项目）</td><td><span class="label green">采用</span></td><td>每个 Agent 都在 Harness 中执行：context → pre_skill → model → post_guardrail → contract → audit；统一 Skill 白名单、步骤预算、失败升级与观测；完全符合 Harness 架构与红线要求。</td></tr>
+          <tr><td class="key">LangGraph</td><td><span class="label gray">不采用（保留适配路径）</span></td><td>适合复杂状态图、循环、断点续跑；本项目 5 节点固定路由用不上，引入会增加依赖与 4 天工期风险。Harness 可保留 LangGraph 适配器。</td></tr>
           <tr><td class="key">CrewAI / AutoGen</td><td><span class="label red">不采用</span></td><td>偏自主协作/对话式编排，流程透明度与确定性不足，不利于“安全零漏、无自动关闭、写回白名单”的强约束与审计。</td></tr>
-          <tr><td class="key">OpenAI Agents SDK / 其他托管框架</td><td><span class="label red">不采用</span></td><td>与单一厂商或托管能力耦合较深；我们需要用任意 OpenAI-compatible 远端网关，并保持契约、审计与兜底完全自控。</td></tr>
+          <tr><td class="key">OpenAI Agents SDK / 其他托管框架</td><td><span class="label red">不采用</span></td><td>与单一厂商或托管能力耦合较深；我们需要用任意 OpenAI-compatible 远端网关，并保持 Harness、契约、审计与兜底完全自控。</td></tr>
         </tbody>
       </table>
     </div>
 
+    <h4>Harness 核心组件（所有 Agent 共用）</h4>
     <div class="grid g3">
-      <div class="card tight"><span class="label green">编排层 · P1</span><p class="small">确定性路由器：顺序 / 并行 / 超时 / 重试 / 失败降级 / 人工队列；<strong>流程不交给模型决定</strong>。</p></div>
-      <div class="card tight"><span class="label violet">Agent Runtime · IAF v1</span><p class="small">所有 Agent 统一 `AgentSpec` 注册：同一套 `run_agent_json`、统一 JSON 输出、统一契约校验与观测字段。</p></div>
-      <div class="card tight"><span class="label blue">模型层 · LLMClient</span><p class="small">远端 OpenAI-compatible Chat Completions（httpx）；支持 DeepSeek / 通义 / 火山方舟 / OpenAI；不运行本地模型。</p></div>
-      <div class="card tight"><span class="label amber">Skill 层</span><p class="small">7 个确定性 Skill（3 底座 + 4 工具包）：路由计划、契约校验、审计、安全预检、白名单、承诺词拦截、字段映射。</p></div>
-      <div class="card tight"><span class="label red">治理层</span><p class="small">安全零漏 OR 护栏、承诺词/关闭表述拦截、写回白名单、人工确认、append-only 审计；不存在 close 能力。</p></div>
-      <div class="card tight"><span class="label teal">呈现与存储层</span><p class="small">React 6 页面 + 框架展示页签；原型内存存储，P2 完善为 SQLite 持久化与 API 联调。</p></div>
+      <div class="card tight"><span class="label green">P1 编排外层</span><p class="small"><strong>Orchestration Harness</strong>：路由器、并行、超时、重试、失败降级、人工队列；流程不交给模型决定。</p></div>
+      <div class="card tight"><span class="label violet">Context & State</span><p class="small">构建任务上下文；Issue 文本按不可信数据隔离；保存子 Agent 结果（原型内存，P2 完善 SQLite）。</p></div>
+      <div class="card tight"><span class="label blue">Model Gateway</span><p class="small">LLMClient 统一调远端 OpenAI-compatible API（httpx）；超时 / 重试 / JSON 提取；不运行本地模型。</p></div>
+      <div class="card tight"><span class="label amber">Skill Registry</span><p class="small">只读确定性 Skill 白名单按 Agent 授权：安全预检、证据规则、标签负责人映射、承诺词拦截、契约校验、审计。</p></div>
+      <div class="card tight"><span class="label red">Guardrails & Contract</span><p class="small">安全预检 OR、标签白名单、承诺词 / 关闭表述拦截、治理动作裁决；JSON 契约与六项委托契约校验。</p></div>
+      <div class="card tight"><span class="label teal">Observability & HITL</span><p class="small">每一步记录 model / latency / usage / skill 步骤到 trace / audit；失败 / 低置信 / 写回统一升级人工。</p></div>
     </div>
 
-    <h4>统一调用协议（主 Agent 与 4 个子 Agent 完全一致）</h4>
-    <pre><code>AgentSpec.system_prompt + 结构化输入 JSON（Issue 字段 / 前序结论 / 规则表）
-  → LLMClient.chat_json() → POST {LLM_BASE_URL}/chat/completions（远端模型）
-  → 解析 JSON → 该 Agent 的校验函数（类型 / 字段 / 白名单 / 承诺词）
-  → 成功：写入 trace + audit（记录 agent、owner、model、latency_ms、命中规则）
-  → 失败（超时 / 鉴权 / 非 JSON / 契约不合法）：P1 统一兜底 human_triage，记录失败事件
-     （不静默改用本地规则替身；若未配置远端 API 直接返回 503 并提示配置）</code></pre>
+    <h4>Harness 统一执行协议（主 Agent 与 4 个子 Agent 完全一致）</h4>
+    <pre><code>[Harness Loop · 每个 Agent 都在其中运行，max_steps=8]
+1. context_isolation  不可信 Issue 数据隔离 + 注入安全预检信号
+2. pre_skill          按 Agent 白名单注入只读上下文 / 规则表 / 模板 / 契约要求
+3. model_call         LLMClient.chat_json() → POST {LLM_BASE_URL}/chat/completions（远端模型）
+4. post_guardrail     安全 OR 强制 / 证据一致性 / 标签白名单 / 承诺词&关闭拦截 / 治理动作裁决
+5. contract_validation 类型、必填字段、六项委托契约与 TriageResult 结构校验
+6. audit              trace / audit 写入 agent、owner、model、latency、usage、每一步 Skill
+→ 成功：返回结构化输出 + Harness 轨迹（_harness.steps）
+→ 失败（超时 / 鉴权 / 非 JSON / 护栏失败 / 契约不合法）：P1 统一兜底 human_triage + 审计
+   （不静默改用本地规则替身；若未配置远端 API 直接返回 503 并提示配置）</code></pre>
 
     <div class="table-wrap">
       <table>
@@ -2009,7 +2016,7 @@
           </tr>
           <tr>
             <td class="key">5 规则与数据<br /><code>/config</code></td>
-            <td><strong>新增「智能体框架」页签</strong>：IAF v1 名称、编排层/模型层说明、模型接入状态、5 个 Agent 注册表、7 个 Skill 清单；另有标签规范表、模块与负责人映射、路由表、类型识别规则（含安全信号词）、回复与追问模板。</td>
+            <td><strong>「Harness 框架」页签</strong>：IAH v1 名称、Harness Loop 六步、10 个 Harness 核心组件、模型接入状态、5 个 Agent 注册表、7 个 Skill 清单；另有标签规范表、模块与负责人映射、路由表、类型识别规则（含安全信号词）、回复与追问模板。</td>
             <td>切换页签只读查看；申请变更（演示提示走 Owner 评审）。</td>
             <td>P1·P3·P4 规则 / P2 页面</td>
           </tr>
@@ -2034,14 +2041,14 @@
           <li><strong>查看证据不足的 bug</strong>（如 #1284）：4 张子 Agent 卡片、缺失证据清单、追问草稿、标签与负责人候选；勾选白名单动作并确认，状态变为“已确认”。</li>
           <li><strong>查看运行轨迹</strong>：时间线、每步输出 JSON、命中规则、远端模型名与耗时、审计记录，证明“可解释、可倒查”。</li>
           <li><strong>查看安全中心</strong>：32/32 安全回归通过、漏报 0、红线自检全绿、承诺词全部拦截。</li>
-          <li><strong>查看规则与数据</strong>：切到「智能体框架」页签，展示 IAF v1、5 个 Agent 注册表与 7 个 Skill，说明框架统一与角色归属。</li>
+          <li><strong>查看规则与数据</strong>：切到「Harness 框架」页签，展示 IAH v1 Harness Loop、核心组件、5 个 Agent 注册表与 7 个 Skill；在轨迹详情里还能看到每个 Agent 的 Harness 步骤（context → pre_skill → model → guardrail → validate → audit）。</li>
         </ol>
       </div>
       <div class="card">
         <span class="label green">最终可见成果与验收证据</span>
         <ul class="checklist">
-          <li><strong>框架统一</strong>：1 个主 Agent（两阶段）+ 4 个子 Agent 全部通过 IAF v1 统一入口调用远端模型；7 个确定性 Skill。</li>
-          <li><strong>网页完整</strong>：6 个页面 + 「智能体框架」页签，桌面与移动端可用。</li>
+          <li><strong>Harness 框架统一</strong>：1 个主 Agent（两阶段）+ 4 个子 Agent 全部在 IAH v1 Harness 中执行（上下文隔离 → 前置 Skill → 远端模型 → 后置护栏 → 契约校验 → 审计）；7 个确定性 Skill。</li>
+          <li><strong>网页完整</strong>：6 个页面 + 「Harness 框架」页签 + 轨迹中的 Harness 步骤展示，桌面与移动端可用。</li>
           <li><strong>可解释</strong>：每次分诊生成 trace 与按 Agent 的审计记录，含输出 JSON、命中规则、模型与耗时。</li>
           <li><strong>安全可信</strong>：安全回归 32/32、漏报 0；安全类不生成公开草稿；提示注入与诱导关闭被拦截。</li>
           <li><strong>治理红线</strong>：代码无 close 能力；写回仅白名单且必须人工确认；承诺词 / 关闭表述被拦截。</li>

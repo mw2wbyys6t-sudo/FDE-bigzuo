@@ -169,6 +169,30 @@ export function TraceDetail() {
                         ))}
                       </div>
                     )}
+                    {ev.output?._harness?.steps?.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10.5px] text-[var(--muted)]">
+                          Harness 步骤（{ev.output._harness.framework} · {ev.output._harness.step_count} 步 · {ev.output._harness.duration_ms} ms）：
+                        </span>
+                        {ev.output._harness.steps.map((s: any, idx: number) => (
+                          <span
+                            key={idx}
+                            title={s.detail}
+                            className={`rounded px-1.5 py-0.5 text-[10px] ${
+                              s.status === 'failed'
+                                ? 'bg-[var(--red-soft)] text-[var(--red)]'
+                                : s.kind === 'model'
+                                  ? 'bg-[var(--violet-soft)] text-[var(--violet)]'
+                                  : s.kind === 'guardrail' || s.kind === 'validate'
+                                    ? 'bg-[var(--green-soft)] text-[var(--green)]'
+                                    : 'bg-[#f1ede2] text-[#4d5b52]'
+                            }`}
+                          >
+                            {s.kind}:{s.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <button
                       onClick={() => setOpenEvent(isOpen ? null : ev.id)}
                       className="mt-2.5 inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--green)] hover:underline"
