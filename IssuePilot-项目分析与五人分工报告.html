@@ -471,7 +471,7 @@
             <td>只读 Issue 文本</td>
             <td>写类型标签；<strong>安全类零漏</strong>；给出证据片段与置信度</td>
             <td>类型不明 → 落人工分诊</td>
-            <td><span class="label violet">P3 主 Agent</span></td>
+            <td><span class="label teal">P4 子 Agent</span></td>
           </tr>
           <tr>
             <td class="key">2 证据核查</td>
@@ -495,10 +495,19 @@
             <td>只读前面结论与回复模板</td>
             <td>草稿带追问项；<strong>不关闭、不替维护者承诺</strong></td>
             <td>任一前置结论缺失 → 落人工复核</td>
-            <td><span class="label violet">P3 主 Agent</span></td>
+            <td><span class="label teal">P4 子 Agent</span></td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="callout blue">
+      <h4>主 Agent（P3）与 4 个子 Agent（P4）的关系</h4>
+      <p>
+        案例表格里的 4 个 Agent，在本项目中全部作为<strong>子 Agent</strong>，由 <strong>P4 一人统一设计与实现</strong>。
+        <strong>主 Agent 由 P3 设计与实现</strong>，不在案例的 4 个 Agent 之列：它负责理解 Issue、为 4 个子 Agent 生成委托规划、读取四路结果、做冲突裁决、汇总产出最终分诊建议与回复策略。
+        底层的执行顺序、并行、超时、重试与契约校验由 <strong>P1 的编排调度器</strong>执行，主 Agent 不碰调度。
+      </p>
     </div>
 
     <div class="two-col">
@@ -526,9 +535,9 @@
 
     <h3>1.2 案例是 4 个人，我们是 5 个人：怎么适配</h3>
     <p class="lead">
-      案例原设定是“组长兼 Agent 1 + 3 名成员各带 1 个 Agent”。我们有 5 个人，且你的定位是<strong>统筹 + 安全维护 + Agent 编排</strong>，
-      另外还有一位专门的网站设计。因此把案例的 4 个开发角色压缩为 <strong>3 条线（P1 编排、P3 主 Agent、P4 子 Agent）</strong>，
-      再新增 <strong>P2 设计前端</strong> 与 <strong>P5 测试修复</strong>，正好 5 人；同时保持案例的 4 Agent / 7 Skill 结构不变。
+      案例原设定是“组长兼 Agent 1 + 3 名成员各带 1 个 Agent”。我们有 5 个人，按你的最新口径：<strong>P3 只负责主 Agent 的设计与实现；P4 负责 4 个子 Agent 的设计与实现</strong>；
+      你的定位是<strong>统筹 + 安全维护 + Agent 编排</strong>。因此把案例里 4 个 Agent 统一收口为 P4 的 4 个子 Agent，
+      P3 专职做新增的主 Agent；再新增 <strong>P2 设计前端</strong> 与 <strong>P5 测试修复</strong>，正好 5 人，4 个子 Agent / 7 个 Skill 的结构不变。
     </p>
     <div class="table-wrap">
       <table>
@@ -543,17 +552,17 @@
           <tr>
             <td class="key">组长：编排底座 + 3 个底座 Skill + 兼 Agent 1</td>
             <td><span class="label green">P1 你</span> 统筹 + 编排底座（3 个底座 Skill）+ 安全治理 + 集成验收</td>
-            <td>你的职责是统筹与安全；把 Agent 1 的具体实现交给主 Agent 线，既避免“既当裁判又当运动员”，也让你专注契约、编排与红线。</td>
+            <td>你专注契约、编排与安全红线；案例中兼的 Agent 1 归入 P4 的 4 个子 Agent，3 个底座 Skill 仍由你负责，保证调度、契约、审计独立于 Agent 实现。</td>
           </tr>
           <tr>
-            <td class="key">成员 A + 成员 B：Agent 2 证据核查 + Agent 3 标签负责人 + 2 个工具包</td>
-            <td><span class="label teal">P4 子 Agent</span> Agent 2 证据核查 + Agent 3 标签负责人 + 2 个工具包 + 4 份数据表</td>
-            <td>两个 Agent 都属于“查资料、做匹配”的后台专家线；把数据表也集中给同一人，保证标签与负责人映射一致。</td>
+            <td class="key">成员 A + 成员 B + 成员 C + 组长的 Agent 1：共 4 个 Agent</td>
+            <td><span class="label teal">P4 子 Agent</span> 4 个子 Agent 的设计与实现（类型识别 / 证据核查 / 标签负责人 / 回复草稿）+ 4 个专属工具包 + 数据表</td>
+            <td>按最新分工，4 个子 Agent 由一人统管：口径一致、共用一套子 Agent 基座；4 个工具包与数据表随子 Agent 归属，避免交叉依赖。</td>
           </tr>
           <tr>
-            <td class="key">成员 C：Agent 4 回复草稿 + 工具包</td>
-            <td><span class="label violet">P3 主 Agent</span> Agent 1 类型识别 + Agent 4 回复草稿 + 2 个工具包</td>
-            <td>类型识别与回复草稿都属于“前台入口与对外输出”，由主 Agent 线统一负责，安全类口径与回复话术一致；Agent 1 从组长调整到这条线。</td>
+            <td class="key">主 Agent（案例未单列，本项目新增）</td>
+            <td><span class="label violet">P3 主 Agent</span> 主 Agent 的设计与实现（入口理解 / 委托规划 / 汇总 4 路结果 / 冲突裁决 / 最终分诊建议）</td>
+            <td>主 Agent 是独立于 P1 编排与 P4 子 Agent 的第三层：对 4 路子 Agent 结果负责汇总与裁决；按最新口径由 P3 专职设计与实现。</td>
           </tr>
           <tr>
             <td class="key">新增第 5 人：案例中未单列</td>
@@ -563,7 +572,7 @@
           <tr>
             <td class="key">新增独立验证职能：案例中未单列</td>
             <td><span class="label orange">P5 测试</span> 测试 + 修复（fix 为主）</td>
-            <td>由 P1/P3/P4 减负后腾出的测试职责单列：独立验证 4 Agent / 7 Skill 与红线，承担安全漏报回归、自动化与修复。</td>
+            <td>独立验证主 Agent、4 个子 Agent、7 个 Skill 与红线，承担安全漏报回归、自动化与修复，保证“能正常使用”。</td>
           </tr>
         </tbody>
       </table>
@@ -572,8 +581,9 @@
     <div class="callout blue">
       <h4>关键设计判断</h4>
       <p>
-        案例说“组长兼 Agent 1”，本质是 4 人团队的人力限制；我们 5 人时把它拆开，反而更符合安全治理的<strong>职责分离</strong>：
-        <strong>P1 定义规则和编排，P3/P4 实现 Agent，P5 独立验证</strong>，P2 把结果呈现给维护者。任何一方都不能独自“既改规则又改结果又改验收”。
+        案例说“组长兼 Agent 1”，本质是 4 人团队的人力限制；我们 5 人时按你的最新口径拆开：
+        <strong>P1 定义规则和编排，P3 设计与实现主 Agent，P4 设计与实现 4 个子 Agent，P5 独立验证</strong>，P2 把结果呈现给维护者。
+        主 Agent、子 Agent 与编排底座之间只通过契约交互，任何一方都不能独自“既改规则又改结果又改验收”。
       </p>
     </div>
 
@@ -583,7 +593,7 @@
         <span class="label green">Must · 必须做</span>
         <ul class="clean">
           <li>Web 端可演示的 Issue 分诊工作台（队列、详情、轨迹、安全中心）</li>
-          <li>4 个 Agent 独立推理边界 + 7 个 Skill（3 底座 + 4 工具包）</li>
+          <li>主 Agent + 4 个子 Agent 的独立推理边界 + 7 个 Skill（3 底座 + 4 工具包）</li>
           <li>安全类零漏与优先升级路径；拿不准落人工</li>
           <li>全链路审计日志：按 Agent 记录 Issue 编号、类型、证据、标签、负责人、命中规则</li>
           <li>默认只出建议；所有写回动作必须人工确认；<strong>代码层面不存在自动 close</strong></li>
@@ -873,8 +883,9 @@
           <tr>
             <td class="key">IssuePilot<br />开源社区 Issue 智能分诊多智能体系统</td>
             <td>
-              面向开源社区维护者的 Web 端 Issue 分诊工作台：以“路由器”编排模式串起
-              <strong>类型识别 → 证据核查 → 标签与负责人匹配 → 回复草稿</strong>四个 Agent；
+              面向开源社区维护者的 Web 端 Issue 分诊工作台：<strong>主 Agent</strong>理解 Issue 并生成委托规划，
+              路由编排器按“路由器”模式调度 <strong>4 个子 Agent（类型识别 → 证据核查 → 标签负责人 → 回复草稿）</strong>，
+              再由主 Agent 汇总与冲突裁决，产出最终分诊建议与回复草稿；
               安全类 Issue 确定性预检 + 优先升级到 P0 私有通道；证据不足自动出追问草稿；
               模块不明标待确认；类型不明落人工。全链路按 Agent 记录审计日志；
               系统只出分诊建议与回复草稿，所有写回必须人工确认，<strong>不自动关闭 Issue、不替维护者承诺</strong>。
@@ -886,17 +897,18 @@
               <span class="muted small">（团队建仓后替换占位符）</span>
             </td>
             <td>
-              <strong>① 类型识别</strong>（主 Agent 线 · P3）<br />
+              <strong>主 Agent</strong>（入口理解 / 委托规划 / 汇总裁决 · P3）<br />
+              <strong>① 类型识别</strong>（子 Agent 线 · P4）<br />
               <strong>② 证据核查</strong>（子 Agent 线 · P4）<br />
               <strong>③ 标签负责人</strong>（子 Agent 线 · P4）<br />
-              <strong>④ 回复草稿</strong>（主 Agent 线 · P3）<br />
+              <strong>④ 回复草稿</strong>（子 Agent 线 · P4）<br />
               <span class="muted small">另有编排底座 3 个 Skill，由 P1 负责，不属于子 Agent。</span>
             </td>
             <td>
               <strong>底座 3 个（P1）</strong>：<br />
               编排调度器、委托契约校验器、审计日志器<br />
-              <strong>Agent 工具包 4 个</strong>：<br />
-              类型识别工具包（P3）、证据核查工具包（P4）、标签负责人工具包（P4）、回复草稿工具包（P3）<br />
+              <strong>子 Agent 工具包 4 个（P4）</strong>：<br />
+              类型识别工具包、证据核查工具包、标签负责人工具包、回复草稿工具包<br />
               <span class="muted small">合计 7 个 Skill，全部由组员写代码实现。</span>
             </td>
             <td>
@@ -940,17 +952,17 @@
           </tr>
           <tr>
             <td class="key">P3 主 Agent</td>
-            <td>主 Agent 决策规范、分类口径、回复与追问话术规范</td>
-            <td>Issue 分类实践、回复模板与追问写法</td>
-            <td>主 Agent 线自测：类型识别 / 回复草稿边界用例</td>
-            <td>分类规则库、安全边界样例、回复与追问模板库</td>
+            <td>主 Agent 设计、委托规划与汇总裁决规范、最终建议结构</td>
+            <td>主从 Agent 协作、结果汇总与冲突裁决模式</td>
+            <td>主 Agent 自测：委托规划 / 汇总裁决 / 人工兜底边界用例</td>
+            <td>主 Agent 汇总模板、冲突裁决规则、最终建议模板</td>
           </tr>
           <tr>
             <td class="key">P4 子 Agent</td>
-            <td>证据核查规范、标签体系与模块归属规范</td>
-            <td>开源项目模块维护者分工、标签规范实践</td>
-            <td>子 Agent 线自测：证据缺失 / 模块不明 / 负责人匹配</td>
-            <td>标签规范表、模块表、负责人映射表、证据规则库</td>
+            <td>4 个子 Agent 设计、分类/证据/标签/回复四类规则规范</td>
+            <td>Issue 分类实践、开源标签体系与维护者分工、回复与追问写法</td>
+            <td>子 Agent 自测：4 个子 Agent 的边界用例</td>
+            <td>分类规则、证据规则、标签规范表、模块表、负责人映射表、回复与追问模板</td>
           </tr>
           <tr>
             <td class="key">P5 测试 · 修复</td>
