@@ -380,7 +380,7 @@
     </p>
     <div class="chips">
       <span class="chip bright">5 人团队</span>
-      <span class="chip">4 个 Agent</span>
+      <span class="chip">1 主 Agent + 4 子 Agent</span>
       <span class="chip">7 个 Skill</span>
       <span class="chip">编排模式：路由器</span>
       <span class="chip">Web 展示端</span>
@@ -451,7 +451,7 @@
       </div>
     </div>
 
-    <h3>1.1 案例给定的 4 个 Agent：各自的独立推理边界</h3>
+    <h3>1.1 案例给定的 4 个 Agent → 本项目的 4 个子 Agent：各自的独立推理边界</h3>
     <div class="table-wrap">
       <table>
         <thead>
@@ -613,7 +613,7 @@
     </div>
 
     <div class="stats">
-      <div class="stat"><b>4</b><span>独立推理边界的 Agent</span></div>
+      <div class="stat"><b>5</b><span>推理单元：1 个主 Agent + 4 个子 Agent</span></div>
       <div class="stat"><b>7</b><span>确定性 Skill（3 底座 + 4 工具包）</span></div>
       <div class="stat"><b>100%</b><span>安全回归用例不得漏为普通 Issue</span></div>
       <div class="stat"><b>0</b><span>自动关闭 / 替维护者承诺的动作</span></div>
@@ -759,7 +759,7 @@
           <tr>
             <td class="key">安全 Issue 被当普通问题</td>
             <td>描述里没写“安全”二字，但实质是越权/信息泄露/注入漏洞，被分类为 bug 后排队数周。</td>
-            <td>安全信号词确定性预检 OR Agent 1 判定，任一命中即走安全路径；冲突或低置信度 → 安全 + 人工；安全漏报回归集 ≥ 30 条。</td>
+            <td>安全信号词确定性预检 OR 子 Agent 1 判定，任一命中即走安全路径；冲突或低置信度 → 安全 + 人工；安全漏报回归集 ≥ 30 条。</td>
           </tr>
           <tr>
             <td class="key">安全漏洞公开披露风险 <span class="muted">[8][9]</span></td>
@@ -801,7 +801,7 @@
           </tr>
           <tr>
             <td class="key">Agent / Skill</td>
-            <td>自研轻量路由编排（P1）+ 4 个 Agent 推理层（P3/P4）+ 7 个确定性 Skill</td>
+            <td>自研轻量路由编排（P1）+ 主 Agent（P3）+ 4 个子 Agent（P4）+ 7 个确定性 Skill</td>
             <td>案例指定“路由器”模式且流程固定，4 天周期不需要引入 LangGraph / CrewAI 这类重框架；自研编排更容易保证可测试、可审计、可演示。</td>
             <td><span class="label green">P1</span> <span class="label violet">P3</span> <span class="label teal">P4</span></td>
           </tr>
@@ -883,8 +883,8 @@
           <tr>
             <td class="key">IssuePilot<br />开源社区 Issue 智能分诊多智能体系统</td>
             <td>
-              面向开源社区维护者的 Web 端 Issue 分诊工作台：<strong>主 Agent</strong>理解 Issue 并生成委托规划，
-              路由编排器按“路由器”模式调度 <strong>4 个子 Agent（类型识别 → 证据核查 → 标签负责人 → 回复草稿）</strong>，
+              面向开源社区维护者的 Web 端 Issue 分诊工作台：<strong>主 Agent</strong>理解 Issue 并生成 4 路子 Agent 的委托单草案，
+              路由编排器（P1）按“路由器”模式校验并调度 <strong>4 个子 Agent（类型识别 → 证据核查 → 标签负责人 → 回复草稿）</strong>，
               再由主 Agent 汇总与冲突裁决，产出最终分诊建议与回复草稿；
               安全类 Issue 确定性预检 + 优先升级到 P0 私有通道；证据不足自动出追问草稿；
               模块不明标待确认；类型不明落人工。全链路按 Agent 记录审计日志；
@@ -921,7 +921,7 @@
         </tbody>
       </table>
     </div>
-    <p class="table-note">注：表中“子 agent”按案例口径列出 4 个 Agent；“Skill”按案例口径列出 7 个自研 Skill；“其他工作”在下方按 5 人进一步拆解，便于每人认领。</p>
+    <p class="table-note">注：表中“子 agent”列出 4 个子 Agent（P4）并标注主 Agent（P3）归属；“Skill”按案例口径列出 7 个自研 Skill（3 底座 + 4 工具包）；“其他工作”在下方按 5 人进一步拆解，便于每人认领。</p>
 
     <h3>“其他工作”按人拆解</h3>
     <div class="table-wrap">
@@ -1022,7 +1022,7 @@
         <div class="meta-grid">
           <div><span>代码目录</span><b><code>server/orchestrator/</code>、<code>server/skills/orchestration/</code>、<code>contracts/</code>、<code>server/security/</code>、<code>docs/architecture|security/</code></b></div>
           <div><span>关键产出</span><b>3 个底座 Skill + 5 份契约 + 安全基线 + 可演示集成</b></div>
-          <div><span>明确不做</span><b>不改 P2 前端、不写 4 个 Agent 推理层、不写 P5 业务测试</b></div>
+          <div><span>明确不做</span><b>不改 P2 前端、不写主 Agent 与 4 个子 Agent 的推理层、不写 P5 业务测试</b></div>
           <div><span>验收口径</span><b>流程可跑通、安全不漏、红线可验证、审计可追溯</b></div>
         </div>
       </div>
@@ -1062,28 +1062,28 @@
           <div class="role-title">
             <div class="role-id">P3</div>
             <div>
-              <h3>主 Agent 开发</h3>
-              <div class="subtitle">主 Agent 线：Agent 1 类型识别 + Agent 4 回复草稿</div>
+              <h3>主 Agent 设计与实现</h3>
+              <div class="subtitle">主 Agent：入口理解 · 委托规划 · 汇总与裁决</div>
             </div>
           </div>
           <span class="load-pill">工作量 20 点</span>
         </div>
-        <p><strong>一句话定位：</strong>负责“前台入口与对外输出”：分得对、兜得住、说得稳、不承诺。</p>
+        <p><strong>一句话定位：</strong>只负责主 Agent：把 Issue 变成给 4 个子 Agent 的委托规划，再把四路结果汇总成最终分诊建议。</p>
         <div class="divider"></div>
         <h4>核心职责</h4>
         <ul class="clean">
-          <li><strong>Agent 1 类型识别</strong>：输入 Issue 文本，输出 bug / feature / question / security / unknown、置信度、证据片段与安全信号。</li>
-          <li><strong>安全零漏配合</strong>：与 P1 的安全信号词做 OR 判定；冲突、低置信度、unknown → 落人工，不硬猜。</li>
-          <li><strong>Agent 4 回复草稿</strong>：基于证据与标签结果生成带追问项的回复草稿；安全类只出“转私有通道”的内部建议，不公开细节。</li>
-          <li><strong>治理红线</strong>：不关闭 Issue；承诺词拦截（如“已修复 / 会尽快 / 保证 / 下个版本一定”），所有草稿标记需人工复核。</li>
-          <li><strong>2 个工具包</strong>：类型识别工具包、回复草稿工具包（确定性、可离线单测）。</li>
+          <li><strong>主 Agent 设计与实现</strong>：理解 Issue 意图与上下文，为 4 个子 Agent 生成委托单草案（目标 / 上下文 / 权限 / 验收标准），由 P1 的契约校验与编排调度器按路由表决定调用顺序、并行与降级。</li>
+          <li><strong>汇总与冲突裁决</strong>：读取 4 个子 Agent 的结构化结果，处理类型与安全冲突、证据不足、模块不明等情况，决定升级、追问或人工兜底建议。</li>
+          <li><strong>最终分诊建议</strong>：输出类型、优先级、证据摘要、标签 / 负责人候选、回复策略与人工复核标记；不自动关闭、不替维护者承诺。</li>
+          <li><strong>安全策略衔接</strong>：安全信号命中时优先输出 P0 与私有升级建议，不生成公开细节；与 P1 安全预检、P4 安全类子 Agent 结果对齐。</li>
+          <li><strong>主 Agent 规则与评测</strong>：维护主 Agent 提示词、汇总与裁决规则、主 Agent 侧边界用例（与 P5 的全量测试区分）。</li>
         </ul>
         <div class="divider"></div>
         <div class="meta-grid">
-          <div><span>代码目录</span><b><code>server/agents/main/</code>、<code>server/skills/type_triage/</code>、<code>server/skills/reply_draft/</code></b></div>
-          <div><span>数据资产</span><b><code>server/data/main/</code>：分类规则、回复/追问模板</b></div>
-          <div><span>明确不做</span><b>不写编排调度 / 路由 / 重试 / 超时（P1 负责）、不改前端</b></div>
-          <div><span>验收口径</span><b>类型不明落人工；安全类不漏；草稿无承诺词、不关闭</b></div>
+          <div><span>代码目录</span><b><code>server/agents/main/</code>、<code>server/data/main/</code>、<code>docs/agents/main/</code></b></div>
+          <div><span>数据资产</span><b><code>server/data/main/</code>：主 Agent 汇总模板、冲突裁决规则、最终建议模板</b></div>
+          <div><span>明确不做</span><b>不写 4 个子 Agent 与 4 个工具包（P4）、不写编排 / 调度 / 契约校验 / 审计（P1）、不改前端</b></div>
+          <div><span>验收口径</span><b>委托规划通过六项契约校验；能汇总 4 路结果；不确定落人工；最终建议无关闭、无承诺</b></div>
         </div>
       </div>
 
@@ -1092,28 +1092,29 @@
           <div class="role-title">
             <div class="role-id">P4</div>
             <div>
-              <h3>子 Agent 开发</h3>
-              <div class="subtitle">子 Agent 线：Agent 2 证据核查 + Agent 3 标签负责人</div>
+              <h3>4 个子 Agent 设计与实现</h3>
+              <div class="subtitle">子 Agent 线：类型识别 · 证据核查 · 标签负责人 · 回复草稿</div>
             </div>
           </div>
           <span class="load-pill">工作量 20 点</span>
         </div>
-        <p><strong>一句话定位：</strong>负责“后台专家”：查得实、标签准、负责人对得上，模块不明绝不乱派。</p>
+        <p><strong>一句话定位：</strong>一人统管 4 个子 Agent 的设计与实现：每个子 Agent 边界独立、可单独调用，查得实、分得准、说得稳、不承诺。</p>
         <div class="divider"></div>
         <h4>核心职责</h4>
         <ul class="clean">
-          <li><strong>Agent 2 证据核查</strong>：检查是否有重现步骤、日志、环境信息、期望与实际；输出证据清单、缺失项、状态。</li>
-          <li><strong>证据不足联动</strong>：输出明确缺失项，供 Agent 4 生成追问草稿；不凭空补细节。</li>
-          <li><strong>Agent 3 标签负责人</strong>：只读标签规范表、模块表与负责人映射；按类型 + 模块输出标签与负责人候选；模块不明 → 待确认。</li>
-          <li><strong>2 个工具包</strong>：证据核查工具包、标签负责人工具包（纯确定性、可离线单测）。</li>
-          <li><strong>数据资产</strong>：标签表、模块表、负责人映射表、证据规则库，格式校验与版本记录。</li>
+          <li><strong>子 Agent 1 类型识别</strong>：输入 Issue 文本，输出 bug / feature / question / security / unknown、置信度、证据片段与安全信号；安全类零漏，类型不明落人工。</li>
+          <li><strong>子 Agent 2 证据核查</strong>：检查重现步骤、日志、环境信息、期望与实际；输出证据清单、缺失项与状态；证据不足触发追问草稿。</li>
+          <li><strong>子 Agent 3 标签负责人</strong>：只读标签规范表、模块表、负责人映射；输出标签与负责人候选；模块不明标待确认。</li>
+          <li><strong>子 Agent 4 回复草稿</strong>：基于前序结论生成带追问项的草稿；不关闭、承诺词拦截；安全类不生成公开细节，只出内部升级建议。</li>
+          <li><strong>4 个专属工具包</strong>：类型识别、证据核查、标签负责人、回复草稿工具包（纯确定性、可离线单测）。</li>
+          <li><strong>数据与基座</strong>：分类规则、证据规则、标签 / 模块 / 负责人表、回复与追问模板；4 个子 Agent 共用一套子 Agent 基座与 schema 适配。</li>
         </ul>
         <div class="divider"></div>
         <div class="meta-grid">
-          <div><span>代码目录</span><b><code>server/agents/sub/</code>、<code>server/skills/evidence_check/</code>、<code>server/skills/label_owner/</code></b></div>
-          <div><span>数据资产</span><b><code>server/data/sub/</code>：labels / modules / owners / evidence_rules</b></div>
-          <div><span>明确不做</span><b>不写编排与路由、不改前端、不替维护者分配真实负责人</b></div>
-          <div><span>验收口径</span><b>缺证据明确列出；负责人与模块一一对应；不明标待确认</b></div>
+          <div><span>代码目录</span><b><code>server/agents/sub/</code>、<code>server/skills/type_triage|evidence_check|label_owner|reply_draft/</code>、<code>docs/agents/sub/</code></b></div>
+          <div><span>数据资产</span><b><code>server/data/sub/</code>：分类规则、证据规则、labels / modules / owners、回复与追问模板</b></div>
+          <div><span>明确不做</span><b>不写主 Agent（P3 负责）、不写编排 / 调度 / 契约校验 / 审计（P1 负责）、不改前端</b></div>
+          <div><span>验收口径</span><b>4 个子 Agent 均独立通过契约测试；失败行为正确；工具包单测通过；数据映射一致</b></div>
         </div>
       </div>
 
@@ -1135,7 +1136,7 @@
             <h4>测试职责</h4>
             <ul class="clean">
               <li><strong>单测</strong>：7 个 Skill 的纯函数、schema、边界与异常路径。</li>
-              <li><strong>契约测试</strong>：4 个 Agent 输出必须符合 schema；委托单必须写全六项。</li>
+              <li><strong>契约测试</strong>：主 Agent + 4 个子 Agent 输出必须符合 schema；委托单必须写全六项。</li>
               <li><strong>集成测试</strong>：路由分支、并行、超时降级、安全插队、证据不足、模块不明。</li>
               <li><strong>E2E</strong>：Playwright 走通 6 个页面 + 人工确认 + “禁止关闭 / 禁止承诺”断言。</li>
               <li><strong>安全漏报回归</strong>：≥ 30 条安全与伪装安全样本，100% 命中安全路径或人工。</li>
@@ -1179,14 +1180,15 @@
           <tr><td class="key">编排调度器</td><td>底座 Skill</td><td><span class="label green">P1</span></td><td>任务 → 执行计划</td><td>P3/P4 不调用；由 P1 编排流程内部调用</td></tr>
           <tr><td class="key">委托契约校验器</td><td>底座 Skill</td><td><span class="label green">P1</span></td><td>委托单 → 校验结果</td><td>每次派活前由编排器强制校验六项</td></tr>
           <tr><td class="key">审计日志器</td><td>底座 Skill</td><td><span class="label green">P1</span></td><td>执行轨迹 → 审计记录</td><td>P2 只读展示；P5 校验字段完整性</td></tr>
-          <tr><td class="key">Agent 1 类型识别</td><td>Agent（主 Agent 线）</td><td><span class="label violet">P3</span></td><td>Issue 文本 → 类型 + 置信度 + 证据片段</td><td>P1 路由；P4 只读其类型结果</td></tr>
-          <tr><td class="key">类型识别工具包</td><td>工具包 Skill</td><td><span class="label violet">P3</span></td><td>结构化输入 → 类型识别所需输出</td><td>Agent 1 调用；P5 单测</td></tr>
-          <tr><td class="key">Agent 4 回复草稿</td><td>Agent（主 Agent 线）</td><td><span class="label violet">P3</span></td><td>前序结论 + 模板 → 回复草稿 + 追问项</td><td>P1 编排汇合；P2 展示与人工确认</td></tr>
-          <tr><td class="key">回复草稿工具包</td><td>工具包 Skill</td><td><span class="label violet">P3</span></td><td>结构化输入 → 回复草稿所需输出</td><td>Agent 4 调用；P5 单测</td></tr>
-          <tr><td class="key">Agent 2 证据核查</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>Issue 内容 → 证据清单 + 缺失项</td><td>P1 编排并行调用；P3 读取缺失项生成追问</td></tr>
-          <tr><td class="key">证据核查工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 证据核查所需输出</td><td>Agent 2 调用；P5 单测</td></tr>
-          <tr><td class="key">Agent 3 标签负责人</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>类型 + 模块 + 标签表 → 标签 + 负责人候选</td><td>P1 编排并行调用；P3 用于回复模板上下文</td></tr>
-          <tr><td class="key">标签负责人工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 匹配结果</td><td>Agent 3 调用；P5 单测</td></tr>
+          <tr><td class="key">主 Agent（入口理解 / 委托规划 / 汇总裁决）</td><td>Agent（主 Agent）</td><td><span class="label violet">P3</span></td><td>Issue + 4 路子 Agent 结果 → 委托规划 + 最终分诊建议</td><td>P1 编排调用；P2 展示；P5 契约测试</td></tr>
+          <tr><td class="key">子 Agent 1 类型识别</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>Issue 文本 → 类型 + 置信度 + 证据片段</td><td>P1 路由；P3 主 Agent 汇总</td></tr>
+          <tr><td class="key">类型识别工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 类型识别所需输出</td><td>子 Agent 1 调用；P5 单测</td></tr>
+          <tr><td class="key">子 Agent 2 证据核查</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>Issue 内容 → 证据清单 + 缺失项</td><td>P1 编排并行调用；P3 读取缺失项生成追问策略</td></tr>
+          <tr><td class="key">证据核查工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 证据核查所需输出</td><td>子 Agent 2 调用；P5 单测</td></tr>
+          <tr><td class="key">子 Agent 3 标签负责人</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>类型 + 模块 + 标签表 → 标签 + 负责人候选</td><td>P1 编排并行调用；P3 汇总候选</td></tr>
+          <tr><td class="key">标签负责人工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 匹配结果</td><td>子 Agent 3 调用；P5 单测</td></tr>
+          <tr><td class="key">子 Agent 4 回复草稿</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>前序结论 + 模板 → 回复草稿 + 追问项</td><td>P1 编排调用；P3 汇总；P2 展示与人工确认</td></tr>
+          <tr><td class="key">回复草稿工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 回复草稿所需输出</td><td>子 Agent 4 调用；P5 单测</td></tr>
           <tr><td class="key">Web 工作台</td><td>前端应用</td><td><span class="label blue">P2</span></td><td>API / Mock → 6 个页面</td><td>P5 做 E2E；P1 只提供 API，不改页面</td></tr>
           <tr><td class="key">测试与夹具</td><td>质量资产</td><td><span class="label orange">P5</span></td><td>规格 → 用例 + 验收报告</td><td>全员必须让 CI 通过；修 bug 需附用例</td></tr>
         </tbody>
@@ -1222,16 +1224,16 @@
           </tr>
           <tr>
             <td class="key"><span class="label violet">P3</span> 主 Agent</td>
-            <td>Agent 1 + Agent 4 + 2 个工具包（16）</td>
-            <td>分类规则 + 回复/追问模板 + 提示词（2）</td>
-            <td>主 Agent 线自测与边界用例（2）</td>
+            <td>主 Agent 设计与实现：入口理解 + 委托规划 + 汇总裁决 + 最终建议（16）</td>
+            <td>主 Agent 方案 + 提示词 + 汇总模板（2）</td>
+            <td>主 Agent 自测与边界用例（2）</td>
             <td><strong>20</strong></td>
           </tr>
           <tr>
             <td class="key"><span class="label teal">P4</span> 子 Agent</td>
-            <td>Agent 2 + Agent 3 + 2 个工具包（16）</td>
-            <td>4 份数据表 + 规则校验（2）</td>
-            <td>子 Agent 线自测与边界用例（2）</td>
+            <td>4 个子 Agent 设计与实现 + 4 个专属工具包（16）</td>
+            <td>4 组数据规则 + 格式校验（2）</td>
+            <td>子 Agent 自测与边界用例（2）</td>
             <td><strong>20</strong></td>
           </tr>
           <tr>
@@ -1244,7 +1246,7 @@
         </tbody>
       </table>
     </div>
-    <p class="table-note">配点用于对齐工作量，不是精确工时；P5 从 D1 就开始写契约测试，P2 从 D1 就用 Mock 开发，因此不存在“等别人做完才能开工”的空档。</p>
+    <p class="table-note">配点用于对齐工作量，不是精确工时：P4 的 4 个子 Agent 共用一套子 Agent 基座、每个边界窄可复用；P3 的主 Agent 承担跨子 Agent 的委托规划、汇总与冲突裁决，复杂度更高，两者都配平为 20 点。P5 从 D1 就开始写契约测试，P2 从 D1 就用 Mock 开发，因此不存在“等别人做完才能开工”的空档。</p>
 
     <h3>4.4 怎么保证“相互不影响各自的任务”</h3>
     <div class="grid g2">
@@ -1258,7 +1260,7 @@
       </div>
       <div class="card">
         <span class="label green">机制 3 · 三套 Mock 并行</span>
-        <p class="small">P2 用 MSW 按契约 Mock API；P3/P4 用 Mock LLM 跑 Agent；P1 用 Fake Agent 先跑通编排；P5 用固定夹具写测试。四边互不等待。</p>
+        <p class="small">P2 用 MSW 按契约 Mock API；P3 主 Agent、P4 4 个子 Agent 各自用 Mock LLM 跑；P1 用 Fake Agent 先跑通编排；P5 用固定夹具写测试。四边互不等待。</p>
       </div>
       <div class="card">
         <span class="label green">机制 4 · 分支与 CI</span>
@@ -1327,7 +1329,7 @@
 
     <h3>5.1 路由流程与归属图</h3>
     <div class="diagram-card">
-      <svg viewBox="0 0 1120 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IssuePilot 路由流程图">
+      <svg viewBox="0 0 1120 780" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IssuePilot 路由流程图">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" fill="#52645a"/>
@@ -1347,108 +1349,122 @@
         </defs>
 
         <!-- Input -->
-        <rect x="30" y="24" width="210" height="68" rx="14" fill="#f2efe7" stroke="#b9b2a3" stroke-width="1.5"/>
+        <rect x="30" y="24" width="210" height="78" rx="14" fill="#f2efe7" stroke="#b9b2a3" stroke-width="1.5"/>
         <text x="46" y="52" font-size="16" font-weight="700" fill="#22352b" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Issue 输入</text>
         <text x="46" y="75" font-size="13" fill="#5f6c64" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">标题 · 正文 · 评论 · 标签</text>
+        <text x="46" y="95" font-size="12.5" fill="#5f6c64" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">来源：GitHub / 模拟数据</text>
 
         <!-- Precheck -->
-        <rect x="280" y="24" width="260" height="68" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.5"/>
+        <rect x="280" y="24" width="260" height="78" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.5"/>
         <text x="298" y="52" font-size="16" font-weight="700" fill="#0b3529" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">输入预检 + 内容隔离（P1）</text>
-        <text x="298" y="75" font-size="13" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">安全信号词 / 不可信文本标记 / 脱敏</text>
+        <text x="298" y="75" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">安全信号词 / 脱敏 / 不可信标记</text>
+        <text x="298" y="95" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Issue 文本一律按不可信数据处理</text>
 
-        <!-- Agent 1 -->
-        <rect x="580" y="24" width="270" height="68" rx="14" fill="#f1ecfb" stroke="#6d28d9" stroke-width="1.5"/>
-        <text x="598" y="52" font-size="16" font-weight="700" fill="#3b1a78" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 1 类型识别（P3）</text>
-        <text x="598" y="75" font-size="13" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">主 Agent 线 · 类型 + 置信度 + 证据</text>
+        <!-- Main Agent (P3) -->
+        <rect x="580" y="24" width="320" height="78" rx="14" fill="#f1ecfb" stroke="#6d28d9" stroke-width="1.6"/>
+        <text x="598" y="52" font-size="16" font-weight="700" fill="#3b1a78" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">主 Agent · 入口理解（P3）</text>
+        <text x="598" y="75" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">理解 Issue 意图 · 生成委托规划</text>
+        <text x="598" y="95" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">不执行底层调度（由 P1 编排）</text>
 
         <!-- Router -->
-        <rect x="520" y="132" width="380" height="60" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.6"/>
-        <text x="544" y="157" font-size="16" font-weight="700" fill="#0b3529" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">路由器 · 编排调度器（P1）</text>
-        <text x="544" y="179" font-size="13" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">按类型分流 · 拿不准落人工 · 超时/异常降级</text>
+        <rect x="500" y="148" width="400" height="62" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.6"/>
+        <text x="524" y="174" font-size="16" font-weight="700" fill="#0b3529" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">路由器 · 编排调度器（P1）</text>
+        <text x="524" y="196" font-size="13" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">按路由表派活 · 并行 · 超时 · 契约校验</text>
 
         <!-- Security path -->
-        <rect x="915" y="96" width="185" height="86" rx="14" fill="#fdf0ee" stroke="#b42318" stroke-width="1.6"/>
-        <text x="934" y="124" font-size="15.5" font-weight="700" fill="#8f1b13" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">安全升级路径 P0</text>
-        <text x="934" y="147" font-size="12.5" fill="#8a3a33" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">插队 · 私有通道</text>
-        <text x="934" y="167" font-size="12.5" fill="#8a3a33" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">P1 + 安全负责人人工处置</text>
+        <rect x="925" y="120" width="180" height="88" rx="14" fill="#fdf0ee" stroke="#b42318" stroke-width="1.6"/>
+        <text x="943" y="147" font-size="15.5" font-weight="700" fill="#8f1b13" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">安全升级路径 P0</text>
+        <text x="943" y="169" font-size="12.5" fill="#8a3a33" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">插队 · 私有通道</text>
+        <text x="943" y="189" font-size="12.5" fill="#8a3a33" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">P1 · 安全负责人人工</text>
 
         <!-- Unknown -->
-        <rect x="915" y="205" width="185" height="66" rx="14" fill="#fff7e0" stroke="#9a6700" stroke-width="1.5"/>
-        <text x="934" y="232" font-size="15" font-weight="700" fill="#6f4b00" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">未知 / 冲突</text>
-        <text x="934" y="254" font-size="12.5" fill="#7a5a14" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">落人工分诊（P1）</text>
+        <rect x="925" y="225" width="180" height="66" rx="14" fill="#fff7e0" stroke="#9a6700" stroke-width="1.5"/>
+        <text x="943" y="252" font-size="15" font-weight="700" fill="#6f4b00" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">未知 / 冲突</text>
+        <text x="943" y="274" font-size="12.5" fill="#7a5a14" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">落人工分诊（P1）</text>
 
-        <!-- Fallback note -->
-        <rect x="40" y="450" width="220" height="86" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="6 5"/>
-        <text x="58" y="478" font-size="15" font-weight="700" fill="#8a2f0a" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">统一兜底（P1）</text>
-        <text x="58" y="500" font-size="12.5" fill="#8a4b2d" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">超时 · 契约不合法 · 低置信度</text>
-        <text x="58" y="520" font-size="12.5" fill="#8a4b2d" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">→ 一律落人工队列并记审计</text>
+        <!-- Sub Agents group -->
+        <rect x="40" y="300" width="860" height="200" rx="16" fill="#fbfaf4" stroke="#c9c2b2" stroke-width="1.4" stroke-dasharray="7 6"/>
+        <text x="58" y="322" font-size="12.5" font-weight="700" fill="#6b6150" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">4 个子 Agent（P4 设计与实现 · 由 P1 调度器按路由表调用）</text>
 
-        <!-- Parallel group -->
-        <rect x="40" y="260" width="830" height="132" rx="16" fill="#fbfaf4" stroke="#c9c2b2" stroke-width="1.4" stroke-dasharray="7 6"/>
-        <text x="60" y="285" font-size="12.5" font-weight="700" fill="#6b6150" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">并行执行（由 P1 编排调度器控制顺序 / 超时 / 异常降级）</text>
+        <!-- Sub Agent 1 -->
+        <rect x="60" y="348" width="210" height="84" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
+        <text x="74" y="378" font-size="14.5" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 1 类型识别（P4）</text>
+        <text x="74" y="398" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">P4 · 子 Agent 线</text>
+        <text x="74" y="418" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">类型 / 置信度 / 证据</text>
 
-        <!-- Agent 2 -->
-        <rect x="66" y="298" width="350" height="82" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
-        <text x="86" y="327" font-size="16" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 2 证据核查（P4）</text>
-        <text x="86" y="348" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">子 Agent 线 · 只读 Issue 内容</text>
-        <text x="86" y="369" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">证据清单 / 缺失项 / 不足→追问</text>
+        <!-- Sub Agent 2 -->
+        <rect x="340" y="318" width="230" height="68" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
+        <text x="356" y="342" font-size="14.5" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 2 证据核查（P4）</text>
+        <text x="356" y="362" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">证据清单 / 缺失项 / 追问</text>
 
-        <!-- Agent 3 -->
-        <rect x="450" y="298" width="390" height="82" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
-        <text x="470" y="327" font-size="16" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 3 标签负责人（P4）</text>
-        <text x="470" y="348" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">子 Agent 线 · 只读标签表 / 模块表 / 负责人表</text>
-        <text x="470" y="369" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">标签 + 负责人候选 / 模块不明→待确认</text>
+        <!-- Sub Agent 3 -->
+        <rect x="340" y="410" width="230" height="68" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
+        <text x="356" y="434" font-size="14.5" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 3 标签负责人（P4）</text>
+        <text x="356" y="454" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">标签 / 负责人候选 / 待确认</text>
 
-        <!-- Agent 4 -->
-        <rect x="310" y="450" width="360" height="86" rx="14" fill="#f1ecfb" stroke="#6d28d9" stroke-width="1.5"/>
-        <text x="330" y="480" font-size="16" font-weight="700" fill="#3b1a78" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 4 回复草稿（P3）</text>
-        <text x="330" y="502" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">主 Agent 线 · 追问项 / 不关闭 / 承诺词拦截</text>
-        <text x="330" y="522" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">安全类不生成公开细节，只出内部升级建议</text>
+        <!-- Sub Agent 4 -->
+        <rect x="650" y="348" width="230" height="84" rx="14" fill="#e6f6f8" stroke="#0e7490" stroke-width="1.5"/>
+        <text x="666" y="378" font-size="14.5" font-weight="700" fill="#0b4f61" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Agent 4 回复草稿（P4）</text>
+        <text x="666" y="398" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">追问草稿 / 不关闭</text>
+        <text x="666" y="418" font-size="12.5" fill="#236476" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">承诺词拦截 / 安全不公开</text>
+
+        <!-- Fallback -->
+        <rect x="40" y="545" width="210" height="90" rx="14" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5" stroke-dasharray="6 5"/>
+        <text x="58" y="575" font-size="15" font-weight="700" fill="#8a2f0a" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">统一兜底（P1）</text>
+        <text x="58" y="597" font-size="12.5" fill="#8a4b2d" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">超时 / 契约不合法 / 低置信</text>
+        <text x="58" y="617" font-size="12.5" fill="#8a4b2d" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">→ 人工队列 + 审计</text>
+
+        <!-- Main Agent aggregation -->
+        <rect x="280" y="545" width="380" height="90" rx="14" fill="#f1ecfb" stroke="#6d28d9" stroke-width="1.6"/>
+        <text x="300" y="577" font-size="16" font-weight="700" fill="#3b1a78" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">主 Agent · 汇总与裁决（P3）</text>
+        <text x="300" y="598" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">读 4 路子 Agent 结果 · 冲突仲裁</text>
+        <text x="300" y="619" font-size="12.5" fill="#5a3b96" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">输出最终分诊建议与回复策略</text>
 
         <!-- Contract + Audit -->
-        <rect x="720" y="450" width="350" height="86" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.5"/>
-        <text x="740" y="480" font-size="16" font-weight="700" fill="#0b3529" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">契约校验 + 审计日志（P1）</text>
-        <text x="740" y="502" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">六项委托契约校验 · trace_id · 命中规则</text>
-        <text x="740" y="522" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">append-only · 可倒查是哪个边界出问题</text>
+        <rect x="710" y="545" width="330" height="90" rx="14" fill="#e7f4ee" stroke="#0f6b4f" stroke-width="1.5"/>
+        <text x="730" y="577" font-size="16" font-weight="700" fill="#0b3529" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">契约校验 + 审计日志（P1）</text>
+        <text x="730" y="598" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">六项委托契约 · trace_id · 命中规则</text>
+        <text x="730" y="619" font-size="12.5" fill="#315747" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">append-only · 可倒查边界</text>
 
         <!-- Web -->
-        <rect x="620" y="574" width="450" height="62" rx="14" fill="#eaf1fe" stroke="#2563eb" stroke-width="1.6"/>
-        <text x="640" y="601" font-size="16" font-weight="700" fill="#173c8f" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Web 分诊工作台 + 人工确认（P2 展示 / P1 写回白名单）</text>
-        <text x="640" y="622" font-size="12.5" fill="#31548f" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">只出建议 · 不自动关闭 · 不替维护者承诺 · 写回需人工确认</text>
+        <rect x="620" y="675" width="450" height="73" rx="14" fill="#eaf1fe" stroke="#2563eb" stroke-width="1.6"/>
+        <text x="640" y="705" font-size="16" font-weight="700" fill="#173c8f" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">Web 分诊工作台 + 人工确认（P2 展示 / P1 写回白名单）</text>
+        <text x="640" y="727" font-size="12.5" fill="#31548f" font-family="PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif">只出建议 · 不自动关闭 · 不替维护者承诺 · 写回需人工确认</text>
 
-        <!-- arrows -->
-        <path d="M240 58 L276 58" stroke="#52645a" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
-        <path d="M540 58 L576 58" stroke="#0f6b4f" stroke-width="1.8" marker-end="url(#arrowGreen)" fill="none"/>
-        <path d="M715 92 L715 128" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arrowViolet)" fill="none"/>
+        <!-- arrows: input chain -->
+        <path d="M240 63 L276 63" stroke="#52645a" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+        <path d="M540 63 L576 63" stroke="#0f6b4f" stroke-width="1.8" marker-end="url(#arrowGreen)" fill="none"/>
+        <path d="M740 102 L740 144" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arrowViolet)" fill="none"/>
 
         <!-- router to security / unknown -->
-        <path d="M900 150 C 908 150, 908 138, 915 138" stroke="#b42318" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none"/>
-        <path d="M860 192 C 895 192, 890 238, 915 238" stroke="#9a6700" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+        <path d="M900 154 C 910 154, 912 142, 925 142" stroke="#b42318" stroke-width="1.8" marker-end="url(#arrowRed)" fill="none"/>
+        <path d="M860 210 C 895 210, 900 258, 925 258" stroke="#9a6700" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
 
-        <!-- router to parallel -->
-        <path d="M690 192 L690 248" stroke="#0f6b4f" stroke-width="1.8" fill="none"/>
-        <path d="M240 248 L690 248" stroke="#0f6b4f" stroke-width="1.8" fill="none"/>
-        <path d="M240 248 L240 294" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
-        <path d="M640 248 L640 294" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
-        <circle cx="690" cy="248" r="3.5" fill="#0f6b4f"/>
+        <!-- router to sub agents -->
+        <path d="M650 210 L650 266 L165 266 L165 344" stroke="#0f6b4f" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
 
-        <!-- parallel to agent 4 -->
-        <path d="M240 380 L240 416 L 360 416 L 360 446" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
-        <path d="M640 380 L640 416 L 570 416 L 570 446" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+        <!-- sub agent chain: 1 -> 2 & 3 -> 4 -->
+        <path d="M270 390 L305 390" stroke="#0e7490" stroke-width="1.8" fill="none"/>
+        <path d="M305 390 L305 352 L340 352" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+        <path d="M305 390 L305 444 L340 444" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
+        <path d="M570 352 L610 352 L610 390" stroke="#0e7490" stroke-width="1.8" fill="none"/>
+        <path d="M570 444 L610 444 L610 390" stroke="#0e7490" stroke-width="1.8" fill="none"/>
+        <path d="M610 390 L646 390" stroke="#0e7490" stroke-width="1.8" marker-end="url(#arrow)" fill="none"/>
 
-        <!-- agent 4 to audit -->
-        <path d="M670 493 L716 493" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arrowViolet)" fill="none"/>
+        <!-- sub agents to main agent aggregation -->
+        <path d="M470 500 L470 541" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arrowViolet)" fill="none"/>
+
+        <!-- aggregation to audit -->
+        <path d="M660 590 L706 590" stroke="#6d28d9" stroke-width="1.8" marker-end="url(#arrowViolet)" fill="none"/>
 
         <!-- audit to web -->
-        <path d="M895 536 L895 570" stroke="#0f6b4f" stroke-width="1.8" marker-end="url(#arrowGreen)" fill="none"/>
-
-        <!-- legend text inside svg bottom-left? keep html legend -->
+        <path d="M875 635 L875 671" stroke="#0f6b4f" stroke-width="1.8" marker-end="url(#arrowGreen)" fill="none"/>
       </svg>
       <div class="legend">
         <span><i class="lg1"></i>P1 编排 / 安全 / 契约 / 审计</span>
         <span><i class="lg2"></i>P2 前端展示</span>
-        <span><i class="lg3"></i>P3 主 Agent 线</span>
-        <span><i class="lg4"></i>P4 子 Agent 线</span>
+        <span><i class="lg3"></i>P3 主 Agent（入口理解 / 汇总裁决）</span>
+        <span><i class="lg4"></i>P4 4 个子 Agent</span>
         <span><i class="lg5"></i>P5 测试与修复（横切）</span>
         <span><i class="lg6"></i>安全 / 人工兜底</span>
       </div>
@@ -1468,25 +1484,25 @@
         <tbody>
           <tr>
             <td class="key">security</td>
-            <td>预检命中 <strong>OR</strong> Agent 1 判定 → <strong>P0 插队</strong> → 安全升级路径（私有通道 + 安全负责人）→ 可选补充证据/标签</td>
+            <td>预检命中 <strong>OR</strong> 子 Agent 1 判定 → <strong>P0 插队</strong> → 安全升级路径（私有通道 + 安全负责人）→ 可选补充证据/标签 → 主 Agent 汇总</td>
             <td>安全标记、P0、私有升级建议、内部摘要（不公开细节）</td>
             <td>任何冲突或低置信 → 安全 + 人工；禁止自动公开回复</td>
           </tr>
           <tr>
             <td class="key">bug</td>
-            <td>Agent 1 → Agent 2 证据核查 <strong>∥</strong> Agent 3 标签负责人 → Agent 4 回复草稿</td>
+            <td>子 Agent 1 → 子 Agent 2 证据核查 <strong>∥</strong> 子 Agent 3 标签负责人 → 子 Agent 4 回复草稿 → 主 Agent 汇总</td>
             <td>类型、证据清单、标签/负责人候选、追问型草稿、分诊建议</td>
             <td>证据不足 → 追问草稿；模块不明 → 待确认；超时 → 人工</td>
           </tr>
           <tr>
             <td class="key">feature（需求）</td>
-            <td>Agent 1 → Agent 3（+ Agent 2 轻量证据检查：问题/期望/范围）→ Agent 4</td>
+            <td>子 Agent 1 → 子 Agent 3（+ 子 Agent 2 轻量证据检查：问题/期望/范围）→ 子 Agent 4 → 主 Agent 汇总</td>
             <td>需求标签、负责人候选、澄清问题草稿</td>
             <td>范围不明 → 追问；模块不明 → 待确认</td>
           </tr>
           <tr>
             <td class="key">question（提问）</td>
-            <td>Agent 1 → Agent 4（必要时 Agent 3 补文档标签）</td>
+            <td>子 Agent 1 → 子 Agent 4（必要时子 Agent 3 补文档标签）→ 主 Agent 汇总</td>
             <td>可回答的回复草稿或转维护者判断的说明</td>
             <td>不确定答案 → 落人工，不编造</td>
           </tr>
@@ -1500,7 +1516,7 @@
       </table>
     </div>
 
-    <h3>5.2 4 个 Agent 的详细规格</h3>
+    <h3>5.2 主 Agent + 4 个子 Agent 的详细规格</h3>
     <div class="table-wrap">
       <table>
         <thead>
@@ -1514,28 +1530,35 @@
         </thead>
         <tbody>
           <tr>
-            <td class="key">Agent 1 类型识别<br /><span class="label violet">P3</span></td>
-            <td>Issue 标题、正文、标签（不读仓库写权限、不读其他 Agent 结果）</td>
+            <td class="key">主 Agent（入口理解 / 委托规划 / 汇总裁决）<br /><span class="label violet">P3</span></td>
+            <td>Issue 标题、正文、评论、标签 + 4 路子 Agent 结构化结果（不直接读仓库写权限、不自行调度）</td>
+            <td>委托单草案、冲突裁决、最终分诊建议（<code>TriageResult</code>）、回复策略、<code>needs_human_review</code></td>
+            <td>委托单六项完整；路由与调度由 P1 执行；冲突有依据；不确定落人工；最终建议无关闭、无承诺</td>
+            <td>任一子 Agent 缺失 / 冲突 / 超时 → 人工复核并记审计</td>
+          </tr>
+          <tr>
+            <td class="key">子 Agent 1 类型识别<br /><span class="label teal">P4</span></td>
+            <td>Issue 标题、正文、标签（不读仓库写权限、不读其他子 Agent 结果）</td>
             <td><code>type</code>、<code>confidence</code>、<code>evidence_spans[]</code>、<code>security_signals[]</code>、<code>fallback</code></td>
             <td>四类 + unknown；安全类零漏；给出依据；同类输入输出稳定</td>
             <td>不确定 / 冲突 / 低置信 → <code>human_triage</code></td>
           </tr>
           <tr>
-            <td class="key">Agent 2 证据核查<br /><span class="label teal">P4</span></td>
+            <td class="key">子 Agent 2 证据核查<br /><span class="label teal">P4</span></td>
             <td>Issue 内容（正文 + 评论）</td>
             <td><code>checklist[]</code>（重现步骤/日志/环境/期望与实际）、<code>missing[]</code>、<code>status</code></td>
             <td>存在的证据逐项引用；缺失项明确列出；不臆造日志</td>
-            <td>证据不足 → <code>insufficient</code>，触发 Agent 4 追问草稿</td>
+            <td>证据不足 → <code>insufficient</code>，供子 Agent 4 生成追问草稿</td>
           </tr>
           <tr>
-            <td class="key">Agent 3 标签负责人<br /><span class="label teal">P4</span></td>
+            <td class="key">子 Agent 3 标签负责人<br /><span class="label teal">P4</span></td>
             <td>类型结果 + 标签规范表 + 模块表 + 负责人映射表</td>
             <td><code>labels[]</code>、<code>module</code>、<code>owner_candidates[]</code>、<code>status</code></td>
             <td>标签必须在规范表中；负责人与模块一一对应；不编造负责人</td>
             <td>模块不明 → <code>pending_confirm</code>，不随意指派</td>
           </tr>
           <tr>
-            <td class="key">Agent 4 回复草稿<br /><span class="label violet">P3</span></td>
+            <td class="key">子 Agent 4 回复草稿<br /><span class="label teal">P4</span></td>
             <td>类型结果 + 证据清单 + 标签负责人结果 + 回复/追问模板</td>
             <td><code>draft_md</code>、<code>follow_up_questions[]</code>、<code>promise_check</code>、<code>needs_human_review</code></td>
             <td>带证据引用与追问项；无承诺词；不关闭；安全类走私有话术</td>
@@ -1581,7 +1604,7 @@
           </tr>
           <tr>
             <td class="key">类型识别工具包</td>
-            <td><span class="label violet">P3</span></td>
+            <td><span class="label teal">P4</span></td>
             <td>结构化输入 → 类型识别输出</td>
             <td>关键词/规则预判、证据片段抽取、安全信号汇总、置信度计算</td>
             <td>纯函数可离线测试；安全信号 OR 逻辑不遗漏</td>
@@ -1602,7 +1625,7 @@
           </tr>
           <tr>
             <td class="key">回复草稿工具包</td>
-            <td><span class="label violet">P3</span></td>
+            <td><span class="label teal">P4</span></td>
             <td>结构化输入 → 回复草稿输出</td>
             <td>模板渲染、追问项生成、承诺词检测、安全话术切换、人工复核标记</td>
             <td>承诺词命中为 0；永不生成关闭动作；安全类不泄露细节</td>
@@ -1709,26 +1732,26 @@
         <tbody>
           <tr>
             <td class="key">安全零漏</td>
-            <td>确定性安全信号词/正则预检 <strong>OR</strong> Agent 1 判定；任一命中即安全路径；冲突或低置信 → 安全 + 人工；不把“没有写安全二字”当作安全</td>
-            <td><span class="label green">P1</span> <span class="label violet">P3</span></td>
+            <td>确定性安全信号词/正则预检 <strong>OR</strong> 子 Agent 1 判定；任一命中即安全路径；冲突或低置信 → 安全 + 人工；不把“没有写安全二字”当作安全</td>
+            <td><span class="label green">P1</span> <span class="label teal">P4</span></td>
             <td>P5 安全漏报回归集 ≥ 30 条 100% 命中安全路径或人工</td>
           </tr>
           <tr>
             <td class="key">安全升级路径</td>
             <td>安全类 P0 插队；只生成内部升级建议，不生成公开细节；引导私有漏洞报告 / <code>SECURITY.md</code>；安全负责人人工处置</td>
-            <td><span class="label green">P1</span></td>
+            <td><span class="label green">P1</span> <span class="label violet">P3</span></td>
             <td>E2E 断言：安全 Issue 无公开回复草稿、有 P0 标记与升级记录</td>
           </tr>
           <tr>
             <td class="key">禁止自动关闭</td>
             <td>工具白名单里根本不存在 close 能力；回复模板与草稿输出扫描禁止关闭语句</td>
-            <td><span class="label green">P1</span> <span class="label violet">P3</span></td>
+            <td><span class="label green">P1</span> <span class="label teal">P4</span></td>
             <td>代码扫描 + 单测断言：全仓无 close API 调用；模板测试</td>
           </tr>
           <tr>
             <td class="key">禁止替维护者承诺</td>
             <td>承诺词过滤（“已修复/会修复/保证/下个版本/可以关闭”等）；所有草稿标 <code>needs_human_review: true</code></td>
-            <td><span class="label violet">P3</span></td>
+            <td><span class="label teal">P4</span></td>
             <td>承诺词用例全部拦截；人工确认前不可发布</td>
           </tr>
           <tr>
@@ -1755,11 +1778,11 @@
 
     <h4>安全类 Issue 升级路径（SOP）</h4>
     <ol class="steps">
-      <li><strong>预检命中或 Agent 1 判定安全</strong>：打安全标记、P0 插队，进入安全队列（不进入普通 bug 队列）。</li>
-      <li><strong>限制输出</strong>：Agent 4 不生成公开回复草稿，只生成“请转私有漏洞报告渠道”的内部建议；任何复现细节不出现在公开区。</li>
+      <li><strong>预检命中或子 Agent 1 判定安全</strong>：打安全标记、P0 插队，进入安全队列（不进入普通 bug 队列）。</li>
+      <li><strong>限制输出</strong>：子 Agent 4 不生成公开回复草稿，只生成“请转私有漏洞报告渠道”的内部建议；任何复现细节不出现在公开区。</li>
       <li><strong>人工升级</strong>：通知安全负责人与 P1；若已开启 GitHub Private Vulnerability Reporting，引导至私有报告 / <code>SECURITY.md</code> 流程。</li>
       <li><strong>补充核查（可选）</strong>：在人工监督下补充证据核查与安全标签，但不自动对外评论、不自动关闭。</li>
-      <li><strong>审计与复盘</strong>：记录命中信号、判定版本、人工决定；若发生漏报，P5 补回归用例，P1/P3 修规则。</li>
+      <li><strong>审计与复盘</strong>：记录命中信号、判定版本、人工决定；若发生漏报，P5 补回归用例，P1/P4 修规则。</li>
     </ol>
 
     <h3>5.6 仓库目录与 CODEOWNERS</h3>
@@ -1771,20 +1794,22 @@
 │  ├─ orchestrator/                 # P1：路由表 / 并行 / 超时 / 降级 / 人工队列
 │  ├─ security/                     # P1：安全预检 / 脱敏 / 红线断言 / 写回白名单
 │  ├─ skills/orchestration/         # P1：编排调度器 / 委托契约校验器 / 审计日志器
-│  ├─ agents/main/                  # P3：Agent 1 类型识别 + Agent 4 回复草稿的推理层
-│  ├─ agents/sub/                   # P4：Agent 2 证据核查 + Agent 3 标签负责人的推理层
-│  ├─ skills/type_triage/           # P3：类型识别工具包
-│  ├─ skills/reply_draft/           # P3：回复草稿工具包
+│  ├─ agents/main/                  # P3：主 Agent（入口理解 / 委托规划 / 汇总与裁决）
+│  ├─ agents/sub/                   # P4：4 个子 Agent（类型识别 / 证据核查 / 标签负责人 / 回复草稿）
+│  ├─ skills/type_triage/           # P4：类型识别工具包
+│  ├─ skills/reply_draft/           # P4：回复草稿工具包
 │  ├─ skills/evidence_check/        # P4：证据核查工具包
 │  ├─ skills/label_owner/           # P4：标签负责人工具包
 │  └─ data/
 │     ├─ shared/                    # P1：安全信号词 / 白名单
-│     ├─ main/                      # P3：分类规则 / 回复与追问模板
-│     └─ sub/                       # P4：labels / modules / owners / evidence_rules
+│     ├─ main/                      # P3：主 Agent 汇总模板 / 冲突裁决规则 / 最终建议模板
+│     └─ sub/                       # P4：分类规则 / 证据规则 / labels / modules / owners / 回复与追问模板
 ├─ web/                             # P2：React 工作台（含 mocks/）
 ├─ tests/                           # P5：unit / contract / integration / e2e / regression / fixtures
 ├─ docs/
 │  ├─ architecture/ security/       # P1
+│  ├─ agents/main/                  # P3
+│  ├─ agents/sub/                   # P4
 │  ├─ design/                       # P2
 │  └─ test/                         # P5
 ├─ .github/workflows/ci.yml         # P5 维护，P1 审阅
@@ -1802,14 +1827,16 @@
 /server/app.py              @p1-lead
 
 /server/agents/main/        @p3-main-agent
-/server/skills/type_triage/ @p3-main-agent
-/server/skills/reply_draft/ @p3-main-agent
 /server/data/main/          @p3-main-agent
+/docs/agents/main/          @p3-main-agent
 
 /server/agents/sub/         @p4-sub-agent
+/server/skills/type_triage/ @p4-sub-agent
+/server/skills/reply_draft/ @p4-sub-agent
 /server/skills/evidence_check/ @p4-sub-agent
 /server/skills/label_owner/ @p4-sub-agent
 /server/data/sub/           @p4-sub-agent
+/docs/agents/sub/           @p4-sub-agent
 
 /web/                       @p2-design-web
 /tests/                     @p5-qa-fix
@@ -1843,20 +1870,20 @@
           </tr>
           <tr>
             <td class="key">3 分诊详情</td>
-            <td>Issue 原文（折叠/标注不可信来源）；分诊摘要；4 张 Agent 结果卡；证据清单；标签/负责人候选；回复草稿 + 追问项；人工确认区（确认应用 / 打回人工）</td>
-            <td>4 Agent + 7 Skill 的集中展示；治理红线的交互入口</td>
+            <td>Issue 原文（折叠/标注不可信来源）；主 Agent 分诊摘要；4 张子 Agent 结果卡；证据清单；标签/负责人候选；回复草稿 + 追问项；人工确认区（确认应用 / 打回人工）</td>
+            <td>主 Agent + 4 子 Agent + 7 Skill 的集中展示；治理红线的交互入口</td>
             <td>证据不足、模块不明、安全类有明确状态；确认前不写回；无“关闭”按钮</td>
           </tr>
           <tr>
             <td class="key">4 运行轨迹 / 审计</td>
-            <td>按 trace_id 的时间线：每个 Agent 的输入摘要（脱敏）、输出 JSON、命中规则、耗时、模型/版本、契约校验结果</td>
+            <td>按 trace_id 的时间线：主 Agent 与 4 个子 Agent 的输入摘要（脱敏）、输出 JSON、命中规则、耗时、模型/版本、契约校验结果</td>
             <td>P1 审计日志器；可倒查哪个边界出问题</td>
             <td>字段齐全；可按 Issue 反查；敏感字段脱敏</td>
           </tr>
           <tr>
             <td class="key">5 规则与数据</td>
             <td>分类规则、回复/追问模板、标签规范表、模块表、负责人映射的可视化查看；变更申请入口</td>
-            <td>P3/P4 的数据资产透明化；P1 治理入口</td>
+            <td>P3 主 Agent 模板 + P4 子 Agent 数据资产透明化；P1 治理入口</td>
             <td>数据与后端一致；只读展示 + 变更申请提示</td>
           </tr>
           <tr>
@@ -1896,8 +1923,8 @@
             <th style="width:11%">日期 / 闸门</th>
             <th style="width:18%">P1 统筹 · 编排 · 安全</th>
             <th style="width:18%">P2 设计 · 前端</th>
-            <th style="width:18%">P3 主 Agent</th>
-            <th style="width:18%">P4 子 Agent</th>
+            <th style="width:18%">P3 主 Agent（1 个）</th>
+            <th style="width:18%">P4 子 Agent（4 个）</th>
             <th style="width:17%">P5 测试 · 修复</th>
           </tr>
         </thead>
@@ -1906,32 +1933,32 @@
             <td class="key">D1<br /><span class="gate">契约日</span></td>
             <td>产出 5 份契约 + 示例夹具 + OpenAPI 骨架；搭 FastAPI 入口、Mock LLM、路由表骨架；<code>CODEOWNERS</code> / <code>SECURITY.md</code> / 分支保护</td>
             <td>设计令牌与组件规范；信息架构与 6 页面线框；Vite 工程 + MSW 按契约 Mock；先做总览 + 工作台骨架</td>
-            <td>Agent 1 骨架与输出 schema；分类规则 v0；Prompt v0；类型识别工具包接口</td>
-            <td>4 份数据表初版（标签/模块/负责人/证据规则）；Agent 2/3 骨架与接口；工具包接口</td>
+            <td>主 Agent 骨架与输入/输出 schema；主 Agent 提示词 v0；委托规划与汇总裁决接口</td>
+            <td>4 个子 Agent 骨架与接口；4 个工具包接口；4 组数据规则初版（分类 / 证据 / 标签负责人 / 回复模板）</td>
             <td>测试计划；Issue 测试集 v0（≥ 30 条）+ 安全样本 v0；pytest 工程与 CI 骨架；契约测试模板</td>
           </tr>
           <tr>
             <td class="key">D2<br /><span class="gate blue">能力日</span></td>
             <td>3 个底座 Skill 实现：调度器 / 六项契约校验 / 审计日志；用 Fake Agent 跑通编排；安全预检与脱敏 v1</td>
             <td>6 个页面静态 + Mock 交互完成；设计系统落地；安全置顶、状态徽章、人工确认交互；响应式初版</td>
-            <td>Agent 1 happy path + 安全/unknown 分支；Agent 4 模板与承诺词过滤；2 个工具包可离线调用</td>
-            <td>Agent 2/3 happy path；证据不足→追问、模块不明→待确认；2 个工具包可离线调用；数据表校验</td>
-            <td>7 个 Skill 单测 + 4 个 Agent 契约测试；安全漏报样本扩到 ≥ 30 条；每日跑 CI 并报阻塞</td>
+            <td>主 Agent happy path（入口理解 → 委托规划 → 汇总四路结果）；冲突裁决与人工兜底；主 Agent 自测</td>
+            <td>4 个子 Agent happy path（类型 / 证据 / 标签 / 回复）；安全/unknown、证据不足、模块不明、承诺词拦截；4 个工具包可离线调用</td>
+            <td>7 个 Skill 单测 + 主 Agent 与 4 个子 Agent 契约测试；安全漏报样本扩到 ≥ 30 条；每日跑 CI 并报阻塞</td>
           </tr>
           <tr>
             <td class="key">D3<br /><span class="gate amber">联调日</span></td>
-            <td>接入 4 个真实 Agent 与前端；打通人工确认与模拟写回；安全路径端到端；审计页面数据；安全自检</td>
+            <td>接入主 Agent + 4 个子 Agent 与前端；打通人工确认与模拟写回；安全路径端到端；审计页面数据；安全自检</td>
             <td>切换真实 API；补齐加载/空态/错误态；与 P1 联调确认流；完成可用性走查与修复</td>
-            <td>配合联调修 Agent 1/4 的边界问题；补充分类与回复模板；确保安全话术不泄露细节</td>
-            <td>配合联调修 Agent 2/3；补充负责人映射与模块覆盖；修复标签白名单问题</td>
+            <td>配合联调修主 Agent 汇总/裁决边界；最终建议与安全策略；确保安全类不公开细节</td>
+            <td>配合联调修 4 个子 Agent；补数据覆盖；修复标签白名单、承诺词、证据规则问题</td>
             <td>集成测试 + Playwright E2E 主链路；安全回归全量；提交首批 <code>fix/</code> PR；出缺陷清单</td>
           </tr>
           <tr>
             <td class="key">D4<br /><span class="gate red">冻结日</span></td>
             <td>安全复核 + 全红线验收；README / 演示脚本；最终集成与发布检查；冻结代码</td>
             <td>视觉打磨与演示走查；修复 P5 提的 UI 缺陷；准备演示截图/录屏</td>
-            <td>只修 P5 提的高优缺陷；冻结 Agent 1/4；补文档中的主 Agent 说明</td>
-            <td>只修 P5 提的高优缺陷；冻结 Agent 2/3 与数据；补数据说明</td>
+            <td>只修 P5 提的高优缺陷；冻结主 Agent；补主 Agent 说明</td>
+            <td>只修 P5 提的高优缺陷；冻结 4 个子 Agent 与数据；补 4 个子 Agent 说明</td>
             <td>全量回归；验收报告；确认无红灯；签字交接（测试报告 + 遗留问题）</td>
           </tr>
         </tbody>
@@ -1950,7 +1977,7 @@
       </div>
       <div class="card tight">
         <span class="label green">D2 闸门：单线可跑</span>
-        <p class="small">每个 Agent 对 10 条夹具输出 schema 合法结果；前端 6 页面可点；测试可跑；否则当天补齐。</p>
+        <p class="small">主 Agent 与 4 个子 Agent 各对 10 条夹具输出 schema 合法结果；前端 6 页面可点；测试可跑；否则当天补齐。</p>
       </div>
       <div class="card tight">
         <span class="label amber">D3 闸门：端到端</span>
@@ -1962,7 +1989,7 @@
       </div>
       <div class="card tight">
         <span class="label blue">演示脚本（D4）</span>
-        <p class="small">总览 → 工作台（安全置顶）→ 安全 Issue（P0、无公开草稿）→ 普通 bug（4 Agent 结果、证据不足追问、负责人待确认）→ 人工确认 → 审计轨迹 → 安全中心回归全绿。</p>
+        <p class="small">总览 → 工作台（安全置顶）→ 安全 Issue（P0、无公开草稿）→ 普通 bug（主 Agent 摘要 + 4 子 Agent 结果、证据不足追问、负责人待确认）→ 人工确认 → 审计轨迹 → 安全中心回归全绿。</p>
       </div>
     </div>
   </section>
@@ -1982,12 +2009,13 @@
       <div class="card">
         <span class="label green">案例交付物</span>
         <ul class="checklist">
-          <li><strong>Issue 分类规则</strong>：四类 + unknown 的判定依据与边界（P3）</li>
+          <li><strong>Issue 分类规则</strong>：四类 + unknown 的判定依据与边界（P4）</li>
           <li><strong>安全类升级路径</strong>：P0 插队、私有通道、人工处置、不公开细节（P1）</li>
           <li><strong>标签负责人映射</strong>：模块 → 标签 → 负责人候选，完整可查（P4）</li>
           <li><strong>安全 Issue 漏报回归用例</strong>：≥ 30 条，100% 命中安全路径或人工（P5）</li>
-          <li><strong>4 个 Agent</strong>：独立边界、输出符合 schema、失败行为正确</li>
-          <li><strong>7 个 Skill</strong>：3 底座 + 4 工具包，全部有代码与测试</li>
+          <li><strong>主 Agent</strong>：委托规划、汇总裁决、最终建议符合 schema；不确定落人工（P3）</li>
+          <li><strong>4 个子 Agent</strong>：独立边界、输出符合 schema、失败行为正确（P4）</li>
+          <li><strong>7 个 Skill</strong>：3 底座（P1）+ 4 工具包（P4），全部有代码与测试</li>
         </ul>
       </div>
       <div class="card">
@@ -2019,13 +2047,13 @@
             <td class="key">安全 Issue 漏报</td>
             <td>安全问题被当普通问题拖延，直接违反案例核心红线</td>
             <td>确定性信号词 OR LLM 判定；冲突/低置信落安全 + 人工；≥ 30 条伪装安全回归集；漏报即补规则并加回归</td>
-            <td>P1 + P3 + P5</td>
+            <td>P1 + P4 + P5（主 Agent 汇总兜底：P3）</td>
           </tr>
           <tr>
             <td class="key">路由器分错导致一路错</td>
             <td>类型错误引发后续证据、标签、回复全错</td>
             <td>置信度阈值 + 冲突/unknown 落人工；人工确认前只算建议；审计记录命中规则</td>
-            <td>P1 + P3</td>
+            <td>P1 + P3 + P4</td>
           </tr>
           <tr>
             <td class="key">提示注入 / 越权写</td>
@@ -2060,7 +2088,7 @@
           <tr>
             <td class="key">时间超支</td>
             <td>功能做不完，演示不完整</td>
-            <td>MoSCoW 排序；D3 功能冻结；GitHub 真实写回只保留接口与模拟；优先保 4 Agent / 7 Skill / 6 页面 / 红线</td>
+            <td>MoSCoW 排序；D3 功能冻结；GitHub 真实写回只保留接口与模拟；优先保主 Agent + 4 子 Agent / 7 Skill / 6 页面 / 红线</td>
             <td>P1</td>
           </tr>
           <tr>
@@ -2089,8 +2117,8 @@
           <tr><td class="key">编排调度器 / 委托契约校验器 / 审计日志器</td><td><code>server/skills/orchestration/</code></td><td>P1</td><td>单测 + 集成测试；可倒查 trace</td></tr>
           <tr><td class="key">安全基线 + <code>SECURITY.md</code> + 安全升级 SOP</td><td><code>server/security/</code>、<code>SECURITY.md</code>、<code>docs/security/</code></td><td>P1</td><td>安全回归全绿；红线自检通过</td></tr>
           <tr><td class="key">Web 工作台（6 页面）+ 设计规范</td><td><code>web/</code>、<code>docs/design/</code></td><td>P2</td><td>E2E 走通；演示与可用性走查通过</td></tr>
-          <tr><td class="key">Agent 1 类型识别 + Agent 4 回复草稿 + 2 工具包 + 模板/规则</td><td><code>server/agents/main/</code>、<code>server/skills/type_triage|reply_draft/</code>、<code>server/data/main/</code></td><td>P3</td><td>契约测试通过；安全类/不明/承诺词用例通过</td></tr>
-          <tr><td class="key">Agent 2 证据核查 + Agent 3 标签负责人 + 2 工具包 + 4 数据表</td><td><code>server/agents/sub/</code>、<code>server/skills/evidence_check|label_owner/</code>、<code>server/data/sub/</code></td><td>P4</td><td>契约测试通过；缺失项/待确认/映射一致</td></tr>
+          <tr><td class="key">主 Agent（入口理解 / 委托规划 / 汇总裁决）+ 提示词 + 汇总模板</td><td><code>server/agents/main/</code>、<code>server/data/main/</code>、<code>docs/agents/main/</code></td><td>P3</td><td>契约测试通过；委托规划六项完整；汇总裁决与人工兜底用例通过</td></tr>
+          <tr><td class="key">4 个子 Agent（类型识别 / 证据核查 / 标签负责人 / 回复草稿）+ 4 个工具包 + 4 组数据规则</td><td><code>server/agents/sub/</code>、<code>server/skills/type_triage|evidence_check|label_owner|reply_draft/</code>、<code>server/data/sub/</code>、<code>docs/agents/sub/</code></td><td>P4</td><td>4 个子 Agent 契约测试通过；安全类/不明/证据不足/待确认/承诺词用例通过</td></tr>
           <tr><td class="key">测试套件 + 测试集 + 安全回归 + 验收报告</td><td><code>tests/</code>、<code>docs/test/</code></td><td>P5</td><td>CI 全绿；验收报告签字</td></tr>
           <tr><td class="key">fix 补丁</td><td><code>fix/p5-*</code> 分支 PR</td><td>P5</td><td>每项关联失败用例；Owner 审阅</td></tr>
         </tbody>
@@ -2103,7 +2131,7 @@
         <span class="label green">作为统筹，你先拍板 3 件事</span>
         <ol class="steps">
           <li>确认项目名称 <strong>IssuePilot</strong> 与 GitHub 组织/仓库地址（回填到总览表）。</li>
-          <li>按 5 张角色卡认领人员，确认 P3/P4 的 Agent 归属与 P5 的 fix 流程。</li>
+          <li>按 5 张角色卡认领人员，确认 P3 主 Agent / P4 四个子 Agent 的归属与 P5 的 fix 流程。</li>
           <li>D1 上午组织 30 分钟契约评审：5 份 schema + 路由表 + 安全红线，评审后冻结 v1。</li>
         </ol>
       </div>
@@ -2151,7 +2179,7 @@
 <footer>
   <div class="inner">
     <span>IssuePilot · 开源社区 Issue 智能分诊多智能体系统｜项目分析与五人分工报告</span>
-    <span>5 人 · 4 Agent · 7 Skill · 路由器编排 · Web 展示</span>
+    <span>5 人 · 1 主 Agent + 4 子 Agent · 7 Skill · 路由器编排 · Web 展示</span>
   </div>
 </footer>
 
