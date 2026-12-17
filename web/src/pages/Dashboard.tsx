@@ -403,7 +403,7 @@ export function Dashboard() {
                       tickLine={false}
                     />
                     <Tooltip
-                      formatter={(value: number) => [`${value} ms`, '平均耗时']}
+                      formatter={(value: any) => [`${value} ms`, '平均耗时']}
                       contentStyle={{
                         borderRadius: 12,
                         border: '1px solid #e2dccd',
