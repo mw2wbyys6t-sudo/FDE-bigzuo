@@ -275,14 +275,16 @@ docker run -p 8000:8000 --env-file .env issuepilot
 | 环境变量 | 说明 |
 |---|---|
 | `ISSUEPILOT_MODE` | `api`（默认）或 `mock`（仅测试） |
-| `LLM_BASE_URL` | 远端 OpenAI-compatible Base URL，如 `https://api.deepseek.com/v1` |
-| `LLM_API_KEY` | 远端 API Key（只放本地 `.env`） |
-| `LLM_MODEL` | 模型名，如 `deepseek-chat` / `qwen-plus` / `gpt-4o-mini` |
-| `LLM_TIMEOUT_SECONDS` | 超时秒数，默认 60 |
-| `LLM_TEMPERATURE` | 温度，默认 0.1 |
-| `LLM_MAX_TOKENS` | 单次最大输出，默认 1600 |
+| `LLM_PROVIDER` | 首选厂商：`deepseek` / `qwen` / `ark` / `openai` / `custom` |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 通用 OpenAI-compatible 覆盖项（优先级最高，接任意网关时使用；填 `LLM_BASE_URL` 会按 `custom` 处理） |
+| `LLM_DEEPSEEK_BASE_URL` / `LLM_DEEPSEEK_API_KEY` / `LLM_DEEPSEEK_MODEL` | DeepSeek（默认 `https://api.deepseek.com/v1` / `deepseek-chat`） |
+| `LLM_QWEN_BASE_URL` / `LLM_QWEN_API_KEY` / `LLM_QWEN_MODEL` | 通义千问 compatible-mode（默认 `https://dashscope.aliyuncs.com/compatible-mode/v1` / `qwen-plus`） |
+| `LLM_ARK_BASE_URL` / `LLM_ARK_API_KEY` / `LLM_ARK_MODEL` | 火山方舟（默认 `https://ark.cn-beijing.volces.com/api/v3`；MODEL 填接入点 ID 或模型名） |
+| `LLM_OPENAI_BASE_URL` / `LLM_OPENAI_API_KEY` / `LLM_OPENAI_MODEL` | OpenAI（默认 `https://api.openai.com/v1` / `gpt-4o-mini`） |
+| `LLM_CUSTOM_BASE_URL` / `LLM_CUSTOM_API_KEY` / `LLM_CUSTOM_MODEL` | 自定义 OpenAI-compatible 网关 |
+| `LLM_TIMEOUT_SECONDS` / `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` | 生成参数，默认 60 / 0.1 / 1600 |
 
-常见网关：DeepSeek（`https://api.deepseek.com/v1`）、通义 compatible-mode（`https://dashscope.aliyuncs.com/compatible-mode/v1`）、火山方舟（`https://ark.cn-beijing.volces.com/api/v3`）、OpenAI（`https://api.openai.com/v1`）。
+配置规则：`.env` 已预置全部厂商的 Base URL 与模型名，只需填写任意一家（或多家）的 API Key。系统优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商；若未指定/未填 Key，会自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。都未填 Key 时后端仍可启动，但 `/api/health` 会显示未配置，分诊返回 503 提示；填入 Key 后重启 Go 后端即可使用远端模型。
 
 ## 11. API 一览
 
