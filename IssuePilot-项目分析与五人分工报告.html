@@ -537,7 +537,7 @@
     <p class="lead">
       案例原设定是“组长兼 Agent 1 + 3 名成员各带 1 个 Agent”。我们有 5 个人，按你的最新口径：<strong>P3 只负责主 Agent 的设计与实现；P4 负责 4 个子 Agent 的设计与实现</strong>；
       你的定位是<strong>统筹 + 安全维护 + Agent 编排</strong>。因此把案例里 4 个 Agent 统一收口为 P4 的 4 个子 Agent，
-      P3 专职做新增的主 Agent；再新增 <strong>P2 设计前端</strong> 与 <strong>P5 测试修复</strong>，正好 5 人，4 个子 Agent / 7 个 Skill 的结构不变。
+      P3 专职做新增的主 Agent；再新增 <strong>P2 设计 / 前端 / 后端完善</strong> 与 <strong>P5 测试修复</strong>，正好 5 人，4 个子 Agent / 7 个 Skill 的结构不变。
     </p>
     <div class="table-wrap">
       <table>
@@ -566,8 +566,8 @@
           </tr>
           <tr>
             <td class="key">新增第 5 人：案例中未单列</td>
-            <td><span class="label blue">P2 设计</span> 网站设计 + 前端实现（6 个页面）</td>
-            <td>案例只要求能力跑通，本项目要求“以 Web 形式展示”，需要独立的设计与前端负责人，且不占用 Agent 开发工时。</td>
+            <td><span class="label blue">P2 设计 / 前端 / 后端完善</span> 网站设计 + 前端实现（6 个页面）+ 后端完善（FastAPI / SQLite / API / 联调）</td>
+            <td>案例只要求能力跑通，本项目要求“以 Web 形式展示”；原型先搭好后，由 P2 负责界面打磨并把后端接口、存储与联调完善到可交付。</td>
           </tr>
           <tr>
             <td class="key">新增独立验证职能：案例中未单列</td>
@@ -944,11 +944,11 @@
             <td>安全信号词表、工具/标签白名单、审计字段规范</td>
           </tr>
           <tr>
-            <td class="key">P2 设计 · 前端</td>
-            <td>信息架构、视觉设计系统、交互流程与状态设计</td>
-            <td>同类 Issue 工作台 / 运营后台 UI、设计参考</td>
-            <td>可用性走查、视觉回归与响应式自测</td>
-            <td>展示层 Mock 数据（D3 起切换真实 API）</td>
+            <td class="key">P2 设计 · 前端 · 后端完善</td>
+            <td>信息架构、视觉设计系统、交互流程、前端实现与后端完善方案</td>
+            <td>同类 Issue 工作台 / 运营后台 UI、FastAPI / SQLite 落地参考</td>
+            <td>可用性走查、视觉回归、前后端联调与接口自测</td>
+            <td>展示层 Mock 数据（D3 起切换真实 API）+ API / 持久化数据结构</td>
           </tr>
           <tr>
             <td class="key">P3 主 Agent</td>
@@ -1014,7 +1014,7 @@
         <ul class="clean">
           <li><strong>3 个底座 Skill</strong>：编排调度器、委托契约校验器、审计日志器。</li>
           <li><strong>路由编排</strong>：按案例“路由器”模式实现类型路由、并行组、超时/重试、失败降级人工；安全类插队。</li>
-          <li><strong>契约与接口</strong>：维护 <code>contracts/</code> 全部 schema、<code>CODEOWNERS</code>、FastAPI 入口与 OpenAPI、LLM 适配器（Mock/真实切换）。</li>
+          <li><strong>契约与接口</strong>：维护 <code>contracts/</code> 全部 schema、<code>CODEOWNERS</code>、LLM 适配器（Mock/真实切换）；与 P2 约定 OpenAPI / API 契约，后端具体实现由 P2 完善。</li>
           <li><strong>安全治理</strong>：安全信号词预检、不可信内容隔离、脱敏、写回白名单、密钥管理、<code>SECURITY.md</code>、提示注入与越权防护。</li>
           <li><strong>集成与验收</strong>：每日站会、D1/D2/D3 闸门、最终联调、部署/演示脚本、README 与验收汇总。</li>
         </ul>
@@ -1032,28 +1032,29 @@
           <div class="role-title">
             <div class="role-id">P2</div>
             <div>
-              <h3>网站设计 · 前端实现</h3>
-              <div class="subtitle">设计负责人 / 前端工程师</div>
+              <h3>网站设计 · 前端实现 · 后端完善</h3>
+              <div class="subtitle">设计负责人 / 前端工程师 / 后端完善负责人</div>
             </div>
           </div>
           <span class="load-pill">工作量 20 点</span>
         </div>
-        <p><strong>一句话定位：</strong>把多智能体的分诊结果，变成维护者 3 秒能看懂、敢确认的工作台。</p>
+        <p><strong>一句话定位：</strong>把多智能体的分诊结果变成维护者 3 秒能看懂、敢确认的工作台，并负责把后端接口、存储与联调完善到可交付。</p>
         <div class="divider"></div>
         <h4>核心职责</h4>
         <ul class="clean">
           <li><strong>设计系统</strong>：色彩语义（安全红 / 待确认橙 / 已确认绿 / 中性灰蓝）、字体字号、间距、卡片与表格规范、徽章、状态与动效。</li>
           <li><strong>6 个页面</strong>：总览 Dashboard、Issue 工作台、分诊详情、运行轨迹 / 审计、规则与数据、安全中心。</li>
           <li><strong>前端实现</strong>：React + Vite + TS + Tailwind + shadcn/ui + Recharts + React Router；按契约生成/对齐 API 类型。</li>
-          <li><strong>独立开发</strong>：D1 起用 MSW 按契约提供 Mock；D3 切换 P1 的真实 API；覆盖加载/空态/错误态/响应式。</li>
+          <li><strong>后端完善</strong>：在原型基础上完善 FastAPI 应用组装、REST API、SQLite 持久化、静态资源托管与前后端联调；不改变 P1 的编排 / 安全规则与 P3 / P4 的 Agent 边界。</li>
+          <li><strong>独立开发</strong>：D1 起用 MSW 按契约提供 Mock；D3 切换真实 API；覆盖加载/空态/错误态/响应式。</li>
           <li><strong>体验细节</strong>：人工确认二次确认、安全类置顶与红色标识、回复草稿一键复制、键盘可操作、对比度达 WCAG AA。</li>
         </ul>
         <div class="divider"></div>
         <div class="meta-grid">
-          <div><span>代码目录</span><b><code>web/</code>、<code>web/src/mocks/</code>、<code>docs/design/</code></b></div>
-          <div><span>关键产出</span><b>设计规范 + 6 个可用页面 + 演示数据 + 可用性走查</b></div>
-          <div><span>明确不做</span><b>不写 Agent / Skill、不改后端路由、不维护业务数据真值</b></div>
-          <div><span>验收口径</span><b>6 页面走通、状态齐全、无视觉/交互阻塞、可投影演示</b></div>
+          <div><span>代码目录</span><b><code>web/</code>、<code>server/app.py</code>、<code>server/api/</code>、<code>server/store.py</code>、<code>docs/design/</code></b></div>
+          <div><span>关键产出</span><b>设计规范 + 6 个可用页面 + 后端完善（API / SQLite / 联调）+ 可用性走查</b></div>
+          <div><span>明确不做</span><b>不写 Agent / Skill、不改 P1 编排与安全规则、不维护业务数据真值</b></div>
+          <div><span>验收口径</span><b>6 页面走通、接口与存储可用、状态齐全、无视觉/交互阻塞、可投影演示</b></div>
         </div>
       </div>
 
@@ -1189,7 +1190,8 @@
           <tr><td class="key">标签负责人工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 匹配结果</td><td>子 Agent 3 调用；P5 单测</td></tr>
           <tr><td class="key">子 Agent 4 回复草稿</td><td>Agent（子 Agent 线）</td><td><span class="label teal">P4</span></td><td>前序结论 + 模板 → 回复草稿 + 追问项</td><td>P1 编排调用；P3 汇总；P2 展示与人工确认</td></tr>
           <tr><td class="key">回复草稿工具包</td><td>工具包 Skill</td><td><span class="label teal">P4</span></td><td>结构化输入 → 回复草稿所需输出</td><td>子 Agent 4 调用；P5 单测</td></tr>
-          <tr><td class="key">Web 工作台</td><td>前端应用</td><td><span class="label blue">P2</span></td><td>API / Mock → 6 个页面</td><td>P5 做 E2E；P1 只提供 API，不改页面</td></tr>
+          <tr><td class="key">Web 工作台</td><td>前端应用</td><td><span class="label blue">P2</span></td><td>API / Mock → 6 个页面</td><td>P5 做 E2E；P1 提供编排结果，不改页面</td></tr>
+          <tr><td class="key">后端 API / SQLite 持久化 / 静态托管</td><td>后端服务</td><td><span class="label blue">P2</span></td><td>前端请求 + 编排 / Agent 结果 → REST API + 持久化</td><td>P1 提供编排与契约；P3/P4 提供 Agent 输出；P5 做接口测试</td></tr>
           <tr><td class="key">测试与夹具</td><td>质量资产</td><td><span class="label orange">P5</span></td><td>规格 → 用例 + 验收报告</td><td>全员必须让 CI 通过；修 bug 需附用例</td></tr>
         </tbody>
       </table>
@@ -1216,10 +1218,10 @@
             <td><strong>20</strong></td>
           </tr>
           <tr>
-            <td class="key"><span class="label blue">P2</span> 设计前端</td>
-            <td>设计系统 + 6 个页面实现（14）</td>
-            <td>响应式 / 无障碍 / 空态与错误态（4）</td>
-            <td>可用性走查 + 演示流畅（2）</td>
+            <td class="key"><span class="label blue">P2</span> 设计前端 + 后端完善</td>
+            <td>设计系统 + 6 个页面实现（10）</td>
+            <td>后端完善：FastAPI / SQLite / API / 联调（8）+ 响应式与状态（2）</td>
+            <td>可用性走查 + 演示配合（2）</td>
             <td><strong>20</strong></td>
           </tr>
           <tr>
@@ -1789,7 +1791,9 @@
     <pre><code>FDE-bigzuo/
 ├─ contracts/                       # P1 唯一写入：issue / delegation / agent_result / triage_result / audit_record
 ├─ server/
-│  ├─ app.py                        # P1：FastAPI 入口 + OpenAPI + 依赖组装
+│  ├─ app.py                        # P2：FastAPI 入口 + OpenAPI + 静态托管
+│  ├─ api/                          # P2：REST 接口（Issue / 分诊 / 人工确认 / 审计 / 配置 / 安全）
+│  ├─ store.py                      # P2：SQLite 持久化与审计查询
 │  ├─ llm/                          # P1：模型适配器（Mock / OpenAI-compatible）
 │  ├─ orchestrator/                 # P1：路由表 / 并行 / 超时 / 降级 / 人工队列
 │  ├─ security/                     # P1：安全预检 / 脱敏 / 红线断言 / 写回白名单
@@ -1824,7 +1828,10 @@
 /server/security/           @p1-lead
 /server/skills/orchestration/ @p1-lead
 /server/llm/                @p1-lead
-/server/app.py              @p1-lead
+
+/server/app.py              @p2-design-web
+/server/api/                @p2-design-web
+/server/store.py            @p2-design-web
 
 /server/agents/main/        @p3-main-agent
 /server/data/main/          @p3-main-agent
@@ -1922,7 +1929,7 @@
           <tr>
             <th style="width:11%">日期 / 闸门</th>
             <th style="width:18%">P1 统筹 · 编排 · 安全</th>
-            <th style="width:18%">P2 设计 · 前端</th>
+            <th style="width:18%">P2 设计 · 前端 · 后端完善</th>
             <th style="width:18%">P3 主 Agent（1 个）</th>
             <th style="width:18%">P4 子 Agent（4 个）</th>
             <th style="width:17%">P5 测试 · 修复</th>
@@ -1931,8 +1938,8 @@
         <tbody>
           <tr>
             <td class="key">D1<br /><span class="gate">契约日</span></td>
-            <td>产出 5 份契约 + 示例夹具 + OpenAPI 骨架；搭 FastAPI 入口、Mock LLM、路由表骨架；<code>CODEOWNERS</code> / <code>SECURITY.md</code> / 分支保护</td>
-            <td>设计令牌与组件规范；信息架构与 6 页面线框；Vite 工程 + MSW 按契约 Mock；先做总览 + 工作台骨架</td>
+            <td>产出 5 份契约 + 示例夹具 + OpenAPI 约定；搭 Mock LLM、路由表与编排骨架；<code>CODEOWNERS</code> / <code>SECURITY.md</code> / 分支保护</td>
+            <td>设计令牌与组件规范；信息架构与 6 页面线框；Vite 工程 + MSW 按契约 Mock；FastAPI / SQLite 后端骨架；先做总览 + 工作台</td>
             <td>主 Agent 骨架与输入/输出 schema；主 Agent 提示词 v0；委托规划与汇总裁决接口</td>
             <td>4 个子 Agent 骨架与接口；4 个工具包接口；4 组数据规则初版（分类 / 证据 / 标签负责人 / 回复模板）</td>
             <td>测试计划；Issue 测试集 v0（≥ 30 条）+ 安全样本 v0；pytest 工程与 CI 骨架；契约测试模板</td>
@@ -1940,7 +1947,7 @@
           <tr>
             <td class="key">D2<br /><span class="gate blue">能力日</span></td>
             <td>3 个底座 Skill 实现：调度器 / 六项契约校验 / 审计日志；用 Fake Agent 跑通编排；安全预检与脱敏 v1</td>
-            <td>6 个页面静态 + Mock 交互完成；设计系统落地；安全置顶、状态徽章、人工确认交互；响应式初版</td>
+            <td>6 个页面静态 + Mock 交互完成；设计系统落地；安全置顶、状态徽章、人工确认交互；响应式初版；后端 API 与 SQLite 持久化完善</td>
             <td>主 Agent happy path（入口理解 → 委托规划 → 汇总四路结果）；冲突裁决与人工兜底；主 Agent 自测</td>
             <td>4 个子 Agent happy path（类型 / 证据 / 标签 / 回复）；安全/unknown、证据不足、模块不明、承诺词拦截；4 个工具包可离线调用</td>
             <td>7 个 Skill 单测 + 主 Agent 与 4 个子 Agent 契约测试；安全漏报样本扩到 ≥ 30 条；每日跑 CI 并报阻塞</td>
@@ -1948,7 +1955,7 @@
           <tr>
             <td class="key">D3<br /><span class="gate amber">联调日</span></td>
             <td>接入主 Agent + 4 个子 Agent 与前端；打通人工确认与模拟写回；安全路径端到端；审计页面数据；安全自检</td>
-            <td>切换真实 API；补齐加载/空态/错误态；与 P1 联调确认流；完成可用性走查与修复</td>
+            <td>切换真实 API；补齐加载/空态/错误态；与 P1 联调确认流；后端接口 / 存储 / 静态托管联调完善；完成可用性走查与修复</td>
             <td>配合联调修主 Agent 汇总/裁决边界；最终建议与安全策略；确保安全类不公开细节</td>
             <td>配合联调修 4 个子 Agent；补数据覆盖；修复标签白名单、承诺词、证据规则问题</td>
             <td>集成测试 + Playwright E2E 主链路；安全回归全量；提交首批 <code>fix/</code> PR；出缺陷清单</td>
@@ -1956,7 +1963,7 @@
           <tr>
             <td class="key">D4<br /><span class="gate red">冻结日</span></td>
             <td>安全复核 + 全红线验收；README / 演示脚本；最终集成与发布检查；冻结代码</td>
-            <td>视觉打磨与演示走查；修复 P5 提的 UI 缺陷；准备演示截图/录屏</td>
+            <td>视觉打磨与演示走查；修复 P5 提的 UI 与后端缺陷；后端接口冻结；准备演示截图/录屏</td>
             <td>只修 P5 提的高优缺陷；冻结主 Agent；补主 Agent 说明</td>
             <td>只修 P5 提的高优缺陷；冻结 4 个子 Agent 与数据；补 4 个子 Agent 说明</td>
             <td>全量回归；验收报告；确认无红灯；签字交接（测试报告 + 遗留问题）</td>
@@ -2022,6 +2029,7 @@
         <span class="label green">Web 与治理</span>
         <ul class="checklist">
           <li><strong>6 个页面</strong>可用：总览、工作台、分诊详情、运行轨迹、规则数据、安全中心（P2）</li>
+          <li><strong>后端完善</strong>：FastAPI 接口、SQLite 持久化、静态托管、前后端联调可用（P2）</li>
           <li><strong>人工确认</strong>：确认前不写回；仅白名单动作；无关闭按钮与关闭 API</li>
           <li><strong>不替维护者承诺</strong>：承诺词拦截测试通过；草稿默认需人工复核</li>
           <li><strong>审计日志</strong>：按 Agent 记录 Issue 编号、类型、证据、标签、负责人、命中规则（P1）</li>
@@ -2116,7 +2124,7 @@
           <tr><td class="key">5 份契约 + OpenAPI</td><td><code>contracts/</code></td><td>P1</td><td>schema 校验通过；全员评审记录</td></tr>
           <tr><td class="key">编排调度器 / 委托契约校验器 / 审计日志器</td><td><code>server/skills/orchestration/</code></td><td>P1</td><td>单测 + 集成测试；可倒查 trace</td></tr>
           <tr><td class="key">安全基线 + <code>SECURITY.md</code> + 安全升级 SOP</td><td><code>server/security/</code>、<code>SECURITY.md</code>、<code>docs/security/</code></td><td>P1</td><td>安全回归全绿；红线自检通过</td></tr>
-          <tr><td class="key">Web 工作台（6 页面）+ 设计规范</td><td><code>web/</code>、<code>docs/design/</code></td><td>P2</td><td>E2E 走通；演示与可用性走查通过</td></tr>
+          <tr><td class="key">Web 工作台（6 页面）+ 设计规范 + 后端完善</td><td><code>web/</code>、<code>docs/design/</code>、<code>server/app.py</code>、<code>server/api/</code>、<code>server/store.py</code></td><td>P2</td><td>E2E 走通；接口与存储可用；演示与可用性走查通过</td></tr>
           <tr><td class="key">主 Agent（入口理解 / 委托规划 / 汇总裁决）+ 提示词 + 汇总模板</td><td><code>server/agents/main/</code>、<code>server/data/main/</code>、<code>docs/agents/main/</code></td><td>P3</td><td>契约测试通过；委托规划六项完整；汇总裁决与人工兜底用例通过</td></tr>
           <tr><td class="key">4 个子 Agent（类型识别 / 证据核查 / 标签负责人 / 回复草稿）+ 4 个工具包 + 4 组数据规则</td><td><code>server/agents/sub/</code>、<code>server/skills/type_triage|evidence_check|label_owner|reply_draft/</code>、<code>server/data/sub/</code>、<code>docs/agents/sub/</code></td><td>P4</td><td>4 个子 Agent 契约测试通过；安全类/不明/证据不足/待确认/承诺词用例通过</td></tr>
           <tr><td class="key">测试套件 + 测试集 + 安全回归 + 验收报告</td><td><code>tests/</code>、<code>docs/test/</code></td><td>P5</td><td>CI 全绿；验收报告签字</td></tr>
@@ -2140,7 +2148,7 @@
         <ol class="steps">
           <li>建 <code>main</code> 保护 + 5 条分支 + <code>CODEOWNERS</code> + <code>.gitignore</code>（含 <code>.env</code>）。</li>
           <li>P1 先提交 <code>contracts/</code>、<code>server/</code> 骨架、<code>.env.example</code>、<code>SECURITY.md</code>。</li>
-          <li>P2/P3/P4/P5 按目录初始化各自工程与 Mock，当天跑通“各自一条最小链路”。</li>
+          <li>P2/P3/P4/P5 按目录初始化各自工程与 Mock，当天跑通“各自一条最小链路”；原型已提供基础页面、API、SQLite 与模拟流程，P2 在此基础上完善后端。</li>
         </ol>
       </div>
     </div>

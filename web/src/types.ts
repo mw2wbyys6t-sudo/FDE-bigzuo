@@ -1,0 +1,302 @@
+export type IssueType = 'bug' | 'feature' | 'question' | 'security' | 'unknown'
+
+export type IssueStatus =
+  | 'pending'
+  | 'triaged'
+  | 'approved'
+  | 'human_queue'
+  | 'security_escalated'
+
+export interface SecuritySignal {
+  rule: string
+  keyword: string
+  span?: string
+}
+
+export interface OwnerCandidate {
+  name: string
+  display_name: string
+  module: string
+  module_name: string
+  role: string
+}
+
+export interface EvidenceChecklistItem {
+  key: string
+  item: string
+  present: boolean
+  evidence: string
+}
+
+export interface EvidenceResult {
+  status: 'sufficient' | 'insufficient' | 'not_applicable'
+  checklist: EvidenceChecklistItem[]
+  missing: string[]
+  missing_labels: string[]
+  follow_up_questions: string[]
+  summary?: string
+}
+
+export interface LabelResult {
+  status: 'matched' | 'pending_confirm'
+  module: { id: string; name: string } | null
+  labels: string[]
+  owner_candidates: OwnerCandidate[]
+  matched_keywords: string[]
+  summary?: string
+}
+
+export interface ReplyDraftResult {
+  draft_md: string | null
+  internal_note: string | null
+  follow_up_questions: string[]
+  promise_check: { passed: boolean; blocked: { rule: string; matched: string }[] }
+  needs_human_review: boolean
+  can_auto_post: boolean
+  tone: string
+  summary?: string
+}
+
+export interface MainAgentResult {
+  plan: Record<string, unknown>
+  decisions: { key: string; label: string; value: string; reason: string }[]
+  summary: string
+  nextStep: string
+}
+
+export interface AgentResult {
+  agent: string
+  title: string
+  owner: string
+  status: 'completed' | 'skipped' | 'failed'
+  summary: string
+  data: Record<string, any>
+  matchedRules: string[]
+  contractValid: boolean
+  durationMs: number
+  inputSummary: string
+  phase?: string
+}
+
+export interface ApprovalInfo {
+  approvedAt: string
+  actions: string[]
+  note: string
+  appliedLabels: string[]
+  appliedOwner: string | null
+  commentPosted: boolean
+  confirmedBy: string
+}
+
+export interface TriageActions {
+  auto_close: boolean
+  writes_require_human_approval: boolean
+  allowed_writes: string[]
+  forbidden: string[]
+}
+
+export interface TriageSummary {
+  id: string
+  issueId?: string
+  traceId: string
+  createdAt?: string
+  status: string
+  type: IssueType
+  priority: string
+  summary: string
+  confidence?: number
+  labels: string[]
+  owners: OwnerCandidate[]
+  security: {
+    is_security: boolean
+    signals: SecuritySignal[]
+    injection_signals?: { rule: string; keyword: string }[]
+    escalated: boolean
+    path: string | null
+  }
+  evidence: EvidenceResult
+  mainAgent?: MainAgentResult
+  nextStep?: string
+  replyDraft?: ReplyDraftResult
+  actions: TriageActions
+  approval: ApprovalInfo | null
+  agentResults?: AgentResult[]
+  labelResult?: LabelResult
+}
+
+export interface TriageFull extends TriageSummary {
+  issueId: string
+  evidence: EvidenceResult
+  labelResult: LabelResult
+  replyDraft: ReplyDraftResult
+  mainAgent: MainAgentResult
+  agentResults: AgentResult[]
+}
+
+export interface Issue {
+  id: string
+  number: number
+  title: string
+  body: string
+  author: string
+  repo: string
+  createdAt: string
+  updatedAt: string
+  status: IssueStatus
+  labels: string[]
+  owner: string | null
+  appliedActions: string[]
+  triageId: string | null
+  traceId: string | null
+  triage: TriageSummary | null
+}
+
+export interface TrendPoint {
+  date: string
+  issues: number
+  security: number
+}
+
+export interface AgentHealth {
+  key: string
+  name: string
+  owner: string
+  status: string
+  avgMs: number
+  runs: number
+}
+
+export interface AuditItem {
+  id: string
+  traceId: string
+  triageId: string
+  issueId: string
+  issueNumber: number
+  agent: string
+  agentTitle: string
+  owner: string
+  action: string
+  status: string
+  matchedRules: string[]
+  type: string
+  evidence: string
+  labels: string[]
+  ownerCandidate: string
+  timestamp: string
+  note?: string
+  actions?: string[]
+  summary?: string
+}
+
+export interface StatsResponse {
+  counts: {
+    total: number
+    pending: number
+    awaitingReview: number
+    security: number
+    humanQueue: number
+    approved: number
+  }
+  avgTriageMs: number
+  typeDistribution: { type: string; name: string; value: number; color: string }[]
+  trend: TrendPoint[]
+  recentActivity: AuditItem[]
+  agentHealth: AgentHealth[]
+  securityQueue: Issue[]
+  humanQueue: Issue[]
+  generatedAt: string
+}
+
+export interface TraceEvent {
+  id: string
+  agent: string
+  title: string
+  owner: string
+  phase: string
+  action: string
+  status: string
+  startedAt: string
+  durationMs: number
+  inputSummary: string
+  output: Record<string, any>
+  matchedRules: string[]
+  contractValid: boolean
+}
+
+export interface TraceFull {
+  traceId: string
+  triageId: string
+  issueId: string
+  issueNumber: number
+  issueTitle: string
+  type: string
+  status: string
+  startedAt: string
+  finishedAt: string
+  durationMs: number
+  eventCount: number
+  events: TraceEvent[]
+  audit: AuditItem[]
+}
+
+export interface TraceSummary {
+  traceId: string
+  issueId: string
+  issueNumber: number
+  issueTitle: string
+  type: string
+  status: string
+  startedAt: string
+  durationMs: number
+  eventCount: number
+  agentCount: number
+  issueStatus: string
+}
+
+export interface ConfigResponse {
+  labels: { name: string; color: string; group: string; description: string }[]
+  modules: {
+    id: string
+    name: string
+    owner: string
+    owner_name: string
+    backup: string
+    keywords: string[]
+  }[]
+  owners: { module: string; module_name: string; owner: string; name: string; backup: string; scope: string }[]
+  typeRules: { type: string; name: string; rule: string; fallback: string }[]
+  routeTable: { type: string; priority: string; chain: string; fallback: string }[]
+  replyTemplates: { name: string; when: string; template: string }[]
+  securitySignals: string[]
+  governance: {
+    autoClose: boolean
+    writesRequireHumanApproval: boolean
+    allowedWrites: string[]
+    forbidden: string[]
+  }
+}
+
+export interface SecurityRegressionCase {
+  id: string
+  title: string
+  predicted: string
+  confidence: number
+  signals: string[]
+  pass: boolean
+}
+
+export interface SecurityResponse {
+  issues: Issue[]
+  regression: {
+    generatedAt: string
+    total: number
+    passed: number
+    failed: number
+    missed: number
+    cases: SecurityRegressionCase[]
+    redlines: { name: string; passed: boolean; detail: string }[]
+    promiseTests: { phrase: string; passed: boolean; blocked: { rule: string; matched: string }[] }[]
+    allRedlinesPassed: boolean
+  }
+  sop: string[]
+}

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://issuepilot.local/contracts/delegation.schema.json",
+  "title": "DelegationTicket",
+  "description": "委托契约：每次派活必须写全六项（目标、上下文、权限、预期输出、完成标准、失败行为）",
+  "type": "object",
+  "required": ["ticket_id", "goal", "context", "permission", "expected_output", "done_criteria", "failure_behavior"],
+  "properties": {
+    "ticket_id": { "type": "string" },
+    "trace_id": { "type": "string" },
+    "agent": {
+      "type": "string",
+      "enum": ["main_agent", "type_triage", "evidence_check", "label_owner", "reply_draft"]
+    },
+    "goal": { "type": "string", "minLength": 4 },
+    "context": {
+      "type": "object",
+      "required": ["issue_id"],
+      "properties": {
+        "issue_id": { "type": "string" },
+        "type": { "type": ["string", "null"] },
+        "untrusted_content_ref": { "type": "string" }
+      }
+    },
+    "permission": {
+      "type": "object",
+      "required": ["mode", "allowed_inputs"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["read_only"] },
+        "allowed_inputs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "expected_output": {
+      "type": "object",
+      "required": ["schema"],
+      "properties": { "schema": { "type": "string" } }
+    },
+    "done_criteria": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "failure_behavior": {
+      "type": "object",
+      "required": ["on_timeout", "on_contract_invalid"],
+      "properties": {
+        "on_insufficient": { "type": "string" },
+        "on_timeout": { "type": "string" },
+        "on_contract_invalid": { "type": "string" }
+      }
+    }
+  }
+}

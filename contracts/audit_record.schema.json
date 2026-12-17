@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://issuepilot.local/contracts/audit_record.schema.json",
+  "title": "AuditRecord",
+  "description": "按 Agent 记录的 append-only 审计记录，支持事后倒查边界问题",
+  "type": "object",
+  "required": ["id", "traceId", "issueId", "issueNumber", "agent", "owner", "action", "timestamp"],
+  "properties": {
+    "id": { "type": "string" },
+    "traceId": { "type": "string" },
+    "triageId": { "type": "string" },
+    "issueId": { "type": "string" },
+    "issueNumber": { "type": "integer" },
+    "agent": { "type": "string" },
+    "agentTitle": { "type": "string" },
+    "owner": { "type": "string" },
+    "action": { "type": "string" },
+    "status": { "type": "string" },
+    "matchedRules": { "type": "array", "items": { "type": "string" } },
+    "type": { "type": "string" },
+    "evidence": { "type": "string" },
+    "labels": { "type": "array", "items": { "type": "string" } },
+    "ownerCandidate": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" }
+  }
+}
