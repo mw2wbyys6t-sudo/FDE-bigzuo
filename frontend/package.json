@@ -1,0 +1,24 @@
+{
+  "name": "issuepilot-vue-web",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "echarts": "^6.1.0",
+    "element-plus": "^2.14.9",
+    "vue": "^3.5.47",
+    "vue-router": "^5.7.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vue-tsc": "^3.4.3"
+  }
+}

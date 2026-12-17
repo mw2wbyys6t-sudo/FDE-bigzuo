@@ -1,0 +1,377 @@
+<template>
+  <div>
+    <div style="margin-bottom: 16px">
+      <el-button link @click="$router.push('/issues')"><el-icon><ArrowLeft /></el-icon>返回 Issue 工作台</el-button>
+    </div>
+
+    <div v-if="loading" style="padding: 60px 0; text-align: center"><el-icon class="is-loading" :size="24"><Loading /></el-icon></div>
+    <el-empty v-else-if="error" :description="error"><el-button @click="load">重试</el-button></el-empty>
+    <template v-else-if="issue">
+      <div class="page-head" style="margin-bottom: 16px">
+        <div style="min-width: 0">
+          <div class="tag-row" style="margin-bottom: 8px">
+            <span class="badge badge-gray mono">#{{ issue.number }}</span>
+            <span v-if="triage" class="badge" :class="typeBadge(triage.type)">{{ typeLabel(triage.type) }}</span>
+            <span v-if="triage?.priority && triage.priority !== '—'" class="badge" :class="priorityClass(triage.priority)">{{ triage.priority.toUpperCase() }}</span>
+            <el-tag size="small" :type="statusTagType(issue.status)">{{ statusLabel(issue.status) }}</el-tag>
+          </div>
+          <h1 class="page-title font-display" style="font-size: 30px">{{ issue.title }}</h1>
+          <div class="meta-line">{{ issue.author }} · {{ issue.repo }} · {{ timeAgo(issue.createdAt) }} · 创建于 {{ formatDateTime(issue.createdAt) }}<template v-if="issue.owner"> · <b style="color: var(--green)">负责人 {{ issue.owner }}</b></template></div>
+        </div>
+        <div class="page-actions">
+          <el-button @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
+          <el-button :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
+          <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
+        </div>
+      </div>
+
+      <el-alert v-if="notice" :title="notice.text" :type="notice.type === 'success' ? 'success' : 'error'" show-icon style="margin-bottom: 14px" @close="notice = null" />
+
+      <div class="detail-grid">
+        <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+          <div class="card" style="padding: 18px">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px">
+              <h2 class="section-title" style="font-size: 17px">Issue 原文</h2>
+              <span class="badge badge-amber">不可信输入 · 已隔离处理</span>
+            </div>
+            <pre class="pre-box">{{ issue.body }}</pre>
+            <div class="tag-row" style="margin-top: 10px">
+              <span style="font-size: 11.5px; color: var(--muted)">当前已应用标签：</span>
+              <span v-for="lb in issue.labels" :key="lb" class="badge" :class="labelBadgeClass(lb)">{{ lb }}</span>
+              <span v-if="!issue.labels.length" style="font-size: 11.5px; color: var(--muted)">—</span>
+            </div>
+          </div>
+
+          <div v-if="!triage" class="card" style="padding: 34px; text-align: center">
+            <h2 class="section-title">这条 Issue 还没有分诊</h2>
+            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，主 Agent 会生成委托规划，P1 编排器调用 4 个子 Agent，最后由主 Agent 汇总为建议；所有写回都需要你确认。</p>
+            <el-button type="primary" :loading="busy === 'triage'" @click="runTriage">运行分诊</el-button>
+          </div>
+
+          <template v-else>
+            <div class="card" style="padding: 18px; border-color: #dacdf6">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px">
+                <div>
+                  <h2 class="section-title" style="font-size: 17px">主 Agent · 汇总与裁决</h2>
+                  <p class="section-sub">P3 · 入口理解 / 委托规划 / 汇总裁决 / 最终建议</p>
+                </div>
+                <span class="badge badge-violet">next: {{ triage.mainAgent?.nextStep || triage.status }}</span>
+              </div>
+              <div style="border-radius: 12px; padding: 14px; background: linear-gradient(110deg, #f6f2fd, #fffdf8); font-size: 13.5px; line-height: 1.75; color: #2d2440">{{ triage.summary }}</div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px">
+                <div v-for="d in triage.mainAgent?.decisions || []" :key="d.key" class="card-soft" style="padding: 10px 12px">
+                  <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span style="color: var(--muted)">{{ d.label }}</span><b>{{ d.value }}</b></div>
+                  <div style="font-size: 11.5px; color: var(--muted); margin-top: 4px">{{ d.reason }}</div>
+                </div>
+              </div>
+              <el-collapse v-if="planSteps.length" style="margin-top: 12px">
+                <el-collapse-item :title="`查看委托规划（${planSteps.length} 步，交由 P1 编排调度器执行）`" name="plan">
+                  <div v-for="p in planSteps" :key="p.step" style="display: flex; gap: 8px; font-size: 12px; margin: 5px 0">
+                    <span class="badge badge-violet">{{ p.step }}</span><b>{{ p.agent }}</b><span style="color: var(--muted)">· {{ p.goal }}</span>
+                  </div>
+                </el-collapse-item>
+              </el-collapse>
+            </div>
+
+            <div>
+              <div class="section-head">
+                <div><h2 class="section-title">4 个子 Agent 结果</h2><p class="section-sub">P4 设计与实现 · 每个子 Agent 只读自己的边界，各自输出结构化结论</p></div>
+                <el-button link type="primary" @click="$router.push(`/traces/${triage.traceId}`)">查看完整轨迹 →</el-button>
+              </div>
+              <div class="agent-grid">
+                <div v-for="key in subKeys" :key="key" class="card agent-card">
+                  <template v-if="agentOf(key)">
+                    <div class="agent-head">
+                      <div style="display: flex; gap: 10px; align-items: center">
+                        <div class="agent-icon" :class="{ violet: key === 'type_triage' || key === 'reply_draft' }">
+                          <el-icon><component :is="subMeta[key].icon" /></el-icon>
+                        </div>
+                        <div>
+                          <div style="display: flex; gap: 6px; align-items: center">
+                            <span style="font-size: 10px; font-weight: 700; color: var(--muted)">{{ subMeta[key].index }}</span>
+                            <b style="font-size: 13.5px">{{ agentOf(key)!.title }}</b>
+                          </div>
+                          <div style="font-size: 11px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center">
+                            <span class="badge badge-teal">P4</span>{{ agentOf(key)!.durationMs }} ms
+                          </div>
+                        </div>
+                      </div>
+                      <span class="badge" :class="agentOf(key)!.status === 'completed' ? 'badge-green' : 'badge-gray'">{{ agentOf(key)!.status === 'completed' ? '已完成' : '已跳过' }}</span>
+                    </div>
+                    <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 0 0 10px">{{ agentOf(key)!.summary }}</p>
+
+                    <div v-if="key === 'type_triage' && agentOf(key)!.status === 'completed'" style="display: flex; flex-direction: column; gap: 10px">
+                      <div class="tag-row">
+                        <span class="badge" :class="typeBadge(agentOf(key)!.data.type)">{{ typeLabel(agentOf(key)!.data.type) }}</span>
+                        <span class="pill">置信度 {{ agentOf(key)!.data.confidence }}</span>
+                      </div>
+                      <div v-for="(s, i) in agentOf(key)!.data.evidence_spans || []" :key="i" class="card-soft" style="padding: 8px 10px; font-size: 11.5px">
+                        <span class="badge badge-violet" style="margin-right: 6px">{{ s.rule }}</span>{{ s.text || '—' }}
+                      </div>
+                      <div v-if="agentOf(key)!.data.security_signals?.length" style="border: 1px solid #f0c9c4; background: var(--red-soft); border-radius: 10px; padding: 10px">
+                        <div style="font-size: 11.5px; font-weight: 600; color: var(--red); margin-bottom: 6px">安全信号（任一命中即安全路径）</div>
+                        <div class="tag-row"><span v-for="(s, i) in agentOf(key)!.data.security_signals" :key="i" class="badge badge-red">{{ s.rule }} · {{ s.keyword }}</span></div>
+                      </div>
+                    </div>
+
+                    <div v-if="key === 'evidence_check'" style="display: flex; flex-direction: column; gap: 8px">
+                      <template v-if="agentOf(key)!.status === 'completed'">
+                        <div class="tag-row">
+                          <span class="badge" :class="agentOf(key)!.data.status === 'sufficient' ? 'badge-green' : agentOf(key)!.data.status === 'not_applicable' ? 'badge-gray' : 'badge-amber'">{{ agentOf(key)!.data.status === 'sufficient' ? '证据充分' : agentOf(key)!.data.status === 'not_applicable' ? '不适用' : '证据不足' }}</span>
+                          <span v-if="agentOf(key)!.data.missing_labels?.length" style="font-size: 11.5px; color: var(--amber)">缺少：{{ agentOf(key)!.data.missing_labels.join('、') }}</span>
+                        </div>
+                        <div v-for="c in agentOf(key)!.data.checklist || []" :key="c.key" class="card-soft" style="padding: 8px 10px; font-size: 12px">
+                          <div style="display: flex; gap: 6px; align-items: center">
+                            <el-icon :color="c.present ? '#0f6b4f' : '#9a6700'"><component :is="c.present ? 'Check' : 'Close'" /></el-icon>
+                            <b>{{ c.item }}</b>
+                          </div>
+                          <div v-if="c.evidence" style="font-size: 11px; color: var(--muted); margin-top: 3px">{{ c.evidence }}</div>
+                        </div>
+                      </template>
+                      <div v-else class="card-soft" style="padding: 12px; font-size: 12px; color: var(--muted)">按路由跳过证据核查（提问类无需复现与日志）。</div>
+                    </div>
+
+                    <div v-if="key === 'label_owner' && agentOf(key)!.status === 'completed'" style="display: flex; flex-direction: column; gap: 10px">
+                      <div class="tag-row">
+                        <span class="badge" :class="agentOf(key)!.data.status === 'matched' ? 'badge-green' : 'badge-amber'">{{ agentOf(key)!.data.status === 'matched' ? '已匹配模块' : '待人工确认' }}</span>
+                        <span v-if="agentOf(key)!.data.module" class="pill">{{ agentOf(key)!.data.module.name }}</span>
+                      </div>
+                      <div><div style="font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 5px">建议标签</div>
+                        <div class="tag-row"><span v-for="lb in agentOf(key)!.data.labels || []" :key="lb" class="badge" :class="labelBadgeClass(lb)">{{ lb }}</span></div>
+                      </div>
+                      <div><div style="font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 5px">负责人候选</div>
+                        <div class="tag-row"><span v-for="o in agentOf(key)!.data.owner_candidates || []" :key="o.name" class="pill"><b>{{ o.display_name }}</b><span class="mono" style="font-size: 11px">{{ o.name }}</span></span></div>
+                      </div>
+                    </div>
+
+                    <div v-if="key === 'reply_draft' && agentOf(key)!.status === 'completed'" style="display: flex; flex-direction: column; gap: 10px">
+                      <div class="tag-row">
+                        <span v-if="agentOf(key)!.data.tone === 'internal_security'" class="badge badge-red">安全内部升级 · 不公开</span>
+                        <span class="badge badge-amber">需人工复核</span>
+                        <span class="badge" :class="agentOf(key)!.data.promise_check?.passed ? 'badge-green' : 'badge-red'">承诺词检查 {{ agentOf(key)!.data.promise_check?.passed ? '通过' : '拦截' }}</span>
+                      </div>
+                      <div v-if="agentOf(key)!.data.internal_note" style="border: 1px solid #f0c9c4; background: var(--red-soft); color: #7c1a12; border-radius: 10px; padding: 10px; font-size: 12px; line-height: 1.65">{{ agentOf(key)!.data.internal_note }}</div>
+                      <template v-if="agentOf(key)!.data.draft_md">
+                        <pre class="pre-box" style="font-size: 12.5px">{{ agentOf(key)!.data.draft_md }}</pre>
+                        <el-button size="small" @click="copyDraft(agentOf(key)!.data.draft_md)">{{ copied ? '已复制' : '复制回复草稿' }}</el-button>
+                      </template>
+                      <div v-if="agentOf(key)!.data.follow_up_questions?.length">
+                        <div style="font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px">追问项</div>
+                        <ul class="list-reset"><li v-for="q in agentOf(key)!.data.follow_up_questions" :key="q">{{ q }}</li></ul>
+                      </div>
+                    </div>
+
+                    <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line-soft); display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted)">
+                      <span>契约校验通过</span><span>规则：{{ (agentOf(key)!.matchedRules || []).slice(0, 2).join(' / ') || '—' }}</span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="padding: 18px">
+              <div class="section-head">
+                <h2 class="section-title" style="font-size: 17px">分诊依据与治理红线</h2>
+                <el-button link type="primary" @click="$router.push(`/traces/${triage.traceId}`)">完整审计轨迹 →</el-button>
+              </div>
+              <div class="grid-3">
+                <div class="card-soft" style="padding: 12px"><div style="font-size: 11px; color: var(--muted)">自动关闭</div><b style="color: var(--green)">不存在此能力</b><div style="font-size: 11px; color: var(--muted); margin-top: 3px">动作白名单仅 {{ triage.actions?.allowed_writes?.join(' / ') || '空' }}</div></div>
+                <div class="card-soft" style="padding: 12px"><div style="font-size: 11px; color: var(--muted)">写回确认</div><b>必须人工确认</b><div style="font-size: 11px; color: var(--muted); margin-top: 3px">未确认前只展示建议，不写回</div></div>
+                <div class="card-soft" style="padding: 12px"><div style="font-size: 11px; color: var(--muted)">维护者承诺</div><b>草稿不承诺</b><div style="font-size: 11px; color: var(--muted); margin-top: 3px">承诺词拦截：{{ triage.replyDraft?.promise_check?.passed ? '通过' : '已拦截' }}</div></div>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <aside class="sticky-side">
+          <div class="card confirm-card">
+            <div class="confirm-head">
+              <div class="confirm-icon"><el-icon><User /></el-icon></div>
+              <div><h2 class="section-title" style="font-size: 17px">人工确认</h2><div style="font-size: 11px; color: var(--muted)">维护者决定是否写回；系统只出建议</div></div>
+            </div>
+            <div class="confirm-body">
+              <div v-if="!triage" class="card-soft" style="padding: 16px; text-align: center; font-size: 12.5px; color: var(--muted)">运行分诊后，这里会出现人工确认选项。</div>
+
+              <template v-else-if="issue.status === 'approved' && triage.approval">
+                <div class="notice success"><el-icon><CircleCheck /></el-icon><div><b>已由维护者确认</b><div style="font-size: 11.5px; margin-top: 2px">{{ formatDateTime(triage.approval.approvedAt) }} · {{ triage.approval.confirmedBy }}</div></div></div>
+                <div style="font-size: 12px; display: flex; flex-direction: column; gap: 8px">
+                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">应用动作</span><b>{{ triage.approval.actions.join(' / ') }}</b></div>
+                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">应用标签</span><div class="tag-row" style="justify-content: flex-end"><span v-for="lb in triage.approval.appliedLabels" :key="lb" class="badge" :class="labelBadgeClass(lb)">{{ lb }}</span></div></div>
+                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">指派负责人</span><b>{{ triage.approval.appliedOwner || '—' }}</b></div>
+                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">公开回复</span><b>{{ triage.approval.commentPosted ? '已发布（模拟）' : '未发布' }}</b></div>
+                </div>
+                <div class="card-soft" style="padding: 10px; font-size: 11.5px; color: var(--muted)"><b style="color: var(--green)">未执行 any close 动作。</b> 系统没有关闭 Issue 的能力；安全类不允许公开回复。</div>
+              </template>
+
+              <template v-else>
+                <div v-if="triage.security?.is_security" class="notice error" style="flex-direction: column; gap: 6px">
+                  <div style="display: flex; gap: 6px; align-items: center; font-weight: 600"><el-icon><WarningFilled /></el-icon>安全升级 P0 · 仅内部处理</div>
+                  <div style="font-size: 11.5px; line-height: 1.65">{{ triage.security.path || '安全类插队，走私有漏洞报告与安全负责人人工处置。' }}</div>
+                  <div class="tag-row"><span v-for="(s, i) in triage.security.signals?.slice(0, 3)" :key="i" class="badge badge-red">{{ s.rule }}</span></div>
+                </div>
+
+                <div v-if="triage.type === 'unknown'" class="notice info" style="font-size: 12px; line-height: 1.65">
+                  类型不明，已转人工分诊。未自动打标签、未生成回复、未关闭 Issue；你可以打回人工处理，或补充规则后重新分诊。
+                </div>
+                <template v-else>
+                  <div>
+                    <div style="font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 8px">选择写回动作（白名单）</div>
+                    <div style="display: flex; flex-direction: column; gap: 8px">
+                      <label v-for="action in triage.actions?.allowed_writes || []" :key="action" class="action-option" :class="{ checked: selected.includes(action) }">
+                        <el-checkbox :model-value="selected.includes(action)" @change="toggleAction(action)" />
+                        <div><div style="font-size: 12px; font-weight: 600">{{ actionLabels[action]?.label || action }}</div><div style="font-size: 11px; color: var(--muted)">{{ actionLabels[action]?.desc }}</div></div>
+                      </label>
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px">确认备注（可选）</div>
+                    <el-input v-model="note" type="textarea" :rows="2" placeholder="例如：已复核，按建议分派；或说明打回原因…" />
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px">
+                    <el-button type="primary" :loading="busy === 'approve'" @click="approve">确认应用（模拟写回）</el-button>
+                    <el-button :loading="busy === 'reject'" @click="reject">打回人工</el-button>
+                  </div>
+                </template>
+                <div class="card-soft" style="padding: 10px; font-size: 11px; line-height: 1.65; color: var(--muted)">
+                  <b style="color: var(--ink)">治理红线：</b>未确认前不会写回；不自动关闭 Issue；不替维护者承诺；回复草稿默认需人工复核。
+                </div>
+              </template>
+
+              <el-button v-if="issue.traceId" style="width: 100%" @click="$router.push(`/traces/${issue.traceId}`)">查看完整审计轨迹 →</el-button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../api'
+import type { Issue, TriageFull } from '../types'
+import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
+
+const route = useRoute()
+const issue = ref<Issue | null>(null)
+const triage = ref<TriageFull | null>(null)
+const loading = ref(true)
+const error = ref('')
+const busy = ref<'' | 'triage' | 'approve' | 'reject'>('')
+const note = ref('')
+const selected = ref<string[]>([])
+const notice = ref<{ type: 'success' | 'error'; text: string } | null>(null)
+const copied = ref(false)
+
+const subKeys = ['type_triage', 'evidence_check', 'label_owner', 'reply_draft']
+const subMeta: Record<string, { index: string; icon: string }> = {
+  type_triage: { index: '01', icon: 'PriceTag' },
+  evidence_check: { index: '02', icon: 'Document' },
+  label_owner: { index: '03', icon: 'User' },
+  reply_draft: { index: '04', icon: 'ChatDotRound' },
+}
+const planSteps = computed<any[]>(() => {
+  const p: any = triage.value?.mainAgent?.plan
+  return p && Array.isArray(p.plan) ? p.plan : []
+})
+const actionLabels: Record<string, { label: string; desc: string }> = {
+  add_labels: { label: '应用建议标签', desc: '把建议标签写入 Issue（模拟）' },
+  add_comment: { label: '发布回复草稿', desc: '确认后发布回复草稿（模拟）；安全类禁止公开回复' },
+  assign_owner: { label: '分配负责人候选', desc: '指派给首位负责人候选（模拟）' },
+}
+
+function agentOf(key: string) {
+  return triage.value?.agentResults?.find((a) => a.agent === key)
+}
+function typeLabel(t: string) { return (TYPE_META as any)[t]?.label ?? t }
+function typeBadge(t: string) { return (TYPE_META as any)[t]?.badge ?? 'badge-gray' }
+function priorityClass(p: string) { return p === 'p0' ? 'badge-red' : p === 'p1' ? 'badge-orange' : 'badge-gray' }
+function statusTagType(s: string) { return s === 'security_escalated' ? 'danger' : s === 'approved' ? 'success' : s === 'human_queue' ? 'warning' : 'primary' }
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await api.issue(String(route.params.id))
+    issue.value = data.issue
+    triage.value = data.triage
+    selected.value = data.triage?.actions?.allowed_writes ? [...data.triage.actions.allowed_writes] : []
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+function toggleAction(action: string) {
+  selected.value = selected.value.includes(action) ? selected.value.filter((a) => a !== action) : [...selected.value, action]
+}
+
+async function runTriage() {
+  if (!issue.value) return
+  busy.value = 'triage'
+  notice.value = null
+  try {
+    const data = await api.triage(issue.value.id)
+    issue.value = data.issue
+    triage.value = data.triage
+    selected.value = [...(data.triage.actions?.allowed_writes || [])]
+    notice.value = { type: 'success', text: '已完成分诊：主 Agent 与 4 个子 Agent 的结果已更新，等待人工确认。' }
+  } catch (e) {
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '分诊失败' }
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function approve() {
+  if (!issue.value) return
+  if (selected.value.length === 0) {
+    notice.value = { type: 'error', text: '至少选择一项白名单写回动作。' }
+    return
+  }
+  busy.value = 'approve'
+  notice.value = null
+  try {
+    const data = await api.approve(issue.value.id, selected.value, note.value)
+    issue.value = data.issue
+    triage.value = data.triage
+    note.value = ''
+    notice.value = { type: 'success', text: data.message }
+  } catch (e) {
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '确认失败' }
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function reject() {
+  if (!issue.value) return
+  busy.value = 'reject'
+  notice.value = null
+  try {
+    const data = await api.reject(issue.value.id, note.value || '维护者打回人工复核')
+    issue.value = data.issue
+    if (data.triage) triage.value = data.triage
+    note.value = ''
+    notice.value = { type: 'success', text: data.message }
+  } catch (e) {
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '打回失败' }
+  } finally {
+    busy.value = ''
+  }
+}
+
+async function copyDraft(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    copied.value = true
+    setTimeout(() => (copied.value = false), 1600)
+  } catch {
+    notice.value = { type: 'error', text: '当前环境不支持剪贴板，请手动复制。' }
+  }
+}
+
+onMounted(load)
+</script>

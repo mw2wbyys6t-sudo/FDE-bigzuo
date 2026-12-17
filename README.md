@@ -10,9 +10,10 @@
 | Agent 与 Skill | 1 个主 Agent（两阶段）+ 4 个子 Agent；7 个确定性 Skill（3 底座 + 4 工具包） |
 | 统一框架 | IssuePilot Agent Harness（IAH v1）：所有 Agent 在 Harness 中运行 |
 | 大模型接入 | 远端 OpenAI-compatible API（DeepSeek / 通义 / 火山方舟 / OpenAI 等）；不在本地运行模型 |
-| Web 原型 | React + Vite + TypeScript + Tailwind + Recharts，共 6 个页面 + Harness 框架页签 |
-| 后端原型 | FastAPI + Pydantic；内存存储，后续由 P2 完善 SQLite |
+| Web 原型 | **Vue 3 + Vite + TypeScript + Element Plus + ECharts**，共 6 个页面 + Harness 框架页签 |
+| 后端原型 | **Go 1.22+（stdlib net/http）** + Harness + 远端 LLM 客户端；内存存储，后续由 P2 完善 SQLite；已提供 Dockerfile |
 | 安全回归 | 32/32 安全漏报回归命中安全路径或人工兜底，漏报 0；5/5 红线自检通过 |
+| 在线演示 | 项目报告：<https://37qb36mq105nud1qkt8.traesite.cn>；Vue 工作台（公开演示快照）：<https://37qbicj6z2uopgjz3pz.traesite.cn> |
 
 ## 目录
 
@@ -54,21 +55,25 @@
 ## 2. 在线报告与交付物
 
 - **在线报告（公开访问）**：<https://37qb36mq105nud1qkt8.traesite.cn>
+- **Vue 工作台在线演示（公开访问）**：<https://37qbicj6z2uopgjz3pz.traesite.cn>（内置 Mock 数据快照；完整 Go 后端 + 远端大模型在本地/Docker 运行）
 - **本地报告**：`IssuePilot-项目分析与五人分工报告.html`（项目分析、调研、五人分工、Harness 框架、网页呈现、四天计划、验收与风险）
-- **可运行原型**：`server/` + `web/` + `contracts/`
+- **新版可运行原型（当前主栈）**：`backend/`（Go）+ `frontend/`（Vue 3 + Element Plus + ECharts）+ `contracts/`
+- **上一版原型（保留参考）**：`server/`（FastAPI）+ `web/`（React）；新功能开发以 `backend/` 与 `frontend/` 为准
 - **契约**：`contracts/`（Issue / 委托单 / 分诊结果 / 审计记录 4 份 JSON Schema）
-- **部署方式**：报告为公开静态网站；原型通过 FastAPI 本地运行（`http://127.0.0.1:8000`）
+- **部署方式**：
+  - 报告与 Vue 工作台演示站已通过一键部署公开；
+  - 全栈（Go 后端 + Vue 构建产物）本地 `go run ./backend` 或 Docker 部署（`backend/Dockerfile`）；一键部署平台只支持静态站 / Node 20 云函数，不支持直接托管 Go 进程，故 Go 后端需部署到支持 Go 的服务器/容器环境。
 
 ## 3. 系统架构
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────┐
-│  Web 工作台（P2）  React + Vite + TS + Tailwind + Recharts            │
+│  Web 工作台（P2）  Vue 3 + Vite + TS + Element Plus + ECharts          │
 │  总览 / Issue 工作台 / 分诊详情 / 运行轨迹 / 规则与数据 / 安全中心       │
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │ REST /api
 ┌───────────────────────────────▼─────────────────────────────────────┐
-│  FastAPI（P2 完善后端）  app.py / store.py / config.py                │
+│  Go 后端（backend/）  main.go / store.go / agent.go / llm.go / config.go│
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │
 ┌───────────────────────────────▼─────────────────────────────────────┐
@@ -78,7 +83,7 @@
 └───────────────────────────────┬─────────────────────────────────────┘
                                 │ 每个 Agent 都在 Harness 中执行
 ┌───────────────────────────────▼─────────────────────────────────────┐
-│  IAH v1 Agent Harness（server/harness.py）                           │
+│  IAH v1 Agent Harness（backend/agent.go · runInHarness）              │
 │  context_isolation → pre_skill → model_call → post_guardrail        │
 │  → contract_validation → audit（max_steps=8，Skill 白名单只读）       │
 └───────────────┬─────────────────────────────────┬───────────────────┘
@@ -99,7 +104,7 @@
 
 **选型结论：所有智能体统一运行在 IssuePilot Agent Harness（IAH v1）中。**
 
-- **Harness 运行时**：`server/harness.py`；每个 LLM Agent 都必须经过同一条 Harness Loop：
+- **Harness 运行时**：`backend/agent.go`（`runInHarness`）；每个 LLM Agent 都必须经过同一条 Harness Loop：
 
 ```text
 context_isolation → pre_skill → model_call → post_guardrail → contract_validation → audit
@@ -165,7 +170,7 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 | 成员 | 定位 | 主要职责 |
 |---|---|---|
 | **P1（统筹 / 你）** | 架构、编排、安全、集成 | 3 个底座 Skill、Harness/路由编排、契约与 CODEOWNERS、安全治理（预检/白名单/审计/密钥）、集成验收 |
-| **P2** | 网站设计 / 前端 / 后端完善 | 设计系统与 6 个页面、React 实现、FastAPI 应用与接口、SQLite 持久化、静态托管、前后端联调 |
+| **P2** | 网站设计 / 前端 / 后端完善 | 设计系统与 6 个页面、Vue 3 + Element Plus + ECharts 实现、Go API/存储完善、SQLite 持久化、静态托管、前后端联调 |
 | **P3** | 主 Agent | 主 Agent 设计与实现：入口理解、委托规划、汇总 4 路结果、冲突裁决、最终分诊建议 |
 | **P4** | 子 Agent | 4 个子 Agent 的设计与实现：类型识别、证据核查、标签负责人、回复草稿 + 4 个工具包 + 数据规则 |
 | **P5** | 测试与修复 | 单测/契约/集成/E2E/安全漏报回归；以 `test:` 与 `fix:` 提交为主，fix 由对应 Owner 审阅 |
@@ -174,7 +179,8 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 
 ## 8. 技术栈与目录结构
 
-**技术栈：** Python 3.11+（已用 3.14 验证）、FastAPI、Pydantic、httpx、uvicorn；React 19、Vite、TypeScript、Tailwind CSS、Recharts、lucide-react、react-router-dom；JSON Schema 契约；SQLite 由 P2 后续完善。
+**技术栈（当前主栈）：** Go 1.22+（已用 Go 1.25 验证，stdlib `net/http`、无第三方依赖）、Vue 3、Vite、TypeScript、Element Plus、ECharts、vue-router；JSON Schema 契约；SQLite 由 P2 后续完善。
+**上一版技术栈（保留参考）：** Python FastAPI + React 19 + Tailwind + Recharts（`server/`、`web/`）。
 
 ```text
 .
@@ -184,22 +190,24 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 │  ├─ delegation.schema.json
 │  ├─ triage_result.schema.json
 │  └─ audit_record.schema.json
-├─ server/                                  # FastAPI 原型（P2 后续完善后端）
-│  ├─ app.py                                # API 路由、静态托管
-│  ├─ config.py                             # .env / 环境变量加载（不打印 Key）
-│  ├─ llm.py                                # 远端 OpenAI-compatible 客户端
-│  ├─ harness.py                            # IAH v1 Harness 运行时
-│  ├─ agent_framework.py                    # AgentSpec 注册 + 统一调用入口
-│  ├─ core.py                               # 预检 / 编排 / Agent 调用 / 安全回归
-│  ├─ seed.py                               # 种子 Issue、标签、模块、负责人、回归用例
-│  ├─ store.py                              # 内存存储（重启重置）
-│  └─ requirements.txt
-├─ web/                                     # React 工作台
-│  ├─ src/pages/                            # 6 个页面
-│  ├─ src/components/                       # Layout / 通用 UI
+├─ backend/                                 # Go 后端（当前主栈）
+│  ├─ main.go                               # HTTP 路由 / 静态托管 / API 处理器
+│  ├─ config.go                             # .env / 环境变量加载（不打印 Key）
+│  ├─ llm.go                                # 远端 OpenAI-compatible 客户端
+│  ├─ agent.go                              # IAH v1 Harness / Agent prompts / 规则 / 安全回归
+│  ├─ seed.go                               # 种子 Issue、标签、模块、负责人、回归用例
+│  ├─ store.go                              # 内存存储 / 序列化 / 统计
+│  ├─ Dockerfile                            # Go + Vue 全栈镜像
+│  └─ go.mod
+├─ frontend/                                # Vue 3 + Element Plus + ECharts 工作台（当前主栈）
+│  ├─ src/pages/                            # 6 个页面（Vue SFC）
+│  ├─ src/components/Layout.vue             # 侧边栏 / 移动端导航 / 模型接入状态
 │  ├─ src/api.ts / types.ts / utils.ts
-│  ├─ src/index.css                         # 设计令牌与组件样式
+│  ├─ src/styles.css                        # 设计令牌与 Element Plus 主题覆盖
+│  ├─ public/demo-data.json                 # 公开演示站用的 Mock 快照
 │  └─ dist/                                 # 构建产物（git 忽略）
+├─ server/                                  # 上一版 FastAPI 原型（保留参考）
+├─ web/                                     # 上一版 React 原型（保留参考）
 ├─ .env.example                             # 环境变量示例（真实 .env 不入库）
 ├─ .gitignore
 └─ README.md
@@ -207,42 +215,51 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 
 ## 9. 快速开始
 
-环境要求：Python 3.11+、Node.js 20+。
+环境要求：Go 1.22+（已用 Go 1.25 验证）、Node.js 20+。
 
-### 1）配置远端模型并启动后端
+### 1）配置远端模型并启动 Go 后端
 
 ```bash
 cp .env.example .env   # 填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
-python3 -m pip install -r server/requirements.txt
-python3 server/app.py
+cd backend
+go run .               # 默认 :8000，可用 PORT 环境变量修改
 # API: http://127.0.0.1:8000/api/health
-# 若 web/dist 已构建，直接访问 http://127.0.0.1:8000/ 即可看到完整工作台
+# 若 frontend/dist 已构建，打开 http://127.0.0.1:8000/ 即可看到 Vue 工作台
 ```
 
 远端模型模式下，种子 Issue 启动时为 `pending`，在 Issue 工作台逐条点击「运行分诊」即可调用远端模型；未配置 API 时返回明确 503 提示，不会静默使用本地规则替身。
 
-### 2）前端开发模式（可选）
+### 2）Vue 前端开发模式（可选）
 
 ```bash
-cd web
+cd frontend
 npm install
 npm run dev
 # http://127.0.0.1:5173 ，/api 代理到 127.0.0.1:8000
 ```
 
-### 3）构建前端并由后端托管
+### 3）构建 Vue 前端并由 Go 后端托管
 
 ```bash
-cd web && npm run build && cd ..
-python3 server/app.py
-# 打开 http://127.0.0.1:8000/
+cd frontend && npm run build && cd ..
+cd backend && go run .
+# 打开 http://127.0.0.1:8000/ （前端为 hash 路由，如 /#/issues）
 ```
 
 ### 4）仅离线测试 / 演示（不调用模型）
 
 ```bash
-ISSUEPILOT_MODE=mock python3 server/app.py
+cd backend
+ISSUEPILOT_MODE=mock go run .
 # 显式 Mock 测试模式：确定性规则替身，预置演示数据，仅用于自动化测试与离线演示。
+# 前端公开演示快照可重新生成：启动 Go Mock 后抓取 API 写入 frontend/public/demo-data.json 并重新 build。
+```
+
+### 5）Docker 一键构建（Go + Vue）
+
+```bash
+docker build -f backend/Dockerfile -t issuepilot .
+docker run -p 8000:8000 --env-file .env issuepilot
 ```
 
 ## 10. 远端大模型配置
@@ -311,10 +328,11 @@ ISSUEPILOT_MODE=mock python3 server/app.py
 
 **已验证：**
 
-- 前端 `npm run build` 编译通过；
-- Mock 离线冒烟测试通过：13 条种子 Issue、3 条安全类、32/32 安全回归、`close_issue` 与安全类公开评论被拦截；
-- 远端调用链路通过模拟 OpenAI-compatible 服务测试：主 Agent + 4 个子 Agent 共 12 次远端调用；安全类无公开草稿；契约/护栏失败自动转人工；Harness 6 步轨迹与标签白名单过滤生效；
-- 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>。
+- Vue 前端 `npm run build`（vue-tsc + Vite）编译通过；
+- Go 后端 Mock 冒烟测试通过：13 条种子 Issue、3 条安全类、1 条已确认样本、32/32 安全回归、5/5 红线自检；
+- 公开演示站（Vue 工作台 + 内置 Mock 快照）已部署并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>；
+- 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>；
+- 上一版 FastAPI/React 原型仍保留在 `server/`、`web/` 供参考；当前主栈为 `backend/`（Go）+ `frontend/`（Vue 3 + Element Plus + ECharts）。
 
 **后续待办（按分工）：**
 
