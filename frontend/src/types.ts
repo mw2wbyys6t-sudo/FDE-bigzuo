@@ -57,8 +57,45 @@ export interface ReplyDraftResult {
   summary?: string
 }
 
+export interface DelegationTicket {
+  ticket_id?: string
+  trace_id?: string
+  step: number
+  agent: string
+  agent_title?: string
+  owner?: string
+  goal: string
+  context?: {
+    issue_id: string
+    type: IssueType | null
+    untrusted_content_ref: string
+  }
+  permission?: {
+    mode: 'read_only'
+    allowed_inputs: string[]
+  } | string
+  expected_output?: {
+    schema: string
+    fields: string[]
+  }
+  expected?: string
+  done_criteria?: string[]
+  done?: string
+  failure_behavior?: {
+    on_insufficient?: string
+    on_timeout: string
+    on_contract_invalid: string
+  }
+}
+
+export interface MainAgentPlan {
+  plan: DelegationTicket[]
+  delegation_check: string
+  note: string
+}
+
 export interface MainAgentResult {
-  plan: Record<string, unknown>
+  plan: MainAgentPlan
   decisions: { key: string; label: string; value: string; reason: string }[]
   summary: string
   nextStep: string

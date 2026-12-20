@@ -66,8 +66,21 @@
               </div>
               <el-collapse v-if="planSteps.length" style="margin-top: 12px">
                 <el-collapse-item :title="`查看委托规划（${planSteps.length} 步，交由 P1 编排调度器执行）`" name="plan">
-                  <div v-for="p in planSteps" :key="p.step" style="display: flex; gap: 8px; font-size: 12px; margin: 5px 0">
-                    <span class="badge badge-violet">{{ p.step }}</span><b>{{ p.agent }}</b><span style="color: var(--muted)">· {{ p.goal }}</span>
+                  <div v-for="p in planSteps" :key="p.ticket_id || p.step" class="card-soft" style="padding: 12px; margin: 8px 0; font-size: 12px">
+                    <div style="display: flex; align-items: flex-start; gap: 8px">
+                      <span class="badge badge-violet">{{ p.step }}</span>
+                      <div style="min-width: 0">
+                        <b>{{ p.agent_title || p.agent }}</b>
+                        <div style="color: var(--muted); margin-top: 3px">{{ p.goal }}</div>
+                      </div>
+                    </div>
+                    <div style="display: grid; gap: 5px; margin: 9px 0 0 28px; color: var(--muted)">
+                      <div><b>上下文</b> · {{ p.context ? p.context.issue_id + ' · ' + p.context.untrusted_content_ref : '未记录' }}</div>
+                      <div><b>权限</b> · {{ typeof p.permission === 'string' ? p.permission : (p.permission?.mode || '未记录') + ' · ' + (p.permission?.allowed_inputs?.join('、') || '') }}</div>
+                      <div><b>预期输出</b> · {{ p.expected_output?.schema || p.expected || '未记录' }}<template v-if="p.expected_output?.fields?.length"> · {{ p.expected_output.fields.join('、') }}</template></div>
+                      <div><b>完成标准</b> · {{ p.done_criteria?.join('；') || p.done || '未记录' }}</div>
+                      <div><b>失败行为</b> · {{ p.failure_behavior ? (p.failure_behavior.on_insufficient || '—') + '；超时：' + p.failure_behavior.on_timeout + '；契约无效：' + p.failure_behavior.on_contract_invalid : '未记录' }}</div>
+                    </div>
                   </div>
                 </el-collapse-item>
               </el-collapse>
@@ -250,7 +263,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { Issue, TriageFull } from '../types'
+import type { DelegationTicket, Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
 
 const route = useRoute()
@@ -271,8 +284,8 @@ const subMeta: Record<string, { index: string; icon: string }> = {
   label_owner: { index: '03', icon: 'User' },
   reply_draft: { index: '04', icon: 'ChatDotRound' },
 }
-const planSteps = computed<any[]>(() => {
-  const p: any = triage.value?.mainAgent?.plan
+const planSteps = computed<DelegationTicket[]>(() => {
+  const p = triage.value?.mainAgent?.plan
   return p && Array.isArray(p.plan) ? p.plan : []
 })
 const actionLabels: Record<string, { label: string; desc: string }> = {
