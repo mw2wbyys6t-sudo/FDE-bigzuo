@@ -74,7 +74,7 @@ async function detectMode(): Promise<void> {
 }
 
 function errDemo(action: string): never {
-  throw new Error(`当前为公开站点演示模式（内置 Mock 快照），${action}请在本地启动 Go 后端并配置远端大模型后操作。`)
+  throw new Error(`当前为公开站点演示模式（内置数据快照），${action}请在本地启动 Go 后端后操作。`)
 }
 
 export const api = {

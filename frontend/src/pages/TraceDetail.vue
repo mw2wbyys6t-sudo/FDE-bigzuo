@@ -40,7 +40,7 @@
       <div class="detail-grid">
         <div class="card" style="padding: 18px">
           <div class="section-head">
-            <div><h2 class="section-title" style="font-size: 17px">执行时间线</h2><p class="section-sub">展示 Harness 步骤；可展开输出 JSON</p></div>
+            <div><h2 class="section-title" style="font-size: 17px">执行时间线</h2><p class="section-sub">查看主 Agent 分工、Skill 调用与最终建议</p></div>
           </div>
           <div class="timeline">
             <div v-for="ev in trace.events" :key="ev.id" class="timeline-item">
@@ -61,7 +61,7 @@
                   <span v-for="r in ev.matchedRules.slice(0, 6)" :key="r" class="harness-chip">{{ r }}</span>
                 </div>
                 <div v-if="ev.output?._harness?.steps?.length" class="harness-steps">
-                  <span style="font-size: 10.5px; color: var(--muted)">Harness 步骤（{{ ev.output._harness.framework }} · {{ ev.output._harness.step_count }} 步 · {{ ev.output._harness.duration_ms }} ms）：</span>
+                  <span style="font-size: 10.5px; color: var(--muted)">API 测试记录（{{ ev.output._harness.step_count }} 步 · {{ ev.output._harness.duration_ms }} ms）：</span>
                   <span v-for="(s, i) in ev.output._harness.steps" :key="i" class="harness-chip" :class="[s.kind === 'model' ? 'model' : (s.kind === 'guardrail' || s.kind === 'validate') ? 'guard' : '', s.status === 'failed' ? 'failed' : '']" :title="s.detail">{{ s.kind }}:{{ s.name }}</span>
                 </div>
                 <el-collapse style="margin-top: 8px">
@@ -83,7 +83,7 @@
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">开始时间</span><b>{{ formatDateTime(trace.startedAt) }}</b></div>
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Trace ID</span><span class="mono" style="font-size: 11px">{{ trace.traceId }}</span></div>
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Triage ID</span><span class="mono" style="font-size: 11px">{{ trace.triageId }}</span></div>
-              <div v-if="trace.mode" style="display: flex; justify-content: space-between"><span style="color: var(--muted)">运行模式</span><b>{{ trace.mode === 'mock' ? 'Mock 测试模式' : '远端大模型' }}{{ trace.model ? ` · ${trace.model}` : '' }}</b></div>
+              <div v-if="trace.mode" style="display: flex; justify-content: space-between"><span style="color: var(--muted)">运行模式</span><b>{{ trace.mode === 'mock' ? '本地 Skill 模式' : '远端 API 测试' }}{{ trace.model ? ` · ${trace.model}` : '' }}</b></div>
             </div>
             <div class="card-soft" style="margin-top: 12px; padding: 10px; font-size: 11.5px; line-height: 1.65; color: var(--muted)">审计日志 append-only：记录每个 Agent 的输入摘要、输出、决定与命中规则，支持倒查是哪个边界出了问题。</div>
           </div>

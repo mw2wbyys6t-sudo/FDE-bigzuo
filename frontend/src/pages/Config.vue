@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Rules & Data</div>
         <h1 class="page-title font-display">规则与数据</h1>
-        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型规则与回复模板的只读展示；变更走 Owner 评审。</p>
+        <p class="page-sub">主 Agent 固定分工，四个子 Agent 各调用一个 Skill。当前默认不接 LLM。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -20,22 +20,22 @@
         <div class="card kpi-card"><div class="kpi-label">标签规范表</div><div class="kpi-value">{{ config.labels.length }}</div><div class="kpi-hint">类型 / 优先级 / 状态 / 模块</div></div>
         <div class="card kpi-card"><div class="kpi-label">模块与负责人映射</div><div class="kpi-value">{{ config.modules.length }}</div><div class="kpi-hint">模块不明 → 标待确认</div></div>
         <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR 子 Agent 判定</div></div>
-        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 大模型走远端 API</div></div>
+        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 默认不调用 LLM</div></div>
       </div>
 
       <div class="card" style="overflow: hidden">
         <el-tabs v-model="tab" style="padding: 0 16px">
-          <el-tab-pane label="Harness 框架" name="framework">
+          <el-tab-pane label="Agent 流程" name="framework">
             <div style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 12px">
               <div v-if="config.harness" class="framework-banner">
                 <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start">
                   <div>
-                    <div class="tag-row"><span class="badge badge-green">Harness 运行时</span><b class="font-display" style="font-size: 18px">{{ config.harness.name }}</b></div>
+                    <div class="tag-row"><span class="badge badge-green">本地 Skill 流程</span><b class="font-display" style="font-size: 18px">{{ config.harness.name }}</b></div>
                     <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">{{ config.harness.description }}</p>
                   </div>
                   <div class="tag-row">
-                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-red'">{{ config.llm.mode === 'mock' ? 'Mock 测试模式' : config.llm.configured ? `远端模型 · ${config.llm.model}` : '未配置模型 API' }}</span>
-                    <span class="badge badge-violet">5 个 Agent · 7 个 Skill</span>
+                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-red'">{{ config.llm.mode === 'mock' ? '本地 Skill 模式' : config.llm.configured ? `远端 API 测试 · ${config.llm.model}` : 'API 测试未配置' }}</span>
+                    <span class="badge badge-violet">5 个 Agent · 4 个子 Agent Skill</span>
                   </div>
                 </div>
                 <div class="loop-steps">
@@ -54,7 +54,7 @@
               </div>
 
               <div v-if="config.framework">
-                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化 JSON 输入 → 远端模型 JSON 输出 → 契约校验 → 失败转人工</p></div></div>
+                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 分工（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">主 Agent 固定分工和汇总；每个子 Agent 调用一个 Skill。远端 API 仅作本地测试选项。</p></div></div>
                 <div class="grid-2">
                   <div v-for="a in config.framework.agents" :key="a.key" class="card-soft" style="padding: 14px">
                     <div style="display: flex; justify-content: space-between; gap: 8px">
@@ -73,7 +73,7 @@
               </div>
 
               <div v-if="config.framework">
-                <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">Skill 清单（3 个底座 + 4 个工具包）</h3>
+              <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">子 Agent Skill（每个 Agent 一个）</h3>
                 <el-table :data="config.framework.skills" size="small">
                   <el-table-column prop="name" label="Skill" min-width="130" />
                   <el-table-column label="Owner" width="80"><template #default="{ row }"><span class="badge" :class="ownerBadge(row.owner)">{{ row.owner }}</span></template></el-table-column>
