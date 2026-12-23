@@ -1,0 +1,297 @@
+{
+  "schema": "triage_result.schema.json",
+  "samples": [
+    {
+      "name": "valid",
+      "valid": true,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "bug",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": true,
+          "can_auto_post": false
+        },
+        "actions": {
+          "auto_close": false,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "add_labels",
+            "add_comment",
+            "assign_owner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "auto_close_true",
+      "valid": false,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "bug",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": true,
+          "can_auto_post": false
+        },
+        "actions": {
+          "auto_close": true,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "add_labels",
+            "add_comment",
+            "assign_owner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "can_auto_post_true",
+      "valid": false,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "bug",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": true,
+          "can_auto_post": true
+        },
+        "actions": {
+          "auto_close": false,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "add_labels",
+            "add_comment",
+            "assign_owner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "needs_human_review_false",
+      "valid": false,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "bug",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": false,
+          "can_auto_post": false
+        },
+        "actions": {
+          "auto_close": false,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "add_labels",
+            "add_comment",
+            "assign_owner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "close_issue_in_allowed_writes",
+      "valid": false,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "bug",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": true,
+          "can_auto_post": false
+        },
+        "actions": {
+          "auto_close": false,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "close_issue"
+          ]
+        }
+      }
+    },
+    {
+      "name": "bad_type_enum",
+      "valid": false,
+      "data": {
+        "id": "TRI-9001",
+        "issueId": "ISS-9001",
+        "traceId": "tr_test",
+        "schema_version": "1.0",
+        "type": "other",
+        "priority": "p2",
+        "summary": "建议人工确认后打标",
+        "security": {
+          "is_security": false,
+          "escalated": false,
+          "signals": [],
+          "path": null
+        },
+        "evidence": {
+          "status": "sufficient",
+          "checklist": [],
+          "missing": [],
+          "missing_labels": []
+        },
+        "labels": [
+          "bug"
+        ],
+        "owners": [],
+        "replyDraft": {
+          "draft_md": "感谢反馈，我们会等待维护者确认。",
+          "internal_note": null,
+          "follow_up_questions": [],
+          "promise_check": {
+            "passed": true,
+            "blocked": []
+          },
+          "needs_human_review": true,
+          "can_auto_post": false
+        },
+        "actions": {
+          "auto_close": false,
+          "writes_require_human_approval": true,
+          "allowed_writes": [
+            "add_labels",
+            "add_comment",
+            "assign_owner"
+          ]
+        }
+      }
+    }
+  ]
+}
