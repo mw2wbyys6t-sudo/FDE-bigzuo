@@ -389,5 +389,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 ## 16. P4 子 Agent 实现（tty 工作流）
 
 - P4 四个子 Agent 与四个确定性 Skill 的边界、实现和测试说明： [`docs/agents/sub/README.md`](docs/agents/sub/README.md)。
+- 四组数据表已按子 Agent / 工具包拆分到 `backend/p4_type_triage_data.go`、`p4_evidence_check_data.go`、`p4_label_owner_data.go`、`p4_reply_draft_data.go`；32 条安全漏报回归样本在 `p4_type_triage_safety_data.go`，回复模板由 `draft_reply` 直接读取。
+- P4 基座统一执行输出契约校验（schema adapter），并用独立测试覆盖 4 个子 Agent 契约、失败行为、安全升级路径与数据映射。
 - 当前 P4 执行路径为确定性 Skill（每个子 Agent 只调用 1 个 Skill），不调用最终 LLM；`P4Brain` 接口留给负责人接入。
 - 本工作流的唯一允许分支与 PR 规则见 [`TTY_BRANCH_POLICY.md`](TTY_BRANCH_POLICY.md) 和 [`AGENTS.md`](AGENTS.md)。
