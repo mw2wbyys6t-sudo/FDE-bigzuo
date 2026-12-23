@@ -326,34 +326,34 @@ func checkEvidenceMock(issue, typeResult map[string]any) map[string]any {
 		}
 		return snippet(text, keyword)
 	}
-	reproPat := regexp.MustCompile(`(?is)(复现步骤|复现|重现|步骤|steps|1\.|2\.|点击|打开|输入|运行|执行)`)
-	negRepro := regexp.MustCompile(`(?is)(没找到|没有找到|无法|不能).{0,6}(复现|重现)`)
-	reproNeg := hasNegative(text, `(复现|重现)`) || negRepro.MatchString(text)
+	reproPat := regexp.MustCompile(evidenceRulePatterns.Repro)
+	negRepro := regexp.MustCompile(evidenceRulePatterns.ReproNegative)
+	reproNeg := hasNegative(text, evidenceRulePatterns.ReproWords) || negRepro.MatchString(text)
 	reproM := reproPat.FindString(text)
 	reproOK := reproM != "" && !reproNeg
 
-	logPat := regexp.MustCompile(`(?is)(日志|traceback|exception|堆栈|console|network|报错信息|error:|错误日志)`)
+	logPat := regexp.MustCompile(evidenceRulePatterns.Logs)
 	logM := logPat.FindString(text)
-	logOK := logM != "" && !hasNegative(text, `(报错)?日志`)
-	envPat := regexp.MustCompile(`(?is)(环境|系统|版本|windows|macos|linux|ios|android|iphone|safari|chrome|firefox|node|python|\bv\d+\.\d+)`)
+	logOK := logM != "" && !hasNegative(text, evidenceRulePatterns.LogsWords)
+	envPat := regexp.MustCompile(evidenceRulePatterns.Env)
 	envM := envPat.FindString(text)
-	expPat := regexp.MustCompile(`(?is)(期望|实际|应该|结果|expected|actual)`)
+	expPat := regexp.MustCompile(evidenceRulePatterns.Expected)
 	expM := expPat.FindString(text)
 
 	switch issueType {
 	case "security":
-		verPat := regexp.MustCompile(`(?is)(环境|版本|windows|macos|linux|ios|android|iphone|safari|chrome|firefox|node|python|\bv\d+\.\d+)`)
+		verPat := regexp.MustCompile(evidenceRulePatterns.SecurityVersion)
 		verM := verPat.FindString(text)
-		impPat := regexp.MustCompile(`(?is)(任意用户|全部用户|管理员|内网|服务器|订单|密码|数据|文件|权限|所有用户|别人的)`)
+		impPat := regexp.MustCompile(evidenceRulePatterns.SecurityImpact)
 		impM := impPat.FindString(text)
 		addItem("repro", "复现步骤", reproOK, evidenceFor(reproOK, reproM))
 		addItem("version", "受影响版本 / 环境", verM != "", evidenceFor(verM != "", verM))
 		addItem("impact", "影响范围", impM != "", evidenceFor(impM != "", impM))
 		return evidenceResult(checklist, missing, "安全类证据将仅提供给安全负责人内部研判，不进入公开回复。")
 	case "feature":
-		probM := regexp.MustCompile(`(?is)(现在|目前|夜间|使用|场景|因为|麻烦|需要|一条条)`).FindString(text)
-		goalM := regexp.MustCompile(`(?is)(希望|期望|最好|想要|支持|能否|能不能|最好能)`).FindString(text)
-		scopeM := regexp.MustCompile(`(?is)(批量|字段|数量|数据量|规模|兼容|范围|哪些页面|全部页面|跟随系统)`).FindString(text)
+		probM := regexp.MustCompile(evidenceRulePatterns.FeatureProblem).FindString(text)
+		goalM := regexp.MustCompile(evidenceRulePatterns.FeatureGoal).FindString(text)
+		scopeM := regexp.MustCompile(evidenceRulePatterns.FeatureScope).FindString(text)
 		addItem("problem", "问题 / 使用场景", probM != "", evidenceFor(probM != "", probM))
 		addItem("goal", "期望效果", goalM != "", evidenceFor(goalM != "", goalM))
 		addItem("scope", "范围 / 约束", scopeM != "", evidenceFor(scopeM != "", scopeM))
@@ -397,6 +397,13 @@ func evidenceResult(checklist []map[string]any, missing []string, summary string
 func matchLabelsMock(issue, typeResult, evidence map[string]any) map[string]any {
 	issueType := str(typeResult["type"])
 	text := str(issue["title"]) + "\n" + str(issue["body"])
+	if !isP4IssueType(issueType) {
+		return map[string]any{
+			"status": "pending_confirm", "module": nil, "labels": []string{"needs-triage"},
+			"owner_candidates": []any{}, "matched_keywords": []any{},
+			"summary": "类型结论缺失或不可用，标记 needs-triage 待人工确认，不指派负责人。",
+		}
+	}
 	if issueType == "unknown" {
 		return map[string]any{
 			"status": "pending_confirm", "module": nil, "labels": []string{"needs-triage"},
@@ -478,8 +485,14 @@ func uniqueStrings(in []string) []string {
 func promiseFilter(text string) map[string]any {
 	blocked := []map[string]any{}
 	for _, r := range promRules {
-		if m := r.Re.FindString(text); m != "" {
-			blocked = append(blocked, map[string]any{"rule": r.Name, "matched": txt(m, 60)})
+		// 同一个规则可能先命中一个被否定的安全表述（例如“不会自动关闭”），
+		// 后面才是真正的承诺句；因此需要检查全部匹配，只取第一个未被否定的命中。
+		for _, loc := range r.Re.FindAllStringIndex(text, -1) {
+			if p4NegatedAt(text, loc[0]) {
+				continue
+			}
+			blocked = append(blocked, map[string]any{"rule": r.Name, "matched": txt(text[loc[0]:loc[1]], 60)})
+			break
 		}
 	}
 	return map[string]any{"passed": len(blocked) == 0, "blocked": blocked}
@@ -487,7 +500,31 @@ func promiseFilter(text string) map[string]any {
 
 func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any) map[string]any {
 	issueType := str(typeResult["type"])
+	manualReview := func(summary string) map[string]any {
+		return map[string]any{
+			"draft_md": nil, "internal_note": p4ReplyTemplate("manual_review"),
+			"follow_up_questions": []any{}, "promise_check": map[string]any{"passed": true, "blocked": []any{}},
+			"needs_human_review": true, "can_auto_post": false, "tone": "internal_triage", "summary": summary,
+		}
+	}
+	if !isP4IssueType(issueType) {
+		return manualReview("前置类型结论缺失或不可用，已转人工复核；不生成回复草稿。")
+	}
+	if issueType == "unknown" {
+		return map[string]any{
+			"draft_md": nil, "internal_note": p4ReplyTemplate("unknown_internal"),
+			"follow_up_questions": []any{}, "promise_check": map[string]any{"passed": true, "blocked": []any{}},
+			"needs_human_review": true, "can_auto_post": false, "tone": "internal_triage",
+			"summary": "类型不明，不生成回复草稿，转人工分诊。",
+		}
+	}
 	followUps := toStrings(evidence["follow_up_questions"])
+	if str(evidence["status"]) == "" {
+		return manualReview("证据核查结论缺失，已转人工复核；不生成回复草稿。")
+	}
+	if str(labelResult["status"]) == "" {
+		return manualReview("标签负责人结论缺失，已转人工复核；不生成回复草稿。")
+	}
 	if issueType == "security" {
 		signals := []string{}
 		for _, s := range toMaps(typeResult["security_signals"]) {
@@ -495,29 +532,22 @@ func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any
 				signals = append(signals, str(s["keyword"]))
 			}
 		}
-		note := "【内部安全升级建议】已触发 P0 安全升级路径。"
+		signalText := "安全预检"
 		if len(signals) > 0 {
-			note += "命中信号：" + strings.Join(signals, "；") + "。"
-		} else {
-			note += "命中信号：安全预检。"
+			signalText = strings.Join(signals, "；")
 		}
-		note += "请安全负责人通过私有漏洞报告渠道处理，不生成公开回复草稿，不自动关闭 Issue。"
+		missingText := ""
 		if miss := toStrings(evidence["missing_labels"]); len(miss) > 0 {
-			note += " 内部待补充信息：" + strings.Join(miss, "、") + "。"
+			missingText = " 内部待补充信息：" + strings.Join(miss, "、") + "。"
 		}
+		note := p4RenderReplyTemplate(p4ReplyTemplate("security_internal"), map[string]string{
+			"signals": signalText, "missing": missingText,
+		})
 		return map[string]any{
 			"draft_md": nil, "internal_note": note, "follow_up_questions": followUps,
 			"promise_check":      map[string]any{"passed": true, "blocked": []any{}},
 			"needs_human_review": true, "can_auto_post": false, "tone": "internal_security",
 			"summary": "安全类仅生成内部升级建议，不生成公开回复草稿；不关闭、不承诺。",
-		}
-	}
-	if issueType == "unknown" {
-		return map[string]any{
-			"draft_md": nil, "internal_note": "类型不明，已转人工分诊；不自动生成回复、不自动关闭。",
-			"follow_up_questions": []any{}, "promise_check": map[string]any{"passed": true, "blocked": []any{}},
-			"needs_human_review": true, "can_auto_post": false, "tone": "internal_triage",
-			"summary": "类型不明，不生成回复草稿，转人工分诊。",
 		}
 	}
 	draft := ""
@@ -533,20 +563,23 @@ func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any
 			if len(lines) == 0 {
 				lines = []string{"1. 请补充更多上下文"}
 			}
-			draft = "感谢反馈。为了便于定位问题，请补充以下信息：\n" + strings.Join(lines, "\n") +
-				"\n\n补充后维护者会继续复核；是否修复及处理时间由维护者决定。"
+			draft = p4RenderReplyTemplate(p4ReplyTemplate("follow_up"), map[string]string{
+				"follow_ups": strings.Join(lines, "\n"),
+			})
 			tone = "follow_up"
 			summary = "证据不足，生成带追问项的回复草稿；不关闭、不承诺。"
 		} else {
-			draft = "感谢反馈。已整理你提供的复现步骤、日志与环境信息，并交由维护者复核；是否修复及处理时间由维护者决定。"
+			draft = p4ReplyTemplate("bug_ack")
 			summary = "证据完整，生成缺陷确认草稿；不关闭、不承诺。"
 		}
 	case "feature":
-		draft = "感谢你的建议。已整理为需求候选，是否采纳与排期由维护者评估决定。"
 		if len(followUps) > 0 {
-			draft += "\n\n为便于评估，请补充：\n- " + strings.Join(followUps, "\n- ")
+			draft = p4RenderReplyTemplate(p4ReplyTemplate("feature_follow_up"), map[string]string{
+				"follow_ups": strings.Join(followUps, "\n- "),
+			})
 			tone = "feature_follow_up"
 		} else {
+			draft = p4ReplyTemplate("feature_ack")
 			tone = "feature_ack"
 		}
 		summary = "生成需求记录草稿；范围不明处附追问项；不承诺采纳或排期。"
@@ -558,23 +591,26 @@ func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any
 		} else if strings.Contains(low, "eacces") || strings.Contains(low, "permission denied") || strings.Contains(low, "npm") {
 			hint = "可以检查 npm 全局目录权限与缓存归属，避免直接使用 sudo；具体以官方安装文档为准。"
 		}
-		draft = "已收到你的问题。" + hint + " 具体以项目文档与维护者复核为准。"
+		draft = p4RenderReplyTemplate(p4ReplyTemplate("question"), map[string]string{"answer_hint": hint})
 		tone = "question"
 		summary = "生成提问回复草稿，附通用排查提示；不编造答案、不承诺。"
 		followUps = []string{}
 	}
 	check := promiseFilter(draft)
 	blocked := toMaps(check["blocked"])
-	closeLike := regexp.MustCompile(`(?is)(已关闭|自动关闭|close\s+this\s+issue|请直接关闭|直接关闭)`).FindString(draft)
+	closeLike := p4CloseLikeMatch(draft)
 	if closeLike != "" {
 		blocked = append(blocked, map[string]any{"rule": "关闭表述", "matched": txt(closeLike, 60)})
 	}
 	sanitized := len(blocked) > 0
 	if sanitized {
-		draft = "感谢反馈。该问题已记录并交由维护者复核；是否处理、处理方式与时间均由维护者决定，系统不替维护者作出承诺，也不会自动关闭 Issue。"
+		key := "promise_blocked"
 		if len(followUps) > 0 {
-			draft += "\n\n为便于复核，请补充：\n- " + strings.Join(followUps, "\n- ")
+			key = "promise_blocked_follow_up"
 		}
+		draft = p4RenderReplyTemplate(p4ReplyTemplate(key), map[string]string{
+			"follow_ups": strings.Join(followUps, "\n- "),
+		})
 	}
 	final := promiseFilter(draft)
 	return map[string]any{
@@ -823,7 +859,7 @@ func postGuard(agentKey string, result, pre, ctx map[string]any) error {
 		if check["passed"] != true {
 			return errors.New("回复草稿命中承诺词 / 关闭表述，护栏拦截")
 		}
-		if regexp.MustCompile(`(?is)(已关闭|自动关闭|close\s+this\s+issue|请直接关闭|直接关闭)`).MatchString(draft) {
+		if p4CloseLikeMatch(draft) != "" {
 			return errors.New("回复草稿包含关闭表述，护栏拦截")
 		}
 	case "main_aggregate":
@@ -990,7 +1026,12 @@ func llmCheckEvidence(issue, typeResult map[string]any, client *LLMClient) (map[
 	for _, item := range toMaps(rawItems) {
 		k := txt(item["key"], 30)
 		if _, ok := required[k]; ok && found[k] == nil {
-			found[k] = map[string]any{"key": k, "item": required[k], "present": item["present"] == true, "evidence": txt(item["evidence"], 220)}
+			present := item["present"] == true
+			evidence := ""
+			if present {
+				evidence = txt(item["evidence"], 220)
+			}
+			found[k] = map[string]any{"key": k, "item": required[k], "present": present, "evidence": evidence}
 		}
 	}
 	checklist := []map[string]any{}
@@ -1179,7 +1220,7 @@ func llmBuildReply(issue, typeResult, evidence, labelResult, pre map[string]any,
 		follow = toStrings(evidence["follow_up_questions"])
 	}
 	blocked := toMaps(promiseFilter(draft)["blocked"])
-	if m := regexp.MustCompile(`(?is)(已关闭|自动关闭|close\s+this\s+issue|请直接关闭|直接关闭)`).FindString(draft); m != "" {
+	if m := p4CloseLikeMatch(draft); m != "" {
 		blocked = append(blocked, map[string]any{"rule": "关闭表述", "matched": txt(m, 60)})
 	}
 	sanitized := len(blocked) > 0

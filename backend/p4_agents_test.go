@@ -91,9 +91,19 @@ func TestP4RegistryBindsOneAgentToOneSkill(t *testing.T) {
 		t.Fatalf("子 Agent 数 = %d, want 4", len(p4SubAgents))
 	}
 	seen := map[string]string{}
+	assetOwners := map[string]string{}
 	for _, agent := range p4SubAgents {
 		if agent.Owner != "P4" {
 			t.Errorf("%s owner = %q, want P4", agent.Key, agent.Owner)
+		}
+		if len(agent.DataAssets) == 0 {
+			t.Errorf("%s 没有绑定数据表", agent.Key)
+		}
+		for _, asset := range agent.DataAssets {
+			if previous, dup := assetOwners[asset]; dup {
+				t.Errorf("数据表 %q 同时归属 %s 与 %s", asset, previous, agent.Key)
+			}
+			assetOwners[asset] = agent.Key
 		}
 		if agent.SkillKey == "" {
 			t.Errorf("%s 没有绑定 Skill", agent.Key)
@@ -149,8 +159,17 @@ func TestRunP4SubAgentCallsExactlyOneSkillAndOptionalBrain(t *testing.T) {
 	if meta["brain_used"] != false {
 		t.Fatalf("brain_used should be false, got %#v", meta["brain_used"])
 	}
+	if len(toStrings(meta["data_assets"])) == 0 {
+		t.Fatalf("data_assets missing: %#v", meta)
+	}
 
-	brain := &p4TestBrain{result: map[string]any{"type": "security", "confidence": 0.42, "from_brain": true}}
+	brain := &p4TestBrain{result: map[string]any{
+		"type": "security", "confidence": 0.42, "from_brain": true,
+		"evidence_spans":    []map[string]any{{"rule": "brain", "text": "test"}},
+		"security_signals":  []map[string]any{{"rule": "brain", "keyword": "test", "span": "test"}},
+		"injection_signals": []map[string]any{}, "matched_rules": []string{"brain"},
+		"fallback": nil, "requires_human": false,
+	}}
 	out, inv, err = runP4SubAgent("type_triage", P4SkillInput{Issue: issue}, brain)
 	if err != nil {
 		t.Fatalf("runP4SubAgent with brain: %v", err)

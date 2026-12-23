@@ -55,6 +55,7 @@ type P4SubAgent struct {
 	Owner        string
 	SkillKey     string
 	InputSummary string
+	DataAssets   []string
 }
 
 // P4AgentInvocation records the Skill call for tests, traces and audit-friendly
@@ -67,6 +68,7 @@ type P4AgentInvocation struct {
 	SkillName  string
 	SkillCalls int
 	BrainUsed  bool
+	DataAssets []string
 }
 
 var p4SkillOrder = []string{
@@ -121,10 +123,10 @@ var p4SkillRegistry = map[string]P4Skill{
 }
 
 var p4SubAgents = []P4SubAgent{
-	{Key: "type_triage", Title: "子 Agent 1 · 类型识别", Owner: "P4", SkillKey: "classify_issue", InputSummary: "只读 Issue 文本 + 安全预检"},
-	{Key: "evidence_check", Title: "子 Agent 2 · 证据核查", Owner: "P4", SkillKey: "check_evidence", InputSummary: "只读 Issue 内容 + 类型结果"},
-	{Key: "label_owner", Title: "子 Agent 3 · 标签负责人", Owner: "P4", SkillKey: "match_labels_and_owner", InputSummary: "只读类型结果 + 证据结果 + 标签 / 模块 / 负责人表"},
-	{Key: "reply_draft", Title: "子 Agent 4 · 回复草稿", Owner: "P4", SkillKey: "draft_reply", InputSummary: "只读 Issue + 类型 + 证据 + 标签负责人结果 + 模板"},
+	{Key: "type_triage", Title: "子 Agent 1 · 类型识别", Owner: "P4", SkillKey: "classify_issue", InputSummary: "只读 Issue 文本 + 安全预检", DataAssets: []string{"p4_type_triage_data.go", "p4_type_triage_safety_data.go"}},
+	{Key: "evidence_check", Title: "子 Agent 2 · 证据核查", Owner: "P4", SkillKey: "check_evidence", InputSummary: "只读 Issue 内容 + 类型结果", DataAssets: []string{"p4_evidence_check_data.go"}},
+	{Key: "label_owner", Title: "子 Agent 3 · 标签负责人", Owner: "P4", SkillKey: "match_labels_and_owner", InputSummary: "只读类型结果 + 证据结果 + 标签 / 模块 / 负责人表", DataAssets: []string{"p4_label_owner_data.go"}},
+	{Key: "reply_draft", Title: "子 Agent 4 · 回复草稿", Owner: "P4", SkillKey: "draft_reply", InputSummary: "只读 Issue + 类型 + 证据 + 标签负责人结果 + 模板", DataAssets: []string{"p4_reply_draft_data.go"}},
 }
 
 var p4SubAgentByKey = map[string]P4SubAgent{}
@@ -144,6 +146,9 @@ func init() {
 	for _, agent := range p4SubAgents {
 		if _, ok := p4SkillRegistry[agent.SkillKey]; !ok {
 			panic("P4: 子 Agent 绑定了不存在的 Skill: " + agent.Key + " -> " + agent.SkillKey)
+		}
+		if len(agent.DataAssets) == 0 {
+			panic("P4: 子 Agent 没有绑定数据表: " + agent.Key)
 		}
 		if _, exists := p4SubAgentByKey[agent.Key]; exists {
 			panic("P4: 子 Agent key 重复: " + agent.Key)
@@ -169,6 +174,7 @@ func runP4SubAgent(agentKey string, input P4SkillInput, brain P4Brain) (map[stri
 		return nil, inv, fmt.Errorf("P4: 子 Agent %s 绑定的 Skill 不存在: %s", agentKey, agent.SkillKey)
 	}
 	inv.SkillName = skill.DisplayName
+	inv.DataAssets = append([]string{}, agent.DataAssets...)
 
 	// Normalise only the fields each Skill is allowed to read. This keeps a
 	// sub-agent from accidentally depending on another agent's output.
@@ -205,6 +211,10 @@ func runP4SubAgent(agentKey string, input P4SkillInput, brain P4Brain) (map[stri
 		}
 	}
 
+	if err := p4Validate(agentKey, output); err != nil {
+		return nil, inv, fmt.Errorf("P4: 子 Agent %s 输出未通过契约校验: %w", agentKey, err)
+	}
+
 	// Metadata is deliberately attached to the output so the trace and the
 	// Issue Detail page can prove which Skill each sub-agent ran. It is never
 	// used as a substitute for the Skill result.
@@ -215,6 +225,7 @@ func runP4SubAgent(agentKey string, input P4SkillInput, brain P4Brain) (map[stri
 		"skill_name":  skill.DisplayName,
 		"skill_calls": 1,
 		"brain_used":  inv.BrainUsed,
+		"data_assets": agent.DataAssets,
 	}
 	return output, inv, nil
 }
