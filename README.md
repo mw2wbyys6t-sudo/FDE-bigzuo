@@ -383,3 +383,11 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 ---
 
 更完整的设计依据、调研、五人分工、四天计划与验收清单见 [`IssuePilot-项目分析与五人分工报告.html`](IssuePilot-项目分析与五人分工报告.html)。
+
+---
+
+## 16. P4 子 Agent 实现（tty 工作流）
+
+- P4 四个子 Agent 与四个确定性 Skill 的边界、实现和测试说明： [`docs/agents/sub/README.md`](docs/agents/sub/README.md)。
+- 当前 P4 执行路径为确定性 Skill（每个子 Agent 只调用 1 个 Skill），不调用最终 LLM；`P4Brain` 接口留给负责人接入。
+- 本工作流的唯一允许分支与 PR 规则见 [`TTY_BRANCH_POLICY.md`](TTY_BRANCH_POLICY.md) 和 [`AGENTS.md`](AGENTS.md)。
