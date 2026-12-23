@@ -59,7 +59,8 @@ go test -count=1 ./...
 - `TestMainAgentPlanIsFourSimpleDelegations`：4 个子 Agent、一一对应的 skill、owner=P4；
 - `TestMainAgentDelegationCheck`：固定四路委托说明；
 - `TestPipelineUsesNoLLMForMainOrSubAgents`：无 LLM 配置也能跑通，且没有任何 `_llm` 元数据；
-- `TestDefaultModeIsLocalSkills`：默认 `ISSUEPILOT_MODE` 为 `mock`。
+- `TestDefaultModeIsLocalSkills`：默认 `ISSUEPILOT_MODE` 为 `mock`；
+- `TestTriageAPIRunsWithoutLLMKey`：无 `.env`、无 API Key 直接调用 triage handler 成功，HTTP 200 且无 `_llm`。
 
 ## 6. 分支铁律
 
