@@ -1,0 +1,138 @@
+<template>
+  <div>
+    <div style="margin-bottom: 16px"><el-button link @click="$router.push('/traces')"><el-icon><ArrowLeft /></el-icon>返回运行轨迹</el-button></div>
+    <el-empty v-if="loading" description="正在读取审计轨迹…" />
+    <el-empty v-else-if="error" :description="error"><el-button @click="load">重试</el-button></el-empty>
+    <template v-else-if="trace">
+      <div class="page-head" style="margin-bottom: 16px">
+        <div>
+          <div class="eyebrow">Trace Detail</div>
+          <h1 class="page-title font-display" style="font-size: 30px">运行轨迹详情</h1>
+          <p class="page-sub">Trace {{ trace.traceId }} · 按 Agent 记录输入摘要、输出、命中规则与契约校验结果</p>
+        </div>
+        <div class="page-actions">
+          <el-button v-if="issue" type="primary" @click="$router.push(`/issues/${issue.id}`)">打开 Issue #{{ issue.number }}</el-button>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 18px; margin-bottom: 16px">
+        <div style="display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center">
+          <div>
+            <div class="tag-row">
+              <span class="badge badge-gray mono">#{{ trace.issueNumber }}</span>
+              <span class="badge" :class="(TYPE_META as any)[trace.type]?.badge || 'badge-gray'">{{ (TYPE_META as any)[trace.type]?.label || trace.type }}</span>
+              <span v-if="issue" class="badge badge-blue">{{ statusLabel(issue.status) }}</span>
+              <span class="badge badge-green">轨迹完成</span>
+            </div>
+            <h2 class="section-title" style="font-size: 20px; margin-top: 8px">{{ trace.issueTitle }}</h2>
+            <div class="meta-line">
+              <span class="mono">{{ trace.traceId }}</span><span>·</span><span>开始 {{ formatDateTime(trace.startedAt) }}</span><span>·</span><span>耗时 {{ trace.durationMs }} ms</span><span>·</span><span>{{ trace.eventCount }} 个事件</span>
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px; text-align: center">
+            <div class="card-soft" style="padding: 10px 14px"><b class="font-display" style="font-size: 20px">{{ trace.durationMs }}</b><div style="font-size: 10.5px; color: var(--muted)">耗时 ms</div></div>
+            <div class="card-soft" style="padding: 10px 14px"><b class="font-display" style="font-size: 20px">{{ trace.eventCount }}</b><div style="font-size: 10.5px; color: var(--muted)">事件数</div></div>
+            <div class="card-soft" style="padding: 10px 14px"><b class="font-display" style="font-size: 20px">{{ trace.audit.length }}</b><div style="font-size: 10.5px; color: var(--muted)">审计记录</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="card" style="padding: 18px">
+          <div class="section-head">
+            <div><h2 class="section-title" style="font-size: 17px">执行时间线</h2><p class="section-sub">展示 Harness 步骤；可展开输出 JSON</p></div>
+          </div>
+          <div class="timeline">
+            <div v-for="ev in trace.events" :key="ev.id" class="timeline-item">
+              <span class="timeline-dot" :class="ev.status === 'skipped' ? 'skip' : ev.owner === 'P3' ? 'p3' : ev.owner === 'P4' ? 'p4' : 'p1'" />
+              <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'skipped' ? 'var(--line)' : 'var(--line)' }">
+                <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap">
+                  <div class="tag-row">
+                    <b style="font-size: 13.5px">{{ ev.title }}</b>
+                    <span class="badge" :class="ownerBadge(ev.owner)">{{ ev.owner }}</span>
+                    <span class="badge" :class="ev.status === 'skipped' ? 'badge-gray' : 'badge-green'">{{ ev.status === 'skipped' ? '已跳过' : '已完成' }}</span>
+                    <span style="font-size: 11px; color: var(--green)">契约通过</span>
+                  </div>
+                  <span style="font-size: 11px; color: var(--muted)">{{ ev.durationMs }} ms</span>
+                </div>
+                <div style="font-size: 12px; color: var(--muted); margin-top: 6px">{{ ev.inputSummary }}</div>
+                <div v-if="ev.matchedRules?.length" class="tag-row" style="margin-top: 8px">
+                  <span style="font-size: 10.5px; color: var(--muted)">命中规则 / 信号：</span>
+                  <span v-for="r in ev.matchedRules.slice(0, 6)" :key="r" class="harness-chip">{{ r }}</span>
+                </div>
+                <div v-if="ev.output?._harness?.steps?.length" class="harness-steps">
+                  <span style="font-size: 10.5px; color: var(--muted)">Harness 步骤（{{ ev.output._harness.framework }} · {{ ev.output._harness.step_count }} 步 · {{ ev.output._harness.duration_ms }} ms）：</span>
+                  <span v-for="(s, i) in ev.output._harness.steps" :key="i" class="harness-chip" :class="[s.kind === 'model' ? 'model' : (s.kind === 'guardrail' || s.kind === 'validate') ? 'guard' : '', s.status === 'failed' ? 'failed' : '']" :title="s.detail">{{ s.kind }}:{{ s.name }}</span>
+                </div>
+                <el-collapse style="margin-top: 8px">
+                  <el-collapse-item title="查看输出 JSON" :name="ev.id">
+                    <pre class="code-block json-box">{{ prettyJson(ev.output) }}</pre>
+                  </el-collapse-item>
+                </el-collapse>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="sticky-side">
+          <div class="card" style="padding: 18px; margin-bottom: 14px">
+            <h2 class="section-title" style="font-size: 16px; margin-bottom: 12px">关键信息</h2>
+            <div style="font-size: 12px; display: flex; flex-direction: column; gap: 9px">
+              <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Issue</span><b class="mono">#{{ trace.issueNumber }}</b></div>
+              <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">类型</span><span class="badge" :class="(TYPE_META as any)[trace.type]?.badge || 'badge-gray'">{{ trace.type }}</span></div>
+              <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">开始时间</span><b>{{ formatDateTime(trace.startedAt) }}</b></div>
+              <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Trace ID</span><span class="mono" style="font-size: 11px">{{ trace.traceId }}</span></div>
+              <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Triage ID</span><span class="mono" style="font-size: 11px">{{ trace.triageId }}</span></div>
+              <div v-if="trace.mode" style="display: flex; justify-content: space-between"><span style="color: var(--muted)">运行模式</span><b>{{ trace.mode === 'mock' ? 'Mock 测试模式' : '远端大模型' }}{{ trace.model ? ` · ${trace.model}` : '' }}</b></div>
+            </div>
+            <div class="card-soft" style="margin-top: 12px; padding: 10px; font-size: 11.5px; line-height: 1.65; color: var(--muted)">审计日志 append-only：记录每个 Agent 的输入摘要、输出、决定与命中规则，支持倒查是哪个边界出了问题。</div>
+          </div>
+          <div class="card" style="padding: 18px">
+            <h2 class="section-title" style="font-size: 16px; margin-bottom: 12px">审计记录（按 Agent）</h2>
+            <div style="max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: 8px">
+              <div v-for="a in trace.audit" :key="a.id" class="card-soft" style="padding: 10px; font-size: 11.5px">
+                <div style="display: flex; justify-content: space-between; gap: 6px"><b>{{ a.agentTitle }}</b><span class="badge" :class="ownerBadge(a.owner)">{{ a.owner }}</span></div>
+                <div style="color: var(--muted); margin-top: 3px">{{ a.action }} · {{ a.type }} · {{ a.evidence }}</div>
+                <div v-if="a.labels?.length" style="font-size: 10.5px; color: var(--muted); margin-top: 2px">标签：{{ a.labels.join('、') }}</div>
+                <div v-if="a.ownerCandidate && a.ownerCandidate !== '—'" style="font-size: 10.5px; color: var(--muted); margin-top: 2px">负责人候选：{{ a.ownerCandidate }}</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { api } from '../api'
+import type { Issue, TraceFull } from '../types'
+import { formatDateTime, prettyJson, statusLabel, TYPE_META } from '../utils'
+
+const route = useRoute()
+const trace = ref<TraceFull | null>(null)
+const issue = ref<Issue | null>(null)
+const loading = ref(true)
+const error = ref('')
+
+function ownerBadge(owner: string) {
+  return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange', human: 'badge-gray' }[owner] || 'badge-gray'
+}
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await api.trace(String(route.params.traceId))
+    trace.value = data.trace
+    issue.value = data.issue
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : '加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+</script>

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://issuepilot.local/contracts/issue.schema.json",
+  "title": "Issue",
+  "type": "object",
+  "required": ["id", "number", "title", "body", "author", "repo", "status"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^ISS-[0-9]+$" },
+    "number": { "type": "integer" },
+    "title": { "type": "string" },
+    "body": { "type": "string", "description": "不可信输入，仅作为数据使用" },
+    "author": { "type": "string" },
+    "repo": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "status": {
+      "type": "string",
+      "enum": ["pending", "triaged", "approved", "human_queue", "security_escalated"]
+    },
+    "labels": { "type": "array", "items": { "type": "string" } },
+    "owner": { "type": ["string", "null"] },
+    "triageId": { "type": ["string", "null"] },
+    "traceId": { "type": ["string", "null"] }
+  }
+}

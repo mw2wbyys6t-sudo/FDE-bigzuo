@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://issuepilot.local/contracts/triage_result.schema.json",
+  "title": "TriageResult",
+  "description": "最终分诊建议：只出建议，不包含自动关闭动作；写回需人工确认",
+  "type": "object",
+  "required": ["id", "issueId", "traceId", "type", "priority", "security", "evidence", "labels", "replyDraft", "actions"],
+  "properties": {
+    "id": { "type": "string" },
+    "issueId": { "type": "string" },
+    "traceId": { "type": "string" },
+    "schema_version": { "type": "string", "default": "1.0" },
+    "type": { "type": "string", "enum": ["bug", "feature", "question", "security", "unknown"] },
+    "priority": { "type": "string", "enum": ["p0", "p1", "p2", "—"] },
+    "summary": { "type": "string" },
+    "security": {
+      "type": "object",
+      "required": ["is_security", "escalated"],
+      "properties": {
+        "is_security": { "type": "boolean" },
+        "escalated": { "type": "boolean" },
+        "signals": { "type": "array", "items": { "type": "object" } },
+        "path": { "type": ["string", "null"] }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["sufficient", "insufficient", "not_applicable"] },
+        "checklist": { "type": "array", "items": { "type": "object" } },
+        "missing": { "type": "array", "items": { "type": "string" } },
+        "missing_labels": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "labels": { "type": "array", "items": { "type": "string" } },
+    "owners": { "type": "array", "items": { "type": "object" } },
+    "replyDraft": {
+      "type": "object",
+      "required": ["needs_human_review", "can_auto_post", "promise_check"],
+      "properties": {
+        "draft_md": { "type": ["string", "null"] },
+        "internal_note": { "type": ["string", "null"] },
+        "follow_up_questions": { "type": "array", "items": { "type": "string" } },
+        "promise_check": {
+          "type": "object",
+          "required": ["passed"],
+          "properties": { "passed": { "type": "boolean" }, "blocked": { "type": "array" } }
+        },
+        "needs_human_review": { "type": "boolean", "const": true },
+        "can_auto_post": { "type": "boolean", "const": false }
+      }
+    },
+    "actions": {
+      "type": "object",
+      "required": ["auto_close", "writes_require_human_approval", "allowed_writes"],
+      "properties": {
+        "auto_close": { "type": "boolean", "const": false },
+        "writes_require_human_approval": { "type": "boolean", "const": true },
+        "allowed_writes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["add_labels", "add_comment", "assign_owner"] }
+        }
+      }
+    }
+  }
+}
