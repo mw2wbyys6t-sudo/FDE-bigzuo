@@ -1,0 +1,376 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type App struct {
+	store *Store
+}
+
+func main() {
+	settings := getSettings()
+	store := NewStore()
+	store.init(settings)
+	app := &App{store: store}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", app.handleHealth)
+	mux.HandleFunc("GET /api/stats", app.handleStats)
+	mux.HandleFunc("GET /api/issues", app.handleListIssues)
+	mux.HandleFunc("POST /api/issues", app.handleCreateIssue)
+	mux.HandleFunc("GET /api/issues/{id}", app.handleGetIssue)
+	mux.HandleFunc("POST /api/issues/{id}/triage", app.handleTriage)
+	mux.HandleFunc("POST /api/issues/{id}/approve", app.handleApprove)
+	mux.HandleFunc("POST /api/issues/{id}/reject", app.handleReject)
+	mux.HandleFunc("GET /api/traces", app.handleListTraces)
+	mux.HandleFunc("GET /api/traces/{traceId}", app.handleGetTrace)
+	mux.HandleFunc("GET /api/audit", app.handleAudit)
+	mux.HandleFunc("GET /api/config", app.handleConfig)
+	mux.HandleFunc("GET /api/security", app.handleSecurity)
+
+	distDir := findDistDir()
+	if distDir != "" {
+		assets := filepath.Join(distDir, "assets")
+		mux.Handle("/assets/", http.StripPrefix("/assets/", http.FileServer(http.Dir(assets))))
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				writeJSON(w, http.StatusNotFound, map[string]any{"detail": "API 不存在"})
+				return
+			}
+			rel := strings.TrimPrefix(r.URL.Path, "/")
+			if rel != "" {
+				candidate := filepath.Join(distDir, filepath.Clean(rel))
+				if st, err := os.Stat(candidate); err == nil && !st.IsDir() {
+					http.ServeFile(w, r, candidate)
+					return
+				}
+			}
+			http.ServeFile(w, r, filepath.Join(distDir, "index.html"))
+		})
+	} else {
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				writeJSON(w, http.StatusNotFound, map[string]any{"detail": "API 不存在"})
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"service": "IssuePilot Go API", "hint": "前端尚未构建：请在 frontend 运行 npm run build"})
+		})
+	}
+
+	port := getenvDefault("PORT", "8000")
+	handler := withCORS(mux)
+	log.Printf("IssuePilot Go backend listening on http://0.0.0.0:%s (mode=%s, dist=%s)", port, settings.Mode, distDir)
+	if err := http.ListenAndServe(":"+port, handler); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func findDistDir() string {
+	candidates := []string{os.Getenv("FRONTEND_DIST"), "../frontend/dist", "frontend/dist", "./dist"}
+	for _, c := range candidates {
+		if c == "" {
+			continue
+		}
+		abs, _ := filepath.Abs(c)
+		if st, err := os.Stat(filepath.Join(abs, "index.html")); err == nil && !st.IsDir() {
+			return abs
+		}
+	}
+	return ""
+}
+
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type,Authorization")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, status int, payload any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func readJSON(r *http.Request, dst any) error {
+	defer r.Body.Close()
+	dec := json.NewDecoder(r.Body)
+	return dec.Decode(dst)
+}
+
+func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.2.0", "time": nowISO(),
+	})
+}
+
+func (a *App) handleStats(w http.ResponseWriter, r *http.Request) {
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	writeJSON(w, http.StatusOK, a.store.stats(getSettings()))
+}
+
+func (a *App) handleListIssues(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query().Get("q")
+	typ := r.URL.Query().Get("type")
+	status := r.URL.Query().Get("status")
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	items := a.store.sortedIssues(q, typ, status)
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "generatedAt": nowISO()})
+}
+
+func (a *App) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
+	var payload struct {
+		Title  string `json:"title"`
+		Body   string `json:"body"`
+		Author string `json:"author"`
+	}
+	if err := readJSON(r, &payload); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请求体格式错误"})
+		return
+	}
+	title := strings.TrimSpace(payload.Title)
+	body := strings.TrimSpace(payload.Body)
+	if len([]rune(title)) < 2 || len([]rune(body)) < 2 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请填写标题与正文（至少 2 个字）"})
+		return
+	}
+	author := strings.TrimSpace(payload.Author)
+	if author == "" {
+		author = "demo-user"
+	}
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	number := a.store.nextNumber()
+	now := nowISO()
+	issue := map[string]any{
+		"id": fmt.Sprintf("ISS-%d", number), "number": number, "title": title, "body": body,
+		"author": author, "repo": "issuepilot/demo-repo", "createdAt": now, "updatedAt": now,
+		"status": "pending", "labels": []any{}, "owner": nil, "appliedActions": []any{},
+		"triageId": nil, "traceId": nil, "pre_triage": false,
+	}
+	a.store.issues[str(issue["id"])] = issue
+	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue)})
+}
+
+func (a *App) handleGetIssue(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	issue, ok := a.store.issues[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+		return
+	}
+	var triage any = nil
+	if tid := str(issue["triageId"]); tid != "" {
+		triage = a.store.triages[tid]
+	}
+	var trace any = nil
+	if tid := str(issue["traceId"]); tid != "" {
+		trace = a.store.traces[tid]
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "trace": trace})
+}
+
+func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	issue, ok := a.store.issues[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+		return
+	}
+	triage, trace, audit, err := runPipeline(issue, getSettings())
+	if err != nil {
+		if errors.Is(err, ErrNotConfigured) {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"detail": strings.TrimPrefix(err.Error(), "llm_not_configured: ")})
+			return
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "远端大模型调用失败：" + err.Error()})
+		return
+	}
+	a.store.saveTriage(triage, trace, audit)
+	switch str(triage["type"]) {
+	case "security":
+		issue["status"] = "security_escalated"
+	case "unknown":
+		issue["status"] = "human_queue"
+	default:
+		issue["status"] = "triaged"
+	}
+	issue["updatedAt"] = nowISO()
+	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "trace": trace})
+}
+
+func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var payload struct {
+		Actions []string `json:"actions"`
+		Note    string   `json:"note"`
+	}
+	if err := readJSON(r, &payload); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请求体格式错误"})
+		return
+	}
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	issue, ok := a.store.issues[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+		return
+	}
+	tid := str(issue["triageId"])
+	triage, ok := a.store.triages[tid]
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "该 Issue 尚未分诊，不能确认写回"})
+		return
+	}
+	if err := a.store.applyApproval(issue, triage, payload.Actions, payload.Note); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "message": "已按人工确认应用白名单写回（模拟）"})
+}
+
+func (a *App) handleReject(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var payload struct {
+		Reason string `json:"reason"`
+	}
+	_ = readJSON(r, &payload)
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	issue, ok := a.store.issues[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+		return
+	}
+	tid := str(issue["triageId"])
+	triage := a.store.triages[tid]
+	if triage != nil {
+		triage["status"] = "human_queue"
+		a.store.audit = append(a.store.audit, map[string]any{
+			"id": shortID("aud"), "traceId": triage["traceId"], "triageId": triage["id"],
+			"issueId": issue["id"], "issueNumber": issue["number"], "agent": "human_reject",
+			"agentTitle": "人工打回（维护者）", "owner": "human", "action": "reject", "status": "completed",
+			"matchedRules": []string{"needs_human_review=true"}, "type": triage["type"],
+			"evidence": toMap(triage["evidence"])["status"], "labels": []any{}, "ownerCandidate": "—",
+			"timestamp": nowISO(), "note": payload.Reason,
+		})
+	}
+	issue["status"] = "human_queue"
+	issue["updatedAt"] = nowISO()
+	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "message": "已打回人工队列"})
+}
+
+func (a *App) handleListTraces(w http.ResponseWriter, r *http.Request) {
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	rows := []map[string]any{}
+	for _, trace := range a.store.traces {
+		issue := a.store.issues[str(trace["issueId"])]
+		issueStatus := "—"
+		if issue != nil {
+			issueStatus = str(issue["status"])
+		}
+		owners := map[string]bool{}
+		for _, ev := range toMaps(trace["events"]) {
+			owners[str(ev["owner"])] = true
+		}
+		rows = append(rows, map[string]any{
+			"traceId": trace["traceId"], "issueId": trace["issueId"], "issueNumber": trace["issueNumber"],
+			"issueTitle": trace["issueTitle"], "type": trace["type"], "status": trace["status"],
+			"startedAt": trace["startedAt"], "durationMs": trace["durationMs"], "eventCount": trace["eventCount"],
+			"agentCount": len(owners), "issueStatus": issueStatus,
+		})
+	}
+	// 按开始时间倒序
+	for i := 0; i < len(rows); i++ {
+		for j := i + 1; j < len(rows); j++ {
+			if str(rows[j]["startedAt"]) > str(rows[i]["startedAt"]) {
+				rows[i], rows[j] = rows[j], rows[i]
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": rows, "total": len(rows)})
+}
+
+func (a *App) handleGetTrace(w http.ResponseWriter, r *http.Request) {
+	traceID := r.PathValue("traceId")
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	trace, ok := a.store.traces[traceID]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Trace 不存在"})
+		return
+	}
+	issue := a.store.issues[str(trace["issueId"])]
+	triage := a.store.triages[str(trace["triageId"])]
+	var issueOut any = nil
+	if issue != nil {
+		issueOut = a.store.serializeIssue(issue)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"trace": trace, "issue": issueOut, "triage": triage})
+}
+
+func (a *App) handleAudit(w http.ResponseWriter, r *http.Request) {
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	items := a.store.sortedAudit(r.URL.Query().Get("issue_id"), r.URL.Query().Get("trace_id"))
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
+}
+
+func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
+	labels := seedLabels()
+	signals := []string{}
+	for _, s := range securityRuleSpecs {
+		signals = append(signals, s.Name)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"framework": frameworkInfo(), "harness": harnessInfo(), "llm": getSettings().PublicInfo(),
+		"labels": labels, "modules": seedModules(), "owners": seedOwners(),
+		"typeRules": seedTypeRules(), "routeTable": seedRouteTable(), "replyTemplates": seedReplyTemplates(),
+		"securitySignals": signals,
+		"governance": map[string]any{
+			"autoClose": false, "writesRequireHumanApproval": true,
+			"allowedWrites": allowedWriteActions, "forbidden": []string{"close_issue", "delete_issue", "auto_merge", "promise_fix"},
+		},
+	})
+}
+
+func (a *App) handleSecurity(w http.ResponseWriter, r *http.Request) {
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	items := a.store.sortedIssues("", "security", "all")
+	sop := []string{
+		"预检命中或子 Agent 1 判定安全 → 打安全标记、P0 插队，进入安全队列（不进入普通 bug 队列）。",
+		"限制输出 → 不生成公开回复草稿，只生成内部升级建议；复现细节不出现在公开区。",
+		"人工升级 → 通知安全负责人与 P1；引导至私有漏洞报告 / SECURITY.md 流程。",
+		"补充核查（可选）→ 在人工监督下补充证据与安全标签，不自动对外评论、不自动关闭。",
+		"审计与复盘 → 记录命中信号、判定版本与人工决定；若漏报则补回归用例并修规则。",
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"issues": items, "regression": runSecurityRegression(), "sop": sop, "llm": getSettings().PublicInfo(),
+	})
+}
+
+var _ = time.Now
