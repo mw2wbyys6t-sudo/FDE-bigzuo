@@ -205,7 +205,7 @@ func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"detail": strings.TrimPrefix(err.Error(), "llm_not_configured: ")})
 			return
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "远端大模型调用失败：" + err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "分诊失败：" + err.Error()})
 		return
 	}
 	a.store.saveTriage(triage, trace, audit)
