@@ -99,7 +99,9 @@ type P4Brain interface {
 }
 ```
 
-把实现传入 `runP4SubAgent` 的第 3 个参数即可。Skill 始终会被调用一次；LLM 仅作为可选 brain，不替换边界、护栏与契约校验。主 Agent 仍由 P3 负责，本 P4 改动不修改主 Agent 的委托/汇总实现；本地无 LLM 路径沿用现有固定委托。
+把实现传入 `runP4SubAgent` 的第 3 个参数即可。Skill 始终会被调用一次；LLM 仅作为可选 brain，不替换边界、护栏与契约校验。
+
+主 Agent 已按负责人要求在 tty 阶段收敛为**固定 4 路委托（每个子 Agent 1 个 Skill）+ 规则汇总**，不再在运行路径上调用 LLM；`buildMainPlanMock` / `aggregateMain` 是当前主 Agent，原有 `llmBuildMainPlan` / `llmAggregateMain` 保留给最终接入。详见 [`docs/agents/main/README.md`](../main/README.md)。
 
 ## 7. 测试
 
