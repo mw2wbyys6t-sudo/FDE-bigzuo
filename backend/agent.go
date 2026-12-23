@@ -1308,14 +1308,9 @@ func llmAggregateMain(issue, typeResult map[string]any, evidence, labelResult, r
 // ---------------------------------------------------------------------------
 
 func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[string]any, []map[string]any, error) {
-	useLLM := settings.Mode == "api"
-	var client *LLMClient
-	if useLLM {
-		client = NewLLMClient(settings)
-		if !client.settings.Configured() {
-			return nil, nil, nil, fmt.Errorf("%w: 未配置远端大模型 API：请在本地 .env 中填写任一厂商 Key（LLM_DEEPSEEK_API_KEY / LLM_QWEN_API_KEY / LLM_ARK_API_KEY / LLM_OPENAI_API_KEY / LLM_CUSTOM_API_KEY），或设置通用 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（参考 .env.example）。系统不会在本地加载模型，也不会静默改用规则替身；离线测试请显式设置 ISSUEPILOT_MODE=mock", ErrNotConfigured)
-		}
-	}
+	// 当前 tty 阶段：主 Agent 与 4 个子 Agent 全部走本地确定性 Skill / 规则，
+	// 不创建 LLM 客户端、不要求 API Key。最终 LLM 由负责人通过 P4Brain
+	// 与主 Agent 的委托 / 汇总接入点补上。
 	traceID := shortID("tr")
 	triageID := shortID("tri")
 	started := time.Now().UTC()
@@ -1350,9 +1345,9 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 		})
 	}
 	failHuman := func(stage string, cause error) (map[string]any, map[string]any, []map[string]any, error) {
-		msg := fmt.Sprintf("远端大模型调用失败或契约校验未通过（%s），已按统一兜底转人工分诊；未自动写回、未关闭 Issue、未替维护者承诺。", stage)
+		msg := fmt.Sprintf("Agent 调用或契约校验未通过（%s），已按统一兜底转人工分诊；未自动写回、未关闭 Issue、未替维护者承诺。", stage)
 		pre := securityPrecheck(str(issue["title"]) + "\n" + str(issue["body"]))
-		addEvent("fallback", "统一兜底 · "+stage, "P1", "fallback", "failed", "模型调用或契约校验失败，降级人工（不静默改用本地规则替身）",
+		addEvent("fallback", "统一兜底 · "+stage, "P1", "fallback", "failed", "Agent 调用或契约校验失败，降级人工",
 			map[string]any{"error": txt(cause.Error(), 240), "fallback": "human_triage"}, []string{"fallback=human_triage"}, 2, false, "")
 		agg := map[string]any{
 			"summary": msg, "priority": "—",
@@ -1381,21 +1376,13 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 
 	var plan map[string]any
 	var err error
-	stage := "主 Agent 委托规划"
-	if useLLM {
-		plan, err = runInHarness("main_plan", func() (map[string]any, error) { return llmBuildMainPlan(issue, client) }, issue, pre, map[string]any{})
-		if err != nil {
-			return failHuman(stage, err)
-		}
-	} else {
-		plan = buildMainPlanMock(issue)
-	}
+	stage := "子 Agent 1 类型识别"
+	plan = buildMainPlanMock(issue)
 	planMs := durationFrom(plan, 10)
-	addEvent("main_plan", "主 Agent · 入口理解与委托规划", "P3", "plan", "completed", "理解 Issue 意图，生成 4 个子 Agent 的委托单草案（交由 P1 校验与调度）", plan, []string{"六项契约完整", "按路由表执行"}, planMs, true, "plan")
+	addEvent("main_plan", "主 Agent · 入口理解与简单委托", "P3", "plan", "completed", "固定 4 路委托：每个子 Agent 只分配 1 个 Skill；具体调度由 P1 执行", plan, []string{"4 个子 Agent 各 1 个 Skill", "按路由表执行"}, planMs, true, "plan")
 
 	var typeResult map[string]any
 	var typeInv P4AgentInvocation
-	stage = "子 Agent 1 类型识别"
 	// P4: 每个子 Agent 只通过自己的一个确定性 Skill 产生结果。
 	// 最终 LLM 接入点由 P4Brain 预留；当前阶段显式传 nil，不调用任何模型。
 	typeResult, typeInv, err = runP4SubAgent("type_triage", P4SkillInput{Issue: issue, Precheck: pre}, nil)
@@ -1418,7 +1405,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 		[]string{"route=" + issueType}, 3, true, "")
 
 	agentResults := []map[string]any{
-		{"agent": "main_plan", "title": "主 Agent · 委托规划", "owner": "P3", "status": "completed", "summary": "已生成 4 个子 Agent 的委托单草案；具体调度由 P1 执行。", "data": plan, "matchedRules": []string{"六项契约完整"}, "contractValid": true, "durationMs": planMs, "inputSummary": "Issue 文本 + 预检结果", "phase": "plan"},
+		{"agent": "main_plan", "title": "主 Agent · 简单委托", "owner": "P3", "status": "completed", "summary": "已生成 4 个子 Agent 的委托单草案；每个子 Agent 只调用 1 个 Skill；具体调度由 P1 执行。", "data": plan, "matchedRules": []string{"4 个子 Agent 各 1 个 Skill"}, "contractValid": true, "durationMs": planMs, "inputSummary": "Issue 文本 + 预检结果", "phase": "plan"},
 		{"agent": "type_triage", "title": "子 Agent 1 · 类型识别", "owner": "P4", "status": "completed", "summary": fmt.Sprintf("判定为 %s，置信度 %v。", str(typeResult["type"]), typeResult["confidence"]), "data": typeResult, "matchedRules": typeResult["matched_rules"], "contractValid": true, "durationMs": typeMs, "inputSummary": "只读 Issue 文本", "phase": "subagent", "skill": typeInv.SkillKey, "skill_calls": typeInv.SkillCalls},
 	}
 
@@ -1480,17 +1467,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 	}
 
 	stage = "主 Agent 汇总与裁决"
-	var aggregate map[string]any
-	if useLLM {
-		aggregate, err = runInHarness("main_aggregate", func() (map[string]any, error) {
-			return llmAggregateMain(issue, typeResult, evidenceResult, labelResult, replyResult, pre, client)
-		}, issue, pre, map[string]any{"type_result": typeResult, "evidence": evidenceResult})
-		if err != nil {
-			return failHuman(stage, err)
-		}
-	} else {
-		aggregate = aggregateMain(issue, typeResult, evidenceResult, labelResult, replyResult, pre)
-	}
+	aggregate := aggregateMain(issue, typeResult, evidenceResult, labelResult, replyResult, pre)
 	aggMs := durationFrom(aggregate, 12)
 	addEvent("main_aggregate", "主 Agent · 汇总与裁决", "P3", "aggregate", "completed", "汇总 4 路子 Agent 结果，处理冲突并输出最终分诊建议", aggregate, []string{"next_step=" + str(aggregate["next_step"])}, aggMs, true, "aggregate")
 	agentResults = append(agentResults, map[string]any{"agent": "main_aggregate", "title": "主 Agent · 汇总与裁决", "owner": "P3", "status": "completed", "summary": str(aggregate["summary"]), "data": aggregate, "matchedRules": []string{"next_step=" + str(aggregate["next_step"])}, "contractValid": true, "durationMs": aggMs, "inputSummary": "4 路子 Agent 结构化结果", "phase": "aggregate"})
@@ -1507,14 +1484,13 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 func buildMainPlanMock(issue map[string]any) map[string]any {
 	return map[string]any{
 		"plan": []map[string]any{
-			{"step": 1, "agent": "子 Agent 1 · 类型识别", "owner": "P4", "goal": "判断 Issue 类型、置信度与安全信号", "permission": "只读 Issue 文本", "expected": "type / confidence / evidence_spans / security_signals", "done": "四类 + unknown；安全类零漏；不确定落人工"},
-			{"step": 2, "agent": "子 Agent 2 · 证据核查", "owner": "P4", "goal": "核查重现步骤、日志、环境、期望与实际（按类型裁剪）", "permission": "只读 Issue 内容", "expected": "checklist / missing / status", "done": "缺失项明确；不臆造证据"},
-			{"step": 3, "agent": "子 Agent 3 · 标签负责人", "owner": "P4", "goal": "按类型与模块匹配标签与负责人候选", "permission": "只读标签表 / 模块表 / 负责人表", "expected": "labels / module / owner_candidates / status", "done": "标签在白名单内；模块不明标待确认"},
-			{"step": 4, "agent": "子 Agent 4 · 回复草稿", "owner": "P4", "goal": "生成带追问项的回复草稿或安全内部建议", "permission": "只读前序结论与模板", "expected": "draft_md / follow_up_questions / promise_check", "done": "不关闭、不承诺；安全类不公开细节"},
-			{"step": 5, "agent": "主 Agent · 汇总与裁决", "owner": "P3", "goal": "汇总 4 路子 Agent 结果，冲突裁决并产出最终建议", "permission": "只读子 Agent 结构化结果", "expected": "TriageResult / decisions / summary", "done": "不确定落人工；所有写回需人工确认"},
+			{"step": 1, "agent": "子 Agent 1 · 类型识别", "agent_key": "type_triage", "skill": "classify_issue", "owner": "P4", "goal": "判断 Issue 类型、置信度与安全信号", "permission": "只读 Issue 文本", "expected": "type / confidence / evidence_spans / security_signals", "done": "四类 + unknown；安全类零漏；不确定落人工"},
+			{"step": 2, "agent": "子 Agent 2 · 证据核查", "agent_key": "evidence_check", "skill": "check_evidence", "owner": "P4", "goal": "核查重现步骤、日志、环境、期望与实际（按类型裁剪）", "permission": "只读 Issue 内容", "expected": "checklist / missing / status", "done": "缺失项明确；不臆造证据"},
+			{"step": 3, "agent": "子 Agent 3 · 标签负责人", "agent_key": "label_owner", "skill": "match_labels_and_owner", "owner": "P4", "goal": "按类型与模块匹配标签与负责人候选", "permission": "只读标签表 / 模块表 / 负责人表", "expected": "labels / module / owner_candidates / status", "done": "标签在白名单内；模块不明标待确认"},
+			{"step": 4, "agent": "子 Agent 4 · 回复草稿", "agent_key": "reply_draft", "skill": "draft_reply", "owner": "P4", "goal": "生成带追问项的回复草稿或安全内部建议", "permission": "只读前序结论与模板", "expected": "draft_md / follow_up_questions / promise_check", "done": "不关闭、不承诺；安全类不公开细节"},
 		},
-		"delegation_check": "六项契约完整：目标 / 上下文 / 权限 / 预期输出 / 完成标准 / 失败行为",
-		"note":             "具体执行顺序、并行、超时与降级由 P1 编排调度器按路由表执行。",
+		"delegation_check": "固定 4 路委托：每个子 Agent 只调用 1 个 Skill",
+		"note":             "主 Agent 只做简单委托与汇总；执行顺序 / 并行 / 超时 / 降级由 P1 编排调度器按路由表执行。",
 	}
 }
 
