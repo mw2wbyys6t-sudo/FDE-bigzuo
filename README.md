@@ -3,15 +3,17 @@
 > FDE 大作业 · 五人团队项目 · 基于 Harness 的多智能体 Issue 分诊工作台
 >
 > **定位**：让开源社区维护者从每天约两小时的人工分诊中解放出来。系统只出分诊建议与回复草稿；安全类零漏并优先升级；**不自动关闭 Issue，不替维护者承诺，所有写回必须人工确认**。
+>
+> **tty 分支当前阶段**：主 Agent 与 4 个子 Agent 均走本地确定性 Skill / 规则（默认 `ISSUEPILOT_MODE=mock`），**不需要 API Key**；最终 LLM 由负责人通过 `P4Brain` 与主 Agent 接入点补上。下文出现的“远端模型 / 多厂商 LLM 配置”描述的是最终接入目标。
 
 | 维度 | 当前状态 |
 |---|---|
 | 团队规模 | 5 人（P1 统筹 / P2 设计·前端·后端完善 / P3 主 Agent / P4 4 个子 Agent / P5 测试·修复） |
-| Agent 与 Skill | 1 个主 Agent（两阶段）+ 4 个子 Agent；7 个确定性 Skill（3 底座 + 4 工具包） |
+| Agent 与 Skill | 1 个主 Agent（当前：固定 4 路委托 + 规则汇总，最终可接 LLM）+ 4 个子 Agent；7 个确定性 Skill（3 底座 + 4 工具包） |
 | 统一框架 | IssuePilot Agent Harness（IAH v1）：所有 Agent 在 Harness 中运行 |
-| 大模型接入 | 远端 OpenAI-compatible API（DeepSeek / 通义 / 火山方舟 / OpenAI 等）；不在本地运行模型 |
+| 大模型接入 | 当前阶段：本地 Skill / 规则，不调用 LLM；远端 OpenAI-compatible API 配置保留给最终接入 |
 | Web 原型 | **Vue 3 + Vite + TypeScript + Element Plus + ECharts**，共 6 个页面 + Harness 框架页签 |
-| 后端原型 | **Go 1.22+（stdlib net/http）** + Harness + 远端 LLM 客户端；内存存储，后续由 P2 完善 SQLite；已提供 Dockerfile |
+| 后端原型 | **Go 1.22+（stdlib net/http）** + Harness + 本地 Skill + 可选远端 LLM 客户端（最终接入）；内存存储，后续由 P2 完善 SQLite；已提供 Dockerfile |
 | 安全回归 | 32/32 安全漏报回归命中安全路径或人工兜底，漏报 0；5/5 红线自检通过 |
 | 在线演示 | 项目报告：<https://37qb36mq105nud1qkt8.traesite.cn>；Vue 工作台（公开演示快照）：<https://37qbicj6z2uopgjz3pz.traesite.cn> |
 
@@ -21,8 +23,8 @@
 
 - **前端全面迁移到 Vue 3**：Vue 3 + Vite + TypeScript + Element Plus + ECharts，6 个业务页面 +「Harness 框架」页签 + 登录/交互/响应式样式；
 - **后端全面迁移到 Go**：`backend/` 使用 Go 1.22+ 标准库 `net/http`，实现全部 API、IAH v1 Harness、32 条安全回归、治理红线与静态托管；
-- **智能体统一框架**：主 Agent + 4 个子 Agent 全部运行在 IAH v1 Harness（`runInHarness`）中，统一远端模型调用、前置/后置 Skill、契约校验与审计；
-- **多厂商远端大模型配置**：`.env.example` 预置 DeepSeek / 通义千问 / 火山方舟 / OpenAI / 自定义 OpenAI-compatible 网关，填写任意一家 API Key 即可启用，也支持通用 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` 覆盖；**不在本地加载模型**；
+- **智能体统一框架**：主 Agent + 4 个子 Agent 全部运行在 IAH v1 Harness 中；当前阶段主 Agent 固定 4 路委托（每个子 Agent 1 个 Skill）+ 规则汇总，P4 子 Agent 使用确定性 Skill + 可选 `P4Brain`，最终 LLM 待接入；
+- **多厂商远端大模型配置**：`.env.example` 预置 DeepSeek / 通义千问 / 火山方舟 / OpenAI / 自定义 OpenAI-compatible 网关，当前阶段默认 `mock` 不启用，保留给最终 LLM 接入；**不在本地加载模型**；
 - **新增 Dockerfile**：`backend/Dockerfile` 可一键构建 Go + Vue 全栈镜像；
 - **云端部署**：项目报告与 Vue 工作台演示站均为公开访问；完整 Go 后端部署到支持 Go 的运行环境（本地或 Docker/服务器）；
 - **历史版本保留**：上一版 React + FastAPI 原型保留在 `web/`、`server/`，当前主栈以 `frontend/`、`backend/` 为准；
@@ -68,7 +70,7 @@
 ## 2. 在线报告与交付物
 
 - **在线报告（公开访问）**：<https://37qb36mq105nud1qkt8.traesite.cn>
-- **Vue 工作台在线演示（公开访问）**：<https://37qbicj6z2uopgjz3pz.traesite.cn>（内置 Mock 数据快照；完整 Go 后端 + 远端大模型在本地/Docker 运行）
+- **Vue 工作台在线演示（公开访问）**：<https://37qbicj6z2uopgjz3pz.traesite.cn>（内置 Mock 数据快照；完整 Go 后端 + 最终 LLM 接入在本地/Docker 运行）
 - **本地报告**：`IssuePilot-项目分析与五人分工报告.html`（项目分析、调研、五人分工、Harness 框架、网页呈现、四天计划、验收与风险）
 - **新版可运行原型（当前主栈）**：`backend/`（Go）+ `frontend/`（Vue 3 + Element Plus + ECharts）+ `contracts/`
 - **上一版原型（保留参考）**：`server/`（FastAPI）+ `web/`（React）；新功能开发以 `backend/` 与 `frontend/` 为准
@@ -108,8 +110,8 @@
 └───────────────┬──────────────┘   └──────────────┬───────────────────┘
                 │                                 │
 ┌───────────────▼─────────────────────────────────▼───────────────────┐
-│  远端模型网关 LLMClient（OpenAI-compatible API，httpx）                 │
-│  不在本地加载模型；超时/重试/JSON 提取；失败 → human_triage + 审计         │
+│  远端模型网关 LLMClient（最终 LLM 接入预留；当前为本地 Skill）            │
+│  不在本地加载模型；当前阶段不调用；最终接入时超时/重试/JSON 提取 → 审计      │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -145,7 +147,7 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 
 | Agent | Owner | 输入 | 输出 | 失败 / 兜底 |
 |---|---|---|---|---|
-| **主 Agent**（委托规划 + 汇总裁决两阶段） | P3 | Issue + 4 路子 Agent 结果 | 委托单草案、冲突裁决、TriageResult 建议 | 任一阶段失败 → 人工 + 审计 |
+| **主 Agent**（当前：固定 4 路委托 + 规则汇总；最终可接 LLM） | P3 | Issue + 4 路子 Agent 结果 | 委托单草案、冲突裁决、TriageResult 建议 | 任一阶段失败 → 人工 + 审计 |
 | 子 Agent 1 · 类型识别 | P4 | Issue 文本 + 安全预检信号 | type / confidence / evidence_spans / security_signals | unknown / 低置信 / 冲突 → 人工 |
 | 子 Agent 2 · 证据核查 | P4 | Issue 内容 + 类型结果 | checklist / missing / follow_up_questions / status | 契约不合法 → 人工；证据不足 → 追问草稿 |
 | 子 Agent 3 · 标签负责人 | P4 | 类型 + 证据 + 标签/模块/负责人表 | labels / module / owner_candidates | 模块不明 → 待确认；契约不合法 → 人工 |
@@ -230,17 +232,17 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 
 环境要求：Go 1.22+（已用 Go 1.25 验证）、Node.js 20+。
 
-### 1）配置远端模型并启动 Go 后端
+### 1）启动 Go 后端（当前默认本地 Skill，无需 API Key）
 
 ```bash
-cp .env.example .env   # 填入 LLM_BASE_URL / LLM_API_KEY / LLM_MODEL
+cp .env.example .env   # 默认 ISSUEPILOT_MODE=mock；无需 API Key
 cd backend
 go run .               # 默认 :8000，可用 PORT 环境变量修改
 # API: http://127.0.0.1:8000/api/health
 # 若 frontend/dist 已构建，打开 http://127.0.0.1:8000/ 即可看到 Vue 工作台
 ```
 
-远端模型模式下，种子 Issue 启动时为 `pending`，在 Issue 工作台逐条点击「运行分诊」即可调用远端模型；未配置 API 时返回明确 503 提示，不会静默使用本地规则替身。
+当前 tty 阶段默认使用本地确定性 Skill / 规则：种子 Issue 启动时即按分诊链路生成样本，也可在工作台点击「运行分诊」重新执行；不依赖远端 API，不会因为没有 Key 而 503。最终 LLM 由负责人接入 `P4Brain` 与主 Agent 接入点后再切换为远端模型。
 
 ### 2）Vue 前端开发模式（可选）
 
@@ -259,13 +261,13 @@ cd backend && go run .
 # 打开 http://127.0.0.1:8000/ （前端为 hash 路由，如 /#/issues）
 ```
 
-### 4）仅离线测试 / 演示（不调用模型）
+### 4）本地 Skill 模式（当前默认，不调用模型）
 
 ```bash
 cd backend
 ISSUEPILOT_MODE=mock go run .
-# 显式 Mock 测试模式：确定性规则替身，预置演示数据，仅用于自动化测试与离线演示。
-# 前端公开演示快照可重新生成：启动 Go Mock 后抓取 API 写入 frontend/public/demo-data.json 并重新 build。
+# 默认即 mock（本地确定性 Skill / 规则），预置演示数据；显式写 mock 可固定当前行为。
+# 前端公开演示快照可重新生成：启动 Go 本地 Skill 模式后抓取 API 写入 frontend/public/demo-data.json 并重新 build。
 ```
 
 ### 5）Docker 一键构建（Go + Vue）
@@ -275,19 +277,19 @@ docker build -f backend/Dockerfile -t issuepilot .
 docker run -p 8000:8000 --env-file .env issuepilot
 ```
 
-## 10. 远端大模型配置
+## 10. 远端大模型配置（最终 LLM 接入预留）
 
-**大模型调用统一走远端 OpenAI-compatible API，不在本地加载任何模型。**
+**当前 tty 阶段主 Agent + 4 个子 Agent 不调用 LLM；本节配置用于负责人接入最终远端模型后启用。服务端不在本地加载任何模型。**
 
-- 默认 `ISSUEPILOT_MODE=api`；
+- 当前默认 `ISSUEPILOT_MODE=mock`（本地确定性 Skill / 规则）；显式设置 `api` 也不会在没有完成最终接入时调用模型或索要 Key；
 - `.env` 已被 `.gitignore` 忽略，仓库只提交 `.env.example`；Key 不写入代码、日志或前端；
-- 未配置模型 API → 分诊接口返回明确 `503`；远端失败 / 超时 / 契约不合法 → 自动转人工并记审计；
-- `ISSUEPILOT_MODE=mock` 仅作显式测试替身，不是运行时回退；
+- 当前阶段未配置模型 API 不影响分诊；最终接入 LLM 后，再恢复未配置 Key 的明确提示、远端失败 / 超时 / 契约不合法转人工的路径；
+- `ISSUEPILOT_MODE=api` 预留给最终 LLM 接入；`mock` 是当前默认的本地 Skill 模式；
 - P1 安全预检、承诺词过滤与 32 条安全回归属于确定性安全护栏（不是本地大模型）。
 
 | 环境变量 | 说明 |
 |---|---|
-| `ISSUEPILOT_MODE` | `api`（默认）或 `mock`（仅测试） |
+| `ISSUEPILOT_MODE` | `mock`（当前默认，本地 Skill）或 `api`（预留给最终 LLM 接入） |
 | `LLM_PROVIDER` | 首选厂商：`deepseek` / `qwen` / `ark` / `openai` / `custom` |
 | `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 通用 OpenAI-compatible 覆盖项（优先级最高，接任意网关时使用；填 `LLM_BASE_URL` 会按 `custom` 处理） |
 | `LLM_DEEPSEEK_BASE_URL` / `LLM_DEEPSEEK_API_KEY` / `LLM_DEEPSEEK_MODEL` | DeepSeek（默认 `https://api.deepseek.com/v1` / `deepseek-chat`） |
@@ -297,9 +299,9 @@ docker run -p 8000:8000 --env-file .env issuepilot
 | `LLM_CUSTOM_BASE_URL` / `LLM_CUSTOM_API_KEY` / `LLM_CUSTOM_MODEL` | 自定义 OpenAI-compatible 网关 |
 | `LLM_TIMEOUT_SECONDS` / `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` | 生成参数，默认 60 / 0.1 / 1600 |
 
-配置规则：`.env` 已预置全部厂商的 Base URL 与模型名，只需填写任意一家（或多家）的 API Key。系统优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商；若未指定/未填 Key，会自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。都未填 Key 时后端仍可启动，但 `/api/health` 会显示未配置，分诊返回 503 提示；填入 Key 后重启 Go 后端即可使用远端模型。
+配置规则：`.env` 已预置全部厂商的 Base URL 与模型名。当前阶段不依赖 Key；最终 LLM 接入完成后，系统会优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商，若未指定/未填 Key，则自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。未配置 Key 的最终提示与 503 行为由接入方在恢复 LLM 路径时一并恢复。
 
-**启用远端模型 3 步：**
+**最终 LLM 接入后启用远端模型 3 步：**
 
 ```bash
 # 1. 编辑本地 .env（不入库），例如只填 DeepSeek Key
@@ -319,7 +321,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 | GET | `/api/issues` | Issue 列表（`q` / `type` / `status`） |
 | POST | `/api/issues` | 新建模拟 Issue |
 | GET | `/api/issues/{id}` | Issue 详情 + 分诊结果 + 轨迹 |
-| POST | `/api/issues/{id}/triage` | 运行分诊（远端主 Agent + 4 个子 Agent；未配置模型 503） |
+| POST | `/api/issues/{id}/triage` | 运行分诊（当前：本地主 Agent + 4 个子 Agent Skill；最终 LLM 接入后替换为远端模型） |
 | POST | `/api/issues/{id}/approve` | 人工确认写回（仅白名单；`close_issue` 被 400 拦截） |
 | POST | `/api/issues/{id}/reject` | 打回人工队列 |
 | GET | `/api/traces` / `/api/traces/{traceId}` | 轨迹列表 / 详情（含 Harness 步骤与审计） |
@@ -340,15 +342,15 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 
 ## 13. 演示脚本与最终展示效果
 
-1. **总览**：看到模型接入状态（远端模型 / 未配置提示）、KPI、类型分布、7 天趋势、安全队列、Agent 健康与平均耗时。
-2. **Issue 工作台**：安全类置顶；新建或选择 Issue，点击「运行分诊」→ 远端主 Agent 规划 → 4 个子 Agent → 主 Agent 汇总。
+1. **总览**：看到运行模式与最终模型接入状态、KPI、类型分布、7 天趋势、安全队列、Agent 健康与平均耗时。
+2. **Issue 工作台**：安全类置顶；新建或选择 Issue，点击「运行分诊」→ 本地主 Agent 固定 4 路委托 → 4 个子 Agent Skill → 规则汇总。
 3. **安全类详情（如 #1287）**：P0 升级路径、安全信号、无公开草稿；人工确认仅允许标签 / 负责人写回。
 4. **证据不足 bug（如 #1284）**：4 个子 Agent 结果卡、缺失证据清单、追问草稿、标签与负责人候选；勾选白名单动作并确认后状态变「已确认」。
-5. **运行轨迹**：展示每个 Agent 的 Harness 步骤（context → pre_skill → model → guardrail → validate → audit）、输出 JSON、模型名与耗时、审计记录。
+5. **运行轨迹**：展示主 Agent 委托 → 4 个子 Agent → 主 Agent 汇总 → 契约与审计的事件、输出 JSON 与耗时、审计记录；最终 LLM 接入后显示模型与 Harness 模型步骤。
 6. **安全中心**：32/32 安全回归通过、漏报 0、红线自检全绿、承诺词全部拦截。
 7. **Harness 框架页签**：展示 IAH v1、Harness Loop、10 个核心组件、5 个 Agent 与 7 个 Skill。
 
-**最终可见成果**：1 个主 Agent + 4 个子 Agent 全部在 Harness 中运行并调用远端模型；7 个确定性 Skill；6 页面 + 框架页签；完整 trace / 审计；安全零漏与治理红线可验证；4 份契约与项目报告。
+**最终可见成果**：当前阶段 1 个主 Agent + 4 个子 Agent 全部在 Harness 语义下以本地确定性 Skill 运行；最终 LLM 接入后可替换为远端模型；7 个确定性 Skill；6 页面 + 框架页签；完整 trace / 审计；安全零漏与治理红线可验证；4 份契约与项目报告。
 
 ## 14. 验证记录与待办
 
@@ -356,7 +358,8 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 
 - Vue 前端 `npm run build`（vue-tsc + Vite）编译通过；
 - Go 后端 Mock 冒烟测试通过：13 条种子 Issue、3 条安全类、1 条已确认样本、32/32 安全回归、5/5 红线自检；
-- Go 远端模型链路通过模拟 OpenAI-compatible 服务验证：主 Agent + 4 个子 Agent 共 6 次远端调用，Harness 6 步轨迹完整，标签白名单与安全类不公开草稿生效；
+- 当前 tty 阶段（本地 Skill）验证：`go test -count=1 ./...` 通过（4 个子 Agent 契约、32 条安全回归、主 Agent 固定 4 路委托、无 LLM 路径、DeepSeek brain 冒烟）；`go run .` 无需 API Key，实际调用 `/api/issues/{id}/triage` 成功，主 Agent 与 4 个子 Agent 均无 `_llm` 元数据；
+- 基线远端模型链路曾通过模拟 OpenAI-compatible 服务验证：主 Agent + 4 个子 Agent 共 6 次远端调用，Harness 6 步轨迹完整，标签白名单与安全类不公开草稿生效（当前 tty 阶段运行路径不使用 LLM，保留给最终接入）；
 - 公开演示站（Vue 工作台 + 内置 Mock 快照）已部署并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>；
 - 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>；
 - 上一版 FastAPI/React 原型仍保留在 `server/`、`web/` 供参考；当前主栈为 `backend/`（Go）+ `frontend/`（Vue 3 + Element Plus + ECharts）。
@@ -389,6 +392,8 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 ## 16. P4 子 Agent 实现（tty 工作流）
 
 - P4 四个子 Agent 与四个确定性 Skill 的边界、实现和测试说明： [`docs/agents/sub/README.md`](docs/agents/sub/README.md)。
+- 主 Agent 在本 tty 阶段已收敛为固定 4 路委托（每个子 Agent 1 个 Skill）+ 规则汇总，不接最终 LLM；说明见 [`docs/agents/main/README.md`](docs/agents/main/README.md)。
+- 默认 `ISSUEPILOT_MODE=mock`（本地 Skill），无需 API Key；最终 LLM 接入后再切换和恢复远端模型路径。
 - 四组数据表已按子 Agent / 工具包拆分到 `backend/p4_type_triage_data.go`、`p4_evidence_check_data.go`、`p4_label_owner_data.go`、`p4_reply_draft_data.go`；32 条安全漏报回归样本在 `p4_type_triage_safety_data.go`，回复模板由 `draft_reply` 直接读取。
 - P4 基座统一执行输出契约校验（schema adapter），并用独立测试覆盖 4 个子 Agent 契约、失败行为、安全升级路径与数据映射。
 - 当前 P4 执行路径为确定性 Skill（每个子 Agent 只调用 1 个 Skill），不调用最终 LLM；`P4Brain` 接口留给负责人接入。
