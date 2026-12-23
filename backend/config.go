@@ -100,7 +100,7 @@ func resolveModelConfig() (provider, base, apiKey, model string) {
 	}
 
 	type candidate struct {
-		key             string
+		key              string
 		base, api, model string
 	}
 	candidates := map[string]candidate{}
@@ -161,8 +161,10 @@ func resolveModelConfig() (provider, base, apiKey, model string) {
 func getSettings() Settings {
 	loadDotEnv()
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ISSUEPILOT_MODE")))
-	if mode != "mock" {
-		mode = "api"
+	// 当前 tty 阶段默认走本地确定性 Skill / 规则；api 预留给最终 LLM 接入。
+	// 只有显式设置 ISSUEPILOT_MODE=api 时才保持 api 标记。
+	if mode != "api" {
+		mode = "mock"
 	}
 	timeout, _ := strconv.Atoi(getenvDefault("LLM_TIMEOUT_SECONDS", "60"))
 	if timeout < 5 {
@@ -214,11 +216,11 @@ func (s Settings) PublicInfo() map[string]any {
 		provider = "mock"
 	}
 	return map[string]any{
-		"mode":               s.Mode,
-		"provider":           provider,
-		"provider_name":      s.ProviderName(),
-		"configured":         configured,
-		"model":              model,
+		"mode":                s.Mode,
+		"provider":            provider,
+		"provider_name":       s.ProviderName(),
+		"configured":          configured,
+		"model":               model,
 		"base_url_configured": s.BaseURL != "",
 		"api_key_configured":  s.APIKey != "",
 	}
