@@ -25,7 +25,7 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 		return nil, nil, errors.New("当前为 Mock 测试模式，未启用远端大模型调用")
 	}
 	if !c.settings.Configured() {
-		return nil, nil, fmt.Errorf("%w: 未配置远端大模型 API：请在本地 .env 中填写任一厂商 Key（LLM_DEEPSEEK_API_KEY / LLM_QWEN_API_KEY / LLM_ARK_API_KEY / LLM_OPENAI_API_KEY / LLM_CUSTOM_API_KEY），或设置通用 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL；系统不会在本地加载模型，也不会静默改用规则替身", ErrNotConfigured)
+		return nil, nil, fmt.Errorf("%w: 本地 API 测试需要配置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL", ErrNotConfigured)
 	}
 	url := c.settings.BaseURL
 	if !strings.HasSuffix(url, "/chat/completions") {

@@ -7,7 +7,7 @@
         </div>
         <div>
           <div class="brand-name font-display">IssuePilot</div>
-          <div class="brand-sub">VUE · GO · HARNESS</div>
+          <div class="brand-sub">VUE · GO · SKILLS</div>
         </div>
       </div>
 
@@ -49,7 +49,7 @@
         <div class="brand-mark small"><el-icon :size="16"><List /></el-icon></div>
         <div>
           <div class="brand-name font-display" style="font-size: 17px">IssuePilot</div>
-          <div class="brand-sub">Vue + Go + Harness</div>
+          <div class="brand-sub">Vue + Go + Skills</div>
         </div>
       </div>
       <span class="badge" :class="modeBadge">{{ modeLabel }}</span>
@@ -101,13 +101,13 @@ onMounted(async () => {
 
 const isMock = () => llm.value?.mode === 'mock'
 const apiReady = () => llm.value?.mode === 'api' && llm.value.configured
-const modeLabel = () => (!llm.value ? '检查模型配置…' : isMock() ? 'Mock 测试模式' : apiReady() ? '远程大模型' : '未配置模型 API')
+const modeLabel = () => (!llm.value ? '检查运行模式…' : isMock() ? '本地 Skill 模式' : apiReady() ? '远端 API 测试' : 'API 测试未配置')
 const modeBadge = () => (!llm.value ? 'badge-gray' : isMock() ? 'badge-amber' : apiReady() ? 'badge-green' : 'badge-red')
 const modeClass = () => (!llm.value ? 'gray' : isMock() ? 'amber' : apiReady() ? 'green' : 'red')
 const modeDesc = () => {
   if (!llm.value) return '正在检查模型接入方式…'
-  if (isMock()) return '确定性规则替身，仅用于自动化测试与离线演示；正式运行请配置远端 API。'
-  if (apiReady()) return '大模型调用统一走远端 OpenAI-compatible API，不在本地运行模型。'
-  return '请在本地 .env 设置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL 后重启；不会在本地加载模型，也不会静默回退。'
+  if (isMock()) return '默认使用本地 Skill，不调用 LLM。'
+  if (apiReady()) return '当前为可选 API 测试模式，主 Agent 仍使用固定规则。'
+  return '本地 API 测试需要配置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL。'
 }
 </script>

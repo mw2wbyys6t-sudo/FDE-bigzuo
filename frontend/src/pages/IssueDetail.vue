@@ -44,7 +44,7 @@
 
           <div v-if="!triage" class="card" style="padding: 34px; text-align: center">
             <h2 class="section-title">这条 Issue 还没有分诊</h2>
-            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，主 Agent 会生成委托规划，P1 编排器调用 4 个子 Agent，最后由主 Agent 汇总为建议；所有写回都需要你确认。</p>
+            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">主 Agent 固定分配 4 个简单任务，每个子 Agent 调用一个 Skill，最后汇总为建议。当前默认不接 LLM，所有写回仍需你确认。</p>
             <el-button type="primary" :loading="busy === 'triage'" @click="runTriage">运行分诊</el-button>
           </div>
 
@@ -53,7 +53,7 @@
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px">
                 <div>
                   <h2 class="section-title" style="font-size: 17px">主 Agent · 汇总与裁决</h2>
-                  <p class="section-sub">P3 · 入口理解 / 委托规划 / 汇总裁决 / 最终建议</p>
+                <p class="section-sub">P3 · 固定分工 / 汇总结果 / 给出最终建议</p>
                 </div>
                 <span class="badge badge-violet">next: {{ triage.mainAgent?.nextStep || triage.status }}</span>
               </div>
@@ -65,9 +65,16 @@
                 </div>
               </div>
               <el-collapse v-if="planSteps.length" style="margin-top: 12px">
-                <el-collapse-item :title="`查看委托规划（${planSteps.length} 步，交由 P1 编排调度器执行）`" name="plan">
-                  <div v-for="p in planSteps" :key="p.step" style="display: flex; gap: 8px; font-size: 12px; margin: 5px 0">
-                    <span class="badge badge-violet">{{ p.step }}</span><b>{{ p.agent }}</b><span style="color: var(--muted)">· {{ p.goal }}</span>
+                <el-collapse-item :title="`查看子 Agent 分工（${planSteps.length} 个 Agent，各调用一个 Skill）`" name="plan">
+                  <div v-for="p in planSteps" :key="p.ticket_id || p.step" class="card-soft" style="padding: 12px; margin: 8px 0; font-size: 12px">
+                    <div style="display: flex; align-items: flex-start; gap: 8px">
+                      <span class="badge badge-violet">{{ p.step }}</span>
+                      <div style="min-width: 0">
+                        <b>{{ p.agent_title || p.agent }}</b>
+                        <div style="color: var(--muted); margin-top: 3px">{{ p.goal }}</div>
+                      </div>
+                    </div>
+                    <div style="margin: 9px 0 0 28px; color: var(--muted)"><b>Skill</b> · <span class="mono">{{ p.skill }}</span></div>
                   </div>
                 </el-collapse-item>
               </el-collapse>
@@ -250,7 +257,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import type { Issue, TriageFull } from '../types'
+import type { DelegationTicket, Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
 
 const route = useRoute()
@@ -271,8 +278,8 @@ const subMeta: Record<string, { index: string; icon: string }> = {
   label_owner: { index: '03', icon: 'User' },
   reply_draft: { index: '04', icon: 'ChatDotRound' },
 }
-const planSteps = computed<any[]>(() => {
-  const p: any = triage.value?.mainAgent?.plan
+const planSteps = computed<DelegationTicket[]>(() => {
+  const p = triage.value?.mainAgent?.plan
   return p && Array.isArray(p.plan) ? p.plan : []
 })
 const actionLabels: Record<string, { label: string; desc: string }> = {

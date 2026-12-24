@@ -2,7 +2,7 @@
   <div>
     <div class="page-head">
       <div>
-        <div class="eyebrow">Overview · Vue + Go + Harness</div>
+        <div class="eyebrow">Overview · Vue + Go + Skills</div>
         <h1 class="page-title font-display">分诊总览</h1>
         <p class="page-sub">维护者今天需要处理什么，一屏看清。安全 Issue 永远置顶，所有结论都只是建议，等待人工确认。</p>
       </div>
@@ -13,13 +13,13 @@
     </div>
 
     <el-alert v-if="stats?.llm?.mode === 'api' && !stats.llm.configured" type="error" :closable="false" show-icon style="margin-bottom: 16px">
-      <template #title>未配置远端大模型 API</template>
+      <template #title>本地 API 测试模式尚未配置</template>
       <div style="font-size: 12px; line-height: 1.7">
-        请在本地 <code>.env</code> 设置 <code>LLM_BASE_URL</code>、<code>LLM_API_KEY</code>、<code>LLM_MODEL</code> 后重启服务。大模型调用统一走远端 API，不在本地运行模型，也不会静默回退到规则替身；离线测试请显式设置 <code>ISSUEPILOT_MODE=mock</code>。
+        仅在本地测试远端 API 时需要设置 <code>LLM_BASE_URL</code>、<code>LLM_API_KEY</code>、<code>LLM_MODEL</code> 并将 <code>ISSUEPILOT_MODE=api</code>。默认模式不调用 LLM。
       </div>
     </el-alert>
-    <el-alert v-if="stats?.llm?.mode === 'mock'" type="warning" :closable="false" show-icon style="margin-bottom: 16px"
-      title="当前为 Mock 测试模式（确定性规则替身，仅用于自动化测试与离线演示）；正式运行请在 .env 配置远端大模型 API。" />
+    <el-alert v-if="stats?.llm?.mode === 'mock'" type="info" :closable="false" show-icon style="margin-bottom: 16px"
+      title="当前使用本地 Skill，不调用 LLM。需要测试 API 时可在本地显式切换 ISSUEPILOT_MODE=api。" />
     <el-alert v-if="(stats?.counts.security || 0) > 0" type="error" :closable="false" show-icon style="margin-bottom: 16px">
       <template #title>有 {{ stats!.counts.security }} 个安全 Issue 已优先升级至 P0</template>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
@@ -101,7 +101,7 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">Agent 健康状态</h2>
-              <p class="section-sub">{{ stats.llm?.mode === 'mock' ? 'Mock 测试模式' : stats.llm?.configured ? '远程大模型 · 调用统一走远端 API' : '远程大模型 · 等待配置 API' }}</p>
+              <p class="section-sub">{{ stats.llm?.mode === 'mock' ? '本地 Skill 模式' : stats.llm?.configured ? '远端 API 测试' : 'API 测试未配置' }}</p>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 4px">

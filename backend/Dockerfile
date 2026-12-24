@@ -14,6 +14,6 @@ COPY --from=build /out/issuepilot /app/issuepilot
 COPY frontend/dist /app/frontend/dist
 ENV PORT=8000
 ENV FRONTEND_DIST=/app/frontend/dist
-ENV ISSUEPILOT_MODE=api
+ENV ISSUEPILOT_MODE=mock
 EXPOSE 8000
 CMD ["/app/issuepilot"]

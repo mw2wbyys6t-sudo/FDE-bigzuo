@@ -100,7 +100,7 @@ func resolveModelConfig() (provider, base, apiKey, model string) {
 	}
 
 	type candidate struct {
-		key             string
+		key              string
 		base, api, model string
 	}
 	candidates := map[string]candidate{}
@@ -160,10 +160,7 @@ func resolveModelConfig() (provider, base, apiKey, model string) {
 
 func getSettings() Settings {
 	loadDotEnv()
-	mode := strings.ToLower(strings.TrimSpace(os.Getenv("ISSUEPILOT_MODE")))
-	if mode != "mock" {
-		mode = "api"
-	}
+	mode := normalizeMode(os.Getenv("ISSUEPILOT_MODE"))
 	timeout, _ := strconv.Atoi(getenvDefault("LLM_TIMEOUT_SECONDS", "60"))
 	if timeout < 5 {
 		timeout = 60
@@ -184,6 +181,13 @@ func getSettings() Settings {
 		Temperature:   temp,
 		MaxTokens:     maxTokens,
 	}
+}
+
+func normalizeMode(value string) string {
+	if strings.EqualFold(strings.TrimSpace(value), "api") {
+		return "api"
+	}
+	return "mock"
 }
 
 func getenvDefault(key, def string) string {
@@ -214,11 +218,11 @@ func (s Settings) PublicInfo() map[string]any {
 		provider = "mock"
 	}
 	return map[string]any{
-		"mode":               s.Mode,
-		"provider":           provider,
-		"provider_name":      s.ProviderName(),
-		"configured":         configured,
-		"model":              model,
+		"mode":                s.Mode,
+		"provider":            provider,
+		"provider_name":       s.ProviderName(),
+		"configured":          configured,
+		"model":               model,
 		"base_url_configured": s.BaseURL != "",
 		"api_key_configured":  s.APIKey != "",
 	}
