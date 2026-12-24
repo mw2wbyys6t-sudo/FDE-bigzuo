@@ -315,6 +315,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/health` | 健康检查 + 模型接入状态（不返回 Key） |
+| GET | `/api/ready` | 服务就绪探针；API 模式未配置远端模型时返回 503，Mock 模式返回 200 |
 | GET | `/api/stats` | 总览统计 + 模型状态 |
 | GET | `/api/issues` | Issue 列表（`q` / `type` / `status`） |
 | POST | `/api/issues` | 新建模拟 Issue |
@@ -334,7 +335,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 - **禁止自动关闭**：动作白名单不存在 close；回复草稿扫描关闭表述；审批接口传入 `close_issue` 返回 400。
 - **禁止替维护者承诺**：承诺词与关闭表述拦截（已修复 / 会尽快 / 保证 / 下个版本一定 / 可以关闭等）；草稿默认需人工复核。
 - **提示注入防护**：Issue 文本按不可信数据隔离；Agent 只读、无任意工具执行；输出必须过契约；预检注入信号强制安全 + 人工。
-- **密钥与敏感信息**：Key 只在 `.env`；前端不接触；日志与审计不记录 Key；`/api/health` 不返回 Key 或完整 Base URL。
+- **密钥与敏感信息**：Key 只在 `.env`；前端不接触；日志与审计不记录 Key；`/api/health` 与 `/api/ready` 不返回 Key 或完整 Base URL。
 - **写回最小权限**：默认模拟写回；真实接入仅允许 `add_labels` / `add_comment` / `assign_owner`，且必须人工确认；安全类禁止公开评论。
 - **审计与可追溯**：按 Agent 记录输入摘要、输出、决定、命中规则、模型、耗时、Harness 步骤；append-only。
 
