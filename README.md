@@ -268,12 +268,20 @@ ISSUEPILOT_MODE=mock go run .
 # 前端公开演示快照可重新生成：启动 Go Mock 后抓取 API 写入 frontend/public/demo-data.json 并重新 build。
 ```
 
-### 5）Docker 一键构建（Go + Vue）
+### 5）Docker 全栈部署（Go + Vue）
+
+镜像会从仓库源码构建 Vue 前端和 Go 后端，不需要预先生成 `frontend/dist`。在服务器或容器平台的 Secret / Environment Variables 中设置 `LLM_DEEPSEEK_API_KEY`；不要把真实 Key 放进仓库。也可以在服务器上使用被 `.gitignore` 忽略的 `.env` 文件。
 
 ```bash
-docker build -f backend/Dockerfile -t issuepilot .
-docker run -p 8000:8000 --env-file .env issuepilot
+# 在部署平台的 Secret / Environment Variables 中配置：
+# ISSUEPILOT_MODE=api
+# LLM_PROVIDER=deepseek
+# LLM_DEEPSEEK_API_KEY=<部署平台提供的 Secret 值>
+docker compose up --build -d
+curl http://127.0.0.1:8000/api/health
 ```
+
+`compose.yaml` 默认启用远端 API，并把宿主机配置的 DeepSeek Key 注入后端容器。容器构建上下文通过 `.dockerignore` 排除真实 `.env` 文件。
 
 ## 10. 远端大模型配置
 
@@ -297,7 +305,7 @@ docker run -p 8000:8000 --env-file .env issuepilot
 | `LLM_CUSTOM_BASE_URL` / `LLM_CUSTOM_API_KEY` / `LLM_CUSTOM_MODEL` | 自定义 OpenAI-compatible 网关 |
 | `LLM_TIMEOUT_SECONDS` / `LLM_TEMPERATURE` / `LLM_MAX_TOKENS` | 生成参数，默认 60 / 0.1 / 1600 |
 
-配置规则：`.env` 已预置全部厂商的 Base URL 与模型名，只需填写任意一家（或多家）的 API Key。系统优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商；若未指定/未填 Key，会自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。都未填 Key 时后端仍可启动，但 `/api/health` 会显示未配置，分诊返回 503 提示；填入 Key 后重启 Go 后端即可使用远端模型。
+配置规则：`.env` 已预置全部厂商的 Base URL 与模型名，只需填写任意一家（或多家）的 API Key。系统优先使用 `LLM_PROVIDER` 指定且已填 Key 的厂商；若未指定/未填 Key，会自动选择第一个已填 Key 的厂商（deepseek → qwen → ark → openai → custom）。都未填 Key 时后端仍可启动，但 `/api/health` 会显示未配置，分诊返回 503 提示；本地修改 `.env` 后重启 Go 后端，线上容器则更新部署平台 Secret / Environment Variables 并重新部署。
 
 **启用远端模型 3 步：**
 

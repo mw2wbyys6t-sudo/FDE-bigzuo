@@ -1,0 +1,14 @@
+services:
+  issuepilot:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${ISSUEPILOT_PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      ISSUEPILOT_MODE: "${ISSUEPILOT_MODE:-api}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-deepseek}"
+      LLM_DEEPSEEK_API_KEY: "${LLM_DEEPSEEK_API_KEY:?Set LLM_DEEPSEEK_API_KEY in the deployment environment}"
+      LLM_TIMEOUT_SECONDS: "${LLM_TIMEOUT_SECONDS:-60}"
