@@ -1300,32 +1300,58 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 			"timestamp": cursor.Format(time.RFC3339Nano),
 		})
 	}
+	pre := securityPrecheck(str(issue["title"]) + "\n" + str(issue["body"]))
+	// 在分类完成前依赖安全预检，完成后保留子 Agent 确认的安全信号。
+	fallbackType := map[string]any{
+		"type": "unknown", "confidence": 0,
+		"security_signals": pre["security_signals"], "injection_signals": pre["injection_signals"],
+	}
+	if pre["is_security"] == true {
+		fallbackType["type"] = "security"
+	}
 	failHuman := func(stage string, cause error) (map[string]any, map[string]any, []map[string]any, error) {
-		msg := fmt.Sprintf("远端大模型调用失败或契约校验未通过（%s），已按统一兜底转人工分诊；未自动写回、未关闭 Issue、未替维护者承诺。", stage)
-		pre := securityPrecheck(str(issue["title"]) + "\n" + str(issue["body"]))
-		addEvent("fallback", "统一兜底 · "+stage, "P1", "fallback", "failed", "模型调用或契约校验失败，降级人工（不静默改用本地规则替身）",
-			map[string]any{"error": txt(cause.Error(), 240), "fallback": "human_triage"}, []string{"fallback=human_triage"}, 2, false, "")
+		issueType := str(fallbackType["type"])
+		msg := fmt.Sprintf("%s失败，已转人工分诊，未执行写回。", stage)
 		agg := map[string]any{
-			"summary": msg, "priority": "—",
+			"type": issueType, "priority": "—",
 			"decisions": []map[string]any{
-				{"key": "type", "label": "类型", "value": "unknown", "reason": msg},
-				{"key": "governance", "label": "治理红线", "value": "仅建议", "reason": "不自动关闭；不替维护者承诺；写回需人工确认"},
+				{"key": "type", "label": "类型", "value": issueType, "reason": stage + "失败，需人工处理"},
+				{"key": "governance", "label": "治理红线", "value": "仅人工处理", "reason": "分诊未完成，已禁用写回"},
 			},
 			"actions": map[string]any{"auto_close": false, "writes_require_human_approval": true, "allowed_writes": []string{}, "forbidden": []string{"close_issue", "delete_issue", "auto_merge", "promise_fix"}},
 			"next_step": "human_triage",
 		}
-		addEvent("main_aggregate", "主 Agent · 兜底汇总", "P3", "aggregate", "completed", "失败降级：转人工分诊", agg, []string{"fallback=human_triage"}, 2, true, "aggregate")
-		addEvent("contract_audit", "契约校验 + 审计日志", "P1", "audit", "completed", "失败事件已记入审计；等待人工分诊",
-			map[string]any{"contract_valid": false, "append_only": true, "summary": msg}, []string{"schema_valid=false", "fallback=human_triage"}, 2, true, "")
-		tri := buildTriageResult(issue, traceID, triageID, cursor, map[string]any{"type": "unknown", "confidence": 0, "security_signals": pre["security_signals"], "injection_signals": pre["injection_signals"], "matched_rules": []string{"fallback=human_triage"}},
-			nil, nil, nil, agg, []map[string]any{{"agent": "fallback", "title": "统一兜底 · " + stage, "owner": "P1", "status": "failed", "summary": msg, "data": map[string]any{"error": cause.Error()}, "matchedRules": []string{"fallback=human_triage"}, "contractValid": false, "durationMs": 2, "inputSummary": "远端模型失败 / 契约不合法"}, {"agent": "main_aggregate", "title": "主 Agent · 兜底汇总", "owner": "P3", "status": "completed", "summary": msg, "data": agg, "matchedRules": []string{"fallback=human_triage"}, "contractValid": true, "durationMs": 2, "inputSummary": "失败降级"}},
+		var labels, reply map[string]any
+		if issueType == "security" {
+			msg = fmt.Sprintf("%s失败，保留 P0 安全升级。请安全负责人通过私有渠道处理，禁止公开回复。", stage)
+			agg["priority"] = "p0"
+			agg["next_step"] = "security_escalation"
+			labels = map[string]any{
+				"labels": []string{"security", "priority/p0", "security-escalated"},
+				"status": "pending_confirm", "module": nil, "owner_candidates": []any{}, "matched_keywords": []any{},
+			}
+			reply = map[string]any{
+				"draft_md": nil, "internal_note": msg, "tone": "internal_security", "follow_up_questions": []any{},
+				"promise_check": map[string]any{"passed": true, "blocked": []any{}},
+				"needs_human_review": true, "can_auto_post": false,
+			}
+		}
+		agg["summary"] = msg
+		rule := "fallback=" + str(agg["next_step"])
+		failure := map[string]any{"type": issueType, "error": txt(cause.Error(), 240), "fallback": agg["next_step"]}
+		addEvent("fallback", "统一兜底 · "+stage, "P1", "fallback", "failed", msg, failure, []string{rule}, 2, false, "")
+		addEvent("main_aggregate", "主 Agent · 兜底汇总", "P3", "aggregate", "completed", msg, agg, []string{rule}, 2, true, "aggregate")
+		addEvent("contract_audit", "契约校验 + 审计日志", "P1", "audit", "completed", "失败事件已记入审计，等待人工处理",
+			map[string]any{"type": issueType, "contract_valid": false, "append_only": true, "summary": msg}, []string{"schema_valid=false", rule}, 2, false, "")
+		results := []map[string]any{
+			{"agent": "fallback", "title": "统一兜底 · " + stage, "owner": "P1", "status": "failed", "summary": msg, "data": failure, "matchedRules": []string{rule}, "contractValid": false, "durationMs": 2, "inputSummary": "远端模型失败 / 契约不合法"},
+			{"agent": "main_aggregate", "title": "主 Agent · 兜底汇总", "owner": "P3", "status": "completed", "summary": msg, "data": agg, "matchedRules": []string{rule}, "contractValid": true, "durationMs": 2, "inputSummary": "失败降级"},
+		}
+		tri := buildTriageResult(issue, traceID, triageID, cursor, fallbackType, nil, labels, reply, agg, results,
 			map[string]any{"plan": []any{}}, events, audit, settings, started, cursor)
-		tr := buildTrace(traceID, triageID, issue, "unknown", started, cursor, events, audit, settings)
+		tr := buildTrace(traceID, triageID, issue, issueType, started, cursor, events, audit, settings)
 		return tri, tr, audit, nil
 	}
-
-	text := str(issue["title"]) + "\n" + str(issue["body"])
-	pre := securityPrecheck(text)
 	addEvent("precheck", "输入预检与内容隔离", "P1", "precheck", "completed", "安全信号词 + 提示注入特征扫描；Issue 文本按不可信数据处理",
 		map[string]any{"security_signals": pre["security_signals"], "injection_signals": pre["injection_signals"], "sanitized": true, "is_security": pre["is_security"]},
 		append([]string{}, signalRules(pre["security_signals"])...), 2, true, "")
@@ -1358,6 +1384,9 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 	addEvent("type_triage", "子 Agent 1 · 类型识别", "P4", "classify", "completed", "只读 Issue 文本；输出类型、置信度、证据片段与安全信号", typeResult, toStrings(typeResult["matched_rules"]), typeMs, true, "subagent")
 
 	issueType := str(typeResult["type"])
+	if issueType == "security" {
+		fallbackType = typeResult
+	}
 	routeChain := map[string]string{
 		"security": "子 Agent 1 → 子 Agent 2 ∥ 子 Agent 3 → 子 Agent 4（内部升级）→ 主 Agent 汇总",
 		"bug":      "子 Agent 1 → 子 Agent 2 ∥ 子 Agent 3 → 子 Agent 4 → 主 Agent 汇总",
