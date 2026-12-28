@@ -119,20 +119,20 @@
 
 **选型结论：所有智能体统一运行在 IssuePilot Agent Harness（IAH v1）中。**
 
-- **Harness 运行时**：`backend/agent.go`（`runInHarness`）；每个 LLM Agent 都必须经过同一条 Harness Loop：
+- **Harness 运行时**：`backend/agent.go`。最终 LLM 接入时由 `runInHarness` 执行远端模型；当前 tty 阶段的 P4 子 Agent 共用 `runP4SubAgent`（单 Skill + 输出契约 + guardrail），主 Agent 为固定 4 路委托 + 规则汇总。二者遵循同一 Harness Loop 语义：
 
 ```text
-context_isolation → pre_skill → model_call → post_guardrail → contract_validation → audit
+context_isolation → pre_skill → skill_or_brain_call → post_guardrail → contract_validation → audit
 ```
 
 | Harness 环节 | 作用 |
 |---|---|
 | context_isolation | Issue 文本按不可信数据隔离，注入安全预检 / 提示注入信号 |
 | pre_skill | 按 Agent 白名单注入只读规则、表、模板与契约要求 |
-| model_call | 经 LLMClient 调**远端 OpenAI-compatible API**（不运行本地模型） |
+| skill_or_brain_call | 当前阶段调用确定性 Skill；最终 LLM 接入后由可选 brain 调**远端 OpenAI-compatible API**（不运行本地模型） |
 | post_guardrail | 安全 OR 强制、证据一致性、标签白名单、承诺词/关闭拦截、治理动作裁决 |
-| contract_validation | 字段 / 类型 / 六项委托契约 / TriageResult 结构校验 |
-| audit | 记录 agent、owner、model、latency、usage 与每一步 Skill 到 trace / audit |
+| contract_validation | 字段 / 类型 / TriageResult 结构校验；主 Agent 委托为固定 4 路（每个子 Agent 1 个 Skill） |
+| audit | 记录 agent、owner、耗时与每一步 Skill / brain 调用到 trace / audit |
 
 - **AgentSpec 注册**：`server/agent_framework.py` 统一管理每个 Agent 的 system prompt、owner、max_tokens、失败兜底；统一入口 `run_agent_json()`。
 - **确定性 Skill**：P1 的 3 个底座 Skill + P4 的 4 个工具包全部为只读确定性函数，可离线单测；Harness 另有内置护栏 Skill（安全预检、标签白名单、承诺词守卫、委托契约校验、治理动作校验、审计）。
@@ -326,7 +326,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 | POST | `/api/issues/{id}/reject` | 打回人工队列 |
 | GET | `/api/traces` / `/api/traces/{traceId}` | 轨迹列表 / 详情（含 Harness 步骤与审计） |
 | GET | `/api/audit` | 审计记录（可按 `issue_id` / `trace_id` 过滤） |
-| GET | `/api/config` | 框架 / Harness / 标签 / 模块 / 路由 / 类型规则 / 模板 |
+| GET | `/api/config` | 框架 / Harness / 标签 / 模块 / 路由 / 类型规则 / 回复模板 / 证据规则与追问模板 / P4 数据表归属 |
 | GET | `/api/security` | 安全队列 + 32 条安全回归 + 红线自检 + SOP |
 
 ## 12. 安全设计与治理红线
@@ -359,6 +359,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 - Vue 前端 `npm run build`（vue-tsc + Vite）编译通过；
 - Go 后端 Mock 冒烟测试通过：13 条种子 Issue、3 条安全类、1 条已确认样本、32/32 安全回归、5/5 红线自检；
 - 当前 tty 阶段（本地 Skill）验证：`go test -count=1 ./...` 通过（4 个子 Agent 契约、32 条安全回归、主 Agent 固定 4 路委托、无 LLM 路径、DeepSeek brain 冒烟）；`go run .` 无需 API Key，实际调用 `/api/issues/{id}/triage` 成功，主 Agent 与 4 个子 Agent 均无 `_llm` 元数据；
+- tty-only CI `tty-ci` 已实际运行：backend `go vet` + `go test -count=1`、frontend `npm ci` + `npm run build` 全部通过；触发器只包含 tty 两个分支；
 - 基线远端模型链路曾通过模拟 OpenAI-compatible 服务验证：主 Agent + 4 个子 Agent 共 6 次远端调用，Harness 6 步轨迹完整，标签白名单与安全类不公开草稿生效（当前 tty 阶段运行路径不使用 LLM，保留给最终接入）；
 - 公开演示站（Vue 工作台 + 内置 Mock 快照）已部署并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>；
 - 项目报告已公开部署并验证在线：<https://37qb36mq105nud1qkt8.traesite.cn>；
@@ -397,4 +398,8 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 - 四组数据表已按子 Agent / 工具包拆分到 `backend/p4_type_triage_data.go`、`p4_evidence_check_data.go`、`p4_label_owner_data.go`、`p4_reply_draft_data.go`；32 条安全漏报回归样本在 `p4_type_triage_safety_data.go`，回复模板由 `draft_reply` 直接读取。
 - P4 基座统一执行输出契约校验（schema adapter），并用独立测试覆盖 4 个子 Agent 契约、失败行为、安全升级路径与数据映射。
 - 当前 P4 执行路径为确定性 Skill（每个子 Agent 只调用 1 个 Skill），不调用最终 LLM；`P4Brain` 接口留给负责人接入。
+- `/api/config` 已暴露 `evidenceRules`（证据正则、缺失项、追问模板）与 `p4DataAssets`；每个 P4 Skill 带 `data_assets`，规则与数据页可直接查看数据表归属与证据追问模板。
+- 运行模式 UI 已修复（modeLabel 等改为 computed）：默认显示「本地 Skill 模式」，最终 API 配置标记为「待接入」；Dashboard / Config / TraceDetail 文案同步。
+- Harness 信息与 7 个官方 Skill 清单已对齐，原护栏列表移到 `harness.guardrails`；模型层描述明确当前本地 Skill、最终 LLM 待接入。
+- tty-only CI 见 [`.github/workflows/tty-ci.yml`](.github/workflows/tty-ci.yml)。
 - 本工作流的唯一允许分支与 PR 规则见 [`TTY_BRANCH_POLICY.md`](TTY_BRANCH_POLICY.md) 和 [`AGENTS.md`](AGENTS.md)。

@@ -47,7 +47,7 @@
 | 子 Agent / 工具包 | 数据表 | 消费方 |
 |---|---|---|
 | 类型识别 | 安全 / 注入 / bug / feature / question 分类规则；`seedTypeRules`；32 条安全回归样本 | `classify_issue`、P1 `securityPrecheck`（只读共享安全/注入表）、`runSecurityRegression`、`/api/config` |
-| 证据核查 | 证据正则与否定词规则、`missingLabels`、`followUpQuestions` | `check_evidence`、错误/追问模板 |
+| 证据核查 | 证据正则与否定词规则、`missingLabels`、`followUpQuestions` | `check_evidence`、错误/追问模板、`/api/config` |
 | 标签负责人 | `seedLabels`、`seedModules`、`seedOwners` | `match_labels_and_owner`、`/api/config` |
 | 回复草稿 | `promiseRuleSpecs`、`promiseTestPhrases`、`seedReplyTemplates` | `draft_reply`、`promiseFilter`、`/api/config` |
 
@@ -57,6 +57,7 @@
 - `seedReplyTemplates` 不是摆设：`buildReplyMock` 用 `p4ReplyTemplate` / `p4RenderReplyTemplate` 渲染草稿，因此“配置页展示的模板”和“实际生成的草稿”是同一份数据。
 - 证据缺失项的 `present=false` 时 `evidence` 必须为空；该约束同时由数据一致性测试和 schema adapter 强制。
 - 回复技能会区分“不会自动关闭 / 禁止自动关闭”这类安全表述与真正的承诺/关闭动作，避免误拦安全话术。
+- `/api/config` 对外暴露：`evidenceRules`（`patterns` / `missingLabels` / `followUpQuestions`）、`p4DataAssets`（Skill key → 数据表文件）；每个 P4 Skill 带 `key` / `agent_key` / `data_assets`。规则与数据页的「Skill 数据表」列与「证据核查规则与追问模板」表直接展示这些数据。
 
 ## 5. 输出契约（schema adapter）与失败行为
 
