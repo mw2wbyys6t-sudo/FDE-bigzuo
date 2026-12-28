@@ -20,7 +20,7 @@
         <div class="card kpi-card"><div class="kpi-label">标签规范表</div><div class="kpi-value">{{ config.labels.length }}</div><div class="kpi-hint">类型 / 优先级 / 状态 / 模块</div></div>
         <div class="card kpi-card"><div class="kpi-label">模块与负责人映射</div><div class="kpi-value">{{ config.modules.length }}</div><div class="kpi-hint">模块不明 → 标待确认</div></div>
         <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR 子 Agent 判定</div></div>
-        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 大模型走远端 API</div></div>
+        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 当前本地 Skill</div></div>
       </div>
 
       <div class="card" style="overflow: hidden">
@@ -34,7 +34,7 @@
                     <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">{{ config.harness.description }}</p>
                   </div>
                   <div class="tag-row">
-                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-red'">{{ config.llm.mode === 'mock' ? 'Mock 测试模式' : config.llm.configured ? `远端模型 · ${config.llm.model}` : '未配置模型 API' }}</span>
+                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-amber'">{{ config.llm.mode === 'mock' ? '本地 Skill 模式' : config.llm.configured ? `远端模型已配置（待接入）` : '本地 Skill 模式' }}</span>
                     <span class="badge badge-violet">5 个 Agent · 7 个 Skill</span>
                   </div>
                 </div>
@@ -54,7 +54,7 @@
               </div>
 
               <div v-if="config.framework">
-                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化 JSON 输入 → 远端模型 JSON 输出 → 契约校验 → 失败转人工</p></div></div>
+                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化输入 → 确定性 Skill / 可选 LLM brain → 契约校验 → 失败转人工</p></div></div>
                 <div class="grid-2">
                   <div v-for="a in config.framework.agents" :key="a.key" class="card-soft" style="padding: 14px">
                     <div style="display: flex; justify-content: space-between; gap: 8px">
