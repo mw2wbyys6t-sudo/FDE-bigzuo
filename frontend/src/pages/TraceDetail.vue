@@ -83,7 +83,7 @@
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">开始时间</span><b>{{ formatDateTime(trace.startedAt) }}</b></div>
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Trace ID</span><span class="mono" style="font-size: 11px">{{ trace.traceId }}</span></div>
               <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">Triage ID</span><span class="mono" style="font-size: 11px">{{ trace.triageId }}</span></div>
-              <div v-if="trace.mode" style="display: flex; justify-content: space-between"><span style="color: var(--muted)">运行模式</span><b>{{ trace.mode === 'mock' ? 'Mock 测试模式' : '远端大模型' }}{{ trace.model ? ` · ${trace.model}` : '' }}</b></div>
+              <div v-if="trace.mode" style="display: flex; justify-content: space-between"><span style="color: var(--muted)">运行模式</span><b>{{ trace.mode === 'mock' ? '本地 Skill 模式' : '远端模型（待接入）' }}{{ trace.mode !== 'mock' && trace.model ? ` · ${trace.model}` : '' }}</b></div>
             </div>
             <div class="card-soft" style="margin-top: 12px; padding: 10px; font-size: 11.5px; line-height: 1.65; color: var(--muted)">审计日志 append-only：记录每个 Agent 的输入摘要、输出、决定与命中规则，支持倒查是哪个边界出了问题。</div>
           </div>
