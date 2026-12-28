@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -196,6 +198,21 @@ func (s *Store) sortedIssues(q, typ, status string) []map[string]any {
 		return toFloat(items[i]["number"], 0) > toFloat(items[j]["number"], 0)
 	})
 	return items
+}
+
+// 分诊结束后仍会追加人工操作。读取时按轨迹重建时间顺序，不修改原始快照。
+func (s *Store) traceWithAudit(traceID string) map[string]any {
+	trace := s.traces[traceID]
+	if trace == nil || traceID == "" {
+		return nil
+	}
+	out := maps.Clone(trace)
+	records := s.sortedAudit("", traceID)
+	if len(records) > 0 {
+		slices.Reverse(records)
+		out["audit"] = records
+	}
+	return out
 }
 
 func (s *Store) sortedAudit(issueID, traceID string) []map[string]any {

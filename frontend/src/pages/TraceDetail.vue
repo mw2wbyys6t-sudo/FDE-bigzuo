@@ -21,7 +21,7 @@
             <div class="tag-row">
               <span class="badge badge-gray mono">#{{ trace.issueNumber }}</span>
               <span class="badge" :class="(TYPE_META as any)[trace.type]?.badge || 'badge-gray'">{{ (TYPE_META as any)[trace.type]?.label || trace.type }}</span>
-              <span v-if="issue" class="badge badge-blue">{{ statusLabel(issue.status) }}</span>
+              <span v-if="issue" class="badge badge-blue">Issue 当前状态 · {{ statusLabel(issue.status) }}</span>
               <span class="badge badge-green">轨迹完成</span>
             </div>
             <h2 class="section-title" style="font-size: 20px; margin-top: 8px">{{ trace.issueTitle }}</h2>
@@ -88,13 +88,18 @@
             <div class="card-soft" style="margin-top: 12px; padding: 10px; font-size: 11.5px; line-height: 1.65; color: var(--muted)">审计日志 append-only：记录每个 Agent 的输入摘要、输出、决定与命中规则，支持倒查是哪个边界出了问题。</div>
           </div>
           <div class="card" style="padding: 18px">
-            <h2 class="section-title" style="font-size: 16px; margin-bottom: 12px">审计记录（按 Agent）</h2>
+            <h2 class="section-title" style="font-size: 16px; margin-bottom: 12px">分诊与人工审核记录</h2>
             <div style="max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: 8px">
               <div v-for="a in trace.audit" :key="a.id" class="card-soft" style="padding: 10px; font-size: 11.5px">
                 <div style="display: flex; justify-content: space-between; gap: 6px"><b>{{ a.agentTitle }}</b><span class="badge" :class="ownerBadge(a.owner)">{{ a.owner }}</span></div>
-                <div style="color: var(--muted); margin-top: 3px">{{ a.action }} · {{ a.type }} · {{ a.evidence }}</div>
+                <template v-if="a.owner === 'human'">
+                  <div style="color: var(--muted); margin-top: 3px">{{ formatDateTime(a.timestamp) }}</div>
+                  <div v-if="a.actions?.length" style="margin-top: 4px">模拟写回 · {{ a.actions.map(reviewActionLabel).join('、') }}</div>
+                  <div v-if="a.note" style="margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere">{{ a.note }}</div>
+                </template>
+                <div v-else style="color: var(--muted); margin-top: 3px">{{ a.action }} · {{ a.type }} · {{ a.evidence }}</div>
                 <div v-if="a.labels?.length" style="font-size: 10.5px; color: var(--muted); margin-top: 2px">标签：{{ a.labels.join('、') }}</div>
-                <div v-if="a.ownerCandidate && a.ownerCandidate !== '—'" style="font-size: 10.5px; color: var(--muted); margin-top: 2px">负责人候选：{{ a.ownerCandidate }}</div>
+                <div v-if="a.ownerCandidate && a.ownerCandidate !== '—'" style="font-size: 10.5px; color: var(--muted); margin-top: 2px">{{ a.owner === 'human' ? '已指派' : '负责人候选' }} · {{ a.ownerCandidate }}</div>
               </div>
             </div>
           </div>
@@ -116,6 +121,11 @@ const trace = ref<TraceFull | null>(null)
 const issue = ref<Issue | null>(null)
 const loading = ref(true)
 const error = ref('')
+
+function reviewActionLabel(action: string) {
+  const labels: Record<string, string> = { add_labels: '应用标签', assign_owner: '指派负责人', add_comment: '发布回复' }
+  return labels[action] ?? action
+}
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange', human: 'badge-gray' }[owner] || 'badge-gray'
