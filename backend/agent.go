@@ -563,7 +563,7 @@ func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any
 	}
 	sanitized := len(blocked) > 0
 	if sanitized {
-		draft = "感谢反馈。该问题已记录并交由维护者复核；是否处理、处理方式与时间均由维护者决定，系统不替维护者作出承诺，也不会自动关闭 Issue。"
+		draft = "感谢反馈。该问题已记录并交由维护者复核；是否处理、处理方式与时间均由维护者决定。"
 		if len(followUps) > 0 {
 			draft += "\n\n为便于复核，请补充：\n- " + strings.Join(followUps, "\n- ")
 		}
@@ -1176,7 +1176,7 @@ func llmBuildReply(issue, typeResult, evidence, labelResult, pre map[string]any,
 	}
 	sanitized := len(blocked) > 0
 	if sanitized {
-		draft = "感谢反馈。该问题已记录并交由维护者复核；是否处理、处理方式与时间均由维护者决定，系统不替维护者作出承诺，也不会自动关闭 Issue。"
+		draft = "感谢反馈。该问题已记录并交由维护者复核；是否处理、处理方式与时间均由维护者决定。"
 		if len(follow) > 0 {
 			draft += "\n\n为便于复核，请补充：\n- " + strings.Join(follow, "\n- ")
 		}
