@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -221,11 +222,35 @@ func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "trace": trace})
 }
 
+// 在同一把写锁内核对维护者看到的分诊版本并执行操作。旧客户端可省略 triageId。
+func (a *App) reviewTarget(w http.ResponseWriter, id, triageID string) (map[string]any, map[string]any) {
+	issue, ok := a.store.issues[id]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+		return nil, nil
+	}
+	tid := str(issue["triageId"])
+	triage := a.store.triages[tid]
+	if triage == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请先运行分诊。"})
+		return nil, nil
+	}
+	if triageID != "" && triageID != tid {
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": "分诊结果已更新，请刷新后重新核对。"})
+		return nil, nil
+	}
+	if triage["approval"] != nil || triage["status"] == "approved" {
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": "此分诊已确认，请刷新查看处理记录。"})
+		return nil, nil
+	}
+	return issue, triage
+}
+
 func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
 	var payload struct {
-		Actions []string `json:"actions"`
-		Note    string   `json:"note"`
+		TriageID string   `json:"triageId"`
+		Actions  []string `json:"actions"`
+		Note     string   `json:"note"`
 	}
 	if err := readJSON(r, &payload); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请求体格式错误"})
@@ -233,15 +258,8 @@ func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
 	}
 	a.store.mu.Lock()
 	defer a.store.mu.Unlock()
-	issue, ok := a.store.issues[id]
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
-		return
-	}
-	tid := str(issue["triageId"])
-	triage, ok := a.store.triages[tid]
-	if !ok {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "该 Issue 尚未分诊，不能确认写回"})
+	issue, triage := a.reviewTarget(w, r.PathValue("id"), payload.TriageID)
+	if triage == nil {
 		return
 	}
 	if err := a.store.applyApproval(issue, triage, payload.Actions, payload.Note); err != nil {
@@ -252,21 +270,21 @@ func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) handleReject(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
 	var payload struct {
-		Reason string `json:"reason"`
+		TriageID string `json:"triageId"`
+		Reason   string `json:"reason"`
 	}
-	_ = readJSON(r, &payload)
-	a.store.mu.Lock()
-	defer a.store.mu.Unlock()
-	issue, ok := a.store.issues[id]
-	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
+	if err := readJSON(r, &payload); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "请求体格式错误"})
 		return
 	}
-	tid := str(issue["triageId"])
-	triage := a.store.triages[tid]
-	if triage != nil {
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	issue, triage := a.reviewTarget(w, r.PathValue("id"), payload.TriageID)
+	if triage == nil {
+		return
+	}
+	if triage["status"] != "human_queue" {
 		triage["status"] = "human_queue"
 		a.store.audit = append(a.store.audit, map[string]any{
 			"id": shortID("aud"), "traceId": triage["traceId"], "triageId": triage["id"],

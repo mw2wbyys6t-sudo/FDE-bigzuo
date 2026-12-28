@@ -121,20 +121,20 @@ export const api = {
     if (demoMode) return errDemo('运行分诊')
     return request<{ issue: Issue; triage: TriageFull; trace: TraceFull }>(`/issues/${id}/triage`, { method: 'POST' }, 120000)
   },
-  async approve(id: string, actions: string[], note = '') {
+  async approve(id: string, triageId: string, actions: string[], note = '') {
     await detectMode()
     if (demoMode) return errDemo('人工确认写回')
     return request<{ issue: Issue; triage: TriageFull; message: string }>(`/issues/${id}/approve`, {
       method: 'POST',
-      body: JSON.stringify({ actions, note }),
+      body: JSON.stringify({ triageId, actions, note }),
     })
   },
-  async reject(id: string, reason = '') {
+  async reject(id: string, triageId: string, reason = '') {
     await detectMode()
     if (demoMode) return errDemo('打回人工')
     return request<{ issue: Issue; triage: TriageFull | null; message: string }>(`/issues/${id}/reject`, {
       method: 'POST',
-      body: JSON.stringify({ reason }),
+      body: JSON.stringify({ triageId, reason }),
     })
   },
   async createIssue(payload: { title: string; body: string; author?: string }) {

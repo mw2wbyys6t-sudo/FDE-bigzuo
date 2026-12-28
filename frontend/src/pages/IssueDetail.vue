@@ -19,8 +19,8 @@
           <div class="meta-line">{{ issue.author }} · {{ issue.repo }} · {{ timeAgo(issue.createdAt) }} · 创建于 {{ formatDateTime(issue.createdAt) }}<template v-if="issue.owner"> · <b style="color: var(--green)">负责人 {{ issue.owner }}</b></template></div>
         </div>
         <div class="page-actions">
-          <el-button @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
-          <el-button :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
+          <el-button :disabled="!!busy" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
+          <el-button :disabled="!!busy" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
           <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
         </div>
       </div>
@@ -228,8 +228,8 @@
                     <el-input v-model="note" type="textarea" :rows="2" placeholder="例如：已复核，按建议分派；或说明打回原因…" />
                   </div>
                   <div style="display: flex; flex-direction: column; gap: 8px">
-                    <el-button type="primary" :loading="busy === 'approve'" @click="approve">确认应用（模拟写回）</el-button>
-                    <el-button :loading="busy === 'reject'" @click="reject">打回人工</el-button>
+                    <el-button type="primary" :disabled="!!busy" :loading="busy === 'approve'" @click="approve">确认应用（模拟写回）</el-button>
+                    <el-button :disabled="!!busy || triage.status === 'human_queue'" :loading="busy === 'reject'" @click="reject">打回人工</el-button>
                   </div>
                 </template>
                 <div class="card-soft" style="padding: 10px; font-size: 11px; line-height: 1.65; color: var(--muted)">
@@ -294,6 +294,8 @@ async function load() {
   error.value = ''
   try {
     const data = await api.issue(String(route.params.id))
+    if (triage.value?.id !== data.triage?.id) note.value = ''
+    notice.value = null
     issue.value = data.issue
     triage.value = data.triage
     selected.value = data.triage?.actions?.allowed_writes ? [...data.triage.actions.allowed_writes] : []
@@ -309,11 +311,12 @@ function toggleAction(action: string) {
 }
 
 async function runTriage() {
-  if (!issue.value) return
+  if (!issue.value || busy.value) return
   busy.value = 'triage'
   notice.value = null
   try {
     const data = await api.triage(issue.value.id)
+    note.value = ''
     issue.value = data.issue
     triage.value = data.triage
     selected.value = [...(data.triage.actions?.allowed_writes || [])]
@@ -326,7 +329,7 @@ async function runTriage() {
 }
 
 async function approve() {
-  if (!issue.value) return
+  if (!issue.value || !triage.value || busy.value) return
   if (selected.value.length === 0) {
     notice.value = { type: 'error', text: '至少选择一项白名单写回动作。' }
     return
@@ -334,7 +337,7 @@ async function approve() {
   busy.value = 'approve'
   notice.value = null
   try {
-    const data = await api.approve(issue.value.id, selected.value, note.value)
+    const data = await api.approve(issue.value.id, triage.value.id, selected.value, note.value)
     issue.value = data.issue
     triage.value = data.triage
     note.value = ''
@@ -347,11 +350,11 @@ async function approve() {
 }
 
 async function reject() {
-  if (!issue.value) return
+  if (!issue.value || !triage.value || busy.value) return
   busy.value = 'reject'
   notice.value = null
   try {
-    const data = await api.reject(issue.value.id, note.value || '维护者打回人工复核')
+    const data = await api.reject(issue.value.id, triage.value.id, note.value || '维护者打回人工复核')
     issue.value = data.issue
     if (data.triage) triage.value = data.triage
     note.value = ''
