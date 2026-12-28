@@ -247,6 +247,16 @@ func p4SubAgentSkillBindings() map[string]string {
 	return out
 }
 
+// p4SkillDataAssets returns the data files owned by each P4 Skill. It is used by
+// /api/config so the rule/data page can show where every toolkit's tables live.
+func p4SkillDataAssets() map[string][]string {
+	out := make(map[string][]string, len(p4SubAgents))
+	for _, agent := range p4SubAgents {
+		out[agent.SkillKey] = append([]string{}, agent.DataAssets...)
+	}
+	return out
+}
+
 // p4SkillDisplayName is used by docs/tests and future UI labels.
 func p4SkillDisplayName(key string) string {
 	if skill, ok := p4SkillRegistry[key]; ok {

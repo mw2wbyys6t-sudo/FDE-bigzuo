@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -58,5 +61,58 @@ func TestConfigInfoDescribesLocalSkillRuntime(t *testing.T) {
 		if key, ok := wantSkills[str(agent["key"])]; ok && !strings.Contains(model, key) {
 			t.Errorf("agent %s model does not mention skill %q: %q", str(agent["key"]), key, model)
 		}
+	}
+}
+
+func TestConfigAPIExposesEvidenceRulesAndP4DataAssets(t *testing.T) {
+	t.Setenv("ISSUEPILOT_MODE", "")
+	app := &App{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/config", app.handleConfig)
+	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("config API HTTP %d: %s", rec.Code, rec.Body.String())
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("config API JSON: %v", err)
+	}
+
+	evidence := toMap(payload["evidenceRules"])
+	patterns := toMap(evidence["patterns"])
+	if str(patterns["Repro"]) == "" || str(patterns["Logs"]) == "" {
+		t.Errorf("evidence patterns missing: %#v", patterns)
+	}
+	if got := len(toMap(evidence["missingLabels"])); got < 9 {
+		t.Errorf("missingLabels = %d, want >= 9", got)
+	}
+	if got := len(toMap(evidence["followUpQuestions"])); got < 9 {
+		t.Errorf("followUpQuestions = %d, want >= 9", got)
+	}
+	assets := toMap(payload["p4DataAssets"])
+	if len(assets) != 4 {
+		t.Errorf("p4DataAssets = %d, want 4", len(assets))
+	}
+	for skill, files := range assets {
+		if len(toStrings(files)) == 0 {
+			t.Errorf("P4 skill %q has no data assets", skill)
+		}
+	}
+
+	framework := toMap(payload["framework"])
+	p4SkillsWithData := 0
+	for _, skill := range toMaps(framework["skills"]) {
+		if str(skill["owner"]) != "P4" {
+			continue
+		}
+		p4SkillsWithData++
+		if str(skill["key"]) == "" || len(toStrings(skill["data_assets"])) == 0 {
+			t.Errorf("P4 skill %q lacks key/data_assets: %#v", str(skill["name"]), skill)
+		}
+	}
+	if p4SkillsWithData != 4 {
+		t.Errorf("framework P4 skill count = %d, want 4", p4SkillsWithData)
 	}
 }

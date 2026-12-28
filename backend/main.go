@@ -349,6 +349,10 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"framework": frameworkInfo(), "harness": harnessInfo(), "llm": getSettings().PublicInfo(),
 		"labels": labels, "modules": seedModules(), "owners": seedOwners(),
 		"typeRules": seedTypeRules(), "routeTable": seedRouteTable(), "replyTemplates": seedReplyTemplates(),
+		"evidenceRules": map[string]any{
+			"patterns": evidenceRulePatterns, "missingLabels": missingLabels, "followUpQuestions": followUpQuestions,
+		},
+		"p4DataAssets":    p4SkillDataAssets(),
 		"securitySignals": signals,
 		"governance": map[string]any{
 			"autoClose": false, "writesRequireHumanApproval": true,
