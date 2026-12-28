@@ -87,19 +87,23 @@ func (s *Store) applyApproval(issue, triage map[string]any, actions []string, no
 			return fmt.Errorf("越权写回：动作 %s 不在白名单内。", action)
 		}
 	}
-	appliedLabels := []string{}
 	appliedOwner := any(nil)
+	if contains(actions, "assign_owner") {
+		owner := primaryOwnerName(triage["owners"])
+		if owner == "" {
+			return errors.New("缺少有效的负责人候选，请重新分诊或取消指派")
+		}
+		appliedOwner = owner
+	}
+	appliedLabels := []string{}
 	commentPosted := false
 	if contains(actions, "add_labels") {
 		appliedLabels = toStrings(triage["labels"])
 		existing := toStrings(issue["labels"])
 		issue["labels"] = uniqueStrings(append(existing, appliedLabels...))
 	}
-	if contains(actions, "assign_owner") {
-		if owners := toMaps(triage["owners"]); len(owners) > 0 {
-			appliedOwner = owners[0]["name"]
-			issue["owner"] = appliedOwner
-		}
+	if appliedOwner != nil {
+		issue["owner"] = appliedOwner
 	}
 	if contains(actions, "add_comment") {
 		commentPosted = true
