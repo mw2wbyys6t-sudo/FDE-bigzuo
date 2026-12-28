@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Rules & Data</div>
         <h1 class="page-title font-display">规则与数据</h1>
-        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型规则与回复模板的只读展示；变更走 Owner 评审。</p>
+        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型与证据规则、回复 / 追问模板的只读展示；变更走 Owner 评审。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -78,6 +78,7 @@
                   <el-table-column prop="name" label="Skill" min-width="130" />
                   <el-table-column label="Owner" width="80"><template #default="{ row }"><span class="badge" :class="ownerBadge(row.owner)">{{ row.owner }}</span></template></el-table-column>
                   <el-table-column prop="type" label="类型" width="110" />
+                  <el-table-column label="数据表" min-width="190"><template #default="{ row }"><span v-if="row.data_assets?.length" class="mono" style="font-size: 11px">{{ row.data_assets.join('、') }}</span><span v-else style="color: var(--muted)">—</span></template></el-table-column>
                   <el-table-column label="输入 → 输出" min-width="140"><template #default="{ row }">{{ row.input }} → {{ row.output }}</template></el-table-column>
                   <el-table-column prop="description" label="职责" min-width="220" />
                 </el-table>
@@ -140,6 +141,24 @@
                 <pre class="pre-box" style="background: #fff; font-size: 12px">{{ tpl.template }}</pre>
               </div>
             </div>
+            <div v-if="config.evidenceRules" style="margin-top: 20px">
+              <div class="section-head">
+                <div>
+                  <h3 class="section-title" style="font-size: 15px">证据核查规则与追问模板</h3>
+                  <p class="section-sub">P4 · check_evidence 数据表：字段缺失项、追问模板与匹配正则（只读）</p>
+                </div>
+                <span class="badge badge-amber">{{ evidenceRows.length }} 个证据字段</span>
+              </div>
+              <el-table :data="evidenceRows" size="small">
+                <el-table-column prop="key" label="字段 key" width="100" />
+                <el-table-column prop="label" label="缺失项 / 展示名" min-width="150" />
+                <el-table-column prop="question" label="追问模板" min-width="260" />
+              </el-table>
+              <details style="margin-top: 12px">
+                <summary style="cursor: pointer; font-size: 12px; color: var(--muted)">查看证据匹配正则（只读）</summary>
+                <pre class="pre-box" style="background: #fff; font-size: 11px; margin-top: 8px">{{ evidencePatternJson }}</pre>
+              </details>
+            </div>
           </el-tab-pane>
         </el-tabs>
       </div>
@@ -152,7 +171,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import type { ConfigResponse } from '../types'
 import { labelBadgeClass } from '../utils'
@@ -162,6 +181,16 @@ const loading = ref(true)
 const error = ref('')
 const tab = ref('framework')
 const notice = ref('')
+const evidenceRows = computed(() => {
+  const ev = config.value?.evidenceRules
+  if (!ev) return []
+  return Object.keys(ev.missingLabels || {}).map((key) => ({
+    key,
+    label: ev.missingLabels[key] || '',
+    question: ev.followUpQuestions?.[key] || '',
+  }))
+})
+const evidencePatternJson = computed(() => JSON.stringify(config.value?.evidenceRules?.patterns || {}, null, 2))
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange' }[owner] || 'badge-gray'

@@ -283,6 +283,9 @@ export interface FrameworkSkill {
   input: string
   output: string
   description: string
+  key?: string
+  agent_key?: string
+  data_assets?: string[]
 }
 
 export interface HarnessInfo {
@@ -295,6 +298,7 @@ export interface HarnessInfo {
   failure: string
   components: { name: string; desc: string }[]
   skills: { name: string; owner: string; desc: string }[]
+  guardrails?: { name: string; owner: string; desc: string }[]
 }
 
 export interface FrameworkInfo {
@@ -323,6 +327,12 @@ export interface ConfigResponse {
   typeRules: { type: string; name: string; rule: string; fallback: string }[]
   routeTable: { type: string; priority: string; chain: string; fallback: string }[]
   replyTemplates: { name: string; when: string; template: string }[]
+  evidenceRules?: {
+    patterns: Record<string, string>
+    missingLabels: Record<string, string>
+    followUpQuestions: Record<string, string>
+  }
+  p4DataAssets?: Record<string, string[]>
   securitySignals: string[]
   governance: {
     autoClose: boolean

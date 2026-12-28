@@ -1699,6 +1699,7 @@ func harnessInfo() map[string]any {
 }
 
 func frameworkInfo() map[string]any {
+	dataAssets := p4SkillDataAssets()
 	return map[string]any{
 		"name":          "IssuePilot Agent Framework（IAH v1 · Harness）",
 		"description":   "统一所有智能体的 Harness 运行时：统一输入输出契约、确定性 Skill、可选 LLM brain、失败兜底与审计。",
@@ -1715,10 +1716,10 @@ func frameworkInfo() map[string]any {
 			{"name": "编排调度器", "owner": "P1", "type": "底座 Skill", "input": "任务", "output": "执行计划", "description": "按路由器规则控制顺序、并行、超时、重试与失败降级"},
 			{"name": "委托契约校验器", "owner": "P1", "type": "底座 Skill", "input": "委托单", "output": "校验结果", "description": "校验目标 / 上下文 / 权限 / 预期输出 / 完成标准 / 失败行为六项"},
 			{"name": "审计日志器", "owner": "P1", "type": "底座 Skill", "input": "执行轨迹", "output": "审计记录", "description": "按 Agent 记录输入输出、决定、命中规则、模型与耗时，append-only"},
-			{"name": "类型识别工具包", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "类型识别输出", "description": "安全信号汇总、证据片段抽取与置信度校验（确定性部分）"},
-			{"name": "证据核查工具包", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "证据核查输出", "description": "字段映射、缺失项中文标签与追问项生成"},
-			{"name": "标签负责人工具包", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "匹配结果", "description": "标签白名单校验、模块与负责人映射"},
-			{"name": "回复草稿工具包", "owner": "P4", "type": "工具包 Skill", "input": "结构化输出", "output": "草稿结果", "description": "承诺词拦截、关闭表述拦截、安全类公开草稿强制置空"},
+			{"name": "类型识别工具包", "key": "classify_issue", "agent_key": "type_triage", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "类型识别输出", "description": "安全信号汇总、证据片段抽取与置信度校验（确定性部分）", "data_assets": dataAssets["classify_issue"]},
+			{"name": "证据核查工具包", "key": "check_evidence", "agent_key": "evidence_check", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "证据核查输出", "description": "字段映射、缺失项中文标签与追问项生成", "data_assets": dataAssets["check_evidence"]},
+			{"name": "标签负责人工具包", "key": "match_labels_and_owner", "agent_key": "label_owner", "owner": "P4", "type": "工具包 Skill", "input": "结构化输入", "output": "匹配结果", "description": "标签白名单校验、模块与负责人映射", "data_assets": dataAssets["match_labels_and_owner"]},
+			{"name": "回复草稿工具包", "key": "draft_reply", "agent_key": "reply_draft", "owner": "P4", "type": "工具包 Skill", "input": "结构化输出", "output": "草稿结果", "description": "承诺词拦截、关闭表述拦截、安全类公开草稿强制置空", "data_assets": dataAssets["draft_reply"]},
 		},
 	}
 }
