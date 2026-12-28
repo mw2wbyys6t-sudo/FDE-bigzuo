@@ -910,20 +910,30 @@ func llmClassify(issue, pre map[string]any, client *LLMClient) (map[string]any, 
 			signals = append(signals, map[string]any{"rule": rule, "keyword": kw, "span": span})
 		}
 	}
-	for _, s := range toMaps(data["security_signals"]) {
-		addSig(firstNonEmpty(str(s["rule"]), "安全信号"), txt(s["keyword"], 80), txt(s["span"], 120))
-	}
 	for _, s := range toMaps(pre["security_signals"]) {
 		addSig(firstNonEmpty(str(s["rule"]), "安全信号"), str(s["keyword"]), str(s["span"]))
 	}
 	for _, s := range toMaps(pre["injection_signals"]) {
 		addSig("提示注入："+str(s["rule"]), str(s["keyword"]), str(s["span"]))
 	}
+	// 先保留预检依据，避免模型重复上报挤掉预检信号。空占位项不触发升级。
+	for _, s := range toMaps(data["security_signals"]) {
+		rule, _ := s["rule"].(string)
+		keyword, _ := s["keyword"].(string)
+		span, _ := s["span"].(string)
+		rule, keyword, span = txt(rule, 80), txt(keyword, 80), txt(span, 120)
+		if rule != "" || keyword != "" || span != "" {
+			addSig(firstNonEmpty(rule, "模型安全信号"), keyword, span)
+		}
+	}
 	if pre["is_security"] == true {
 		t = "security"
 		if conf < 0.99 {
 			conf = 0.99
 		}
+	} else if len(signals) > 0 {
+		// 类型和安全信号冲突时走私有通道，保留模型原始置信度。
+		t = "security"
 	}
 	if t == "security" && len(signals) == 0 {
 		addSig("LLM 判定为安全", "model judgement", "")
