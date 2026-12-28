@@ -290,8 +290,14 @@ func (s *Store) stats(settings Settings) map[string]any {
 	if len(activity) > 10 {
 		activity = activity[:10]
 	}
-	for _, a := range activity {
-		a["summary"] = fmt.Sprintf("%v · %v", a["agentTitle"], a["action"])
+	recentActivity := make([]map[string]any, 0, len(activity))
+	for _, record := range activity {
+		entry := make(map[string]any, len(record)+1)
+		for key, value := range record {
+			entry[key] = value
+		}
+		entry["summary"] = fmt.Sprintf("%v · %v", entry["agentTitle"], entry["action"])
+		recentActivity = append(recentActivity, entry)
 	}
 	agentDefs := [][3]string{
 		{"main_plan", "主 Agent · 入口与汇总", "P3"},
@@ -326,7 +332,7 @@ func (s *Store) stats(settings Settings) map[string]any {
 	}
 	return map[string]any{
 		"counts": counts, "avgTriageMs": avgMs, "typeDistribution": dist, "trend": trend,
-		"recentActivity": activity, "agentHealth": agentHealth,
+		"recentActivity": recentActivity, "agentHealth": agentHealth,
 		"securityQueue": securityQueue, "humanQueue": humanQueue,
 		"llm": settings.PublicInfo(), "generatedAt": nowISO(),
 	}
