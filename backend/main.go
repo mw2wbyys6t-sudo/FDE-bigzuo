@@ -156,6 +156,10 @@ func (a *App) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 	if author == "" {
 		author = "demo-user"
 	}
+	if len([]rune(title)) > 200 || len([]rune(body)) > 20000 || len([]rune(author)) > 80 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "标题最多 200 字、正文最多 20000 字、提交者最多 80 字"})
+		return
+	}
 	a.store.mu.Lock()
 	defer a.store.mu.Unlock()
 	number := a.store.nextNumber()
