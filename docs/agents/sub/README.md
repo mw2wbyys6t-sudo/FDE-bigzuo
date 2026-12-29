@@ -94,6 +94,8 @@ Content-Type: application/json
 
 本分支的生产调用处全部传 `nil`，即**只走确定性 Skill，不调用任何模型 API**。
 
+JSON Schema 形式见 [`contracts/agent_result.schema.json`](../../../contracts/agent_result.schema.json)：`oneOf` 包含 `type_triage` / `evidence_check` / `label_owner` / `reply_draft` 四个输出以及流水线 `skipped` 占位。`tools/validate_p4_schemas.py` 用 `jsonschema`（Draft 2020-12）对静态快照里的全部 P4 输出做离线校验，并检查 `_p4` 的 1 Skill / 无 brain 元数据；该步骤已加入 tty-ci 的 `contracts` job。运行时仍以 `p4Validate` 的 Go schema adapter 为准。
+
 契约校验重点：
 
 - 类型识别：合法 `type` 枚举、`confidence` 在 `0..1`、证据片段 / 安全信号 / 注入信号 / 命中规则均为数组；`unknown` 必须 `fallback=human_triage` 且 `requires_human=true`；安全类不得没有安全信号。

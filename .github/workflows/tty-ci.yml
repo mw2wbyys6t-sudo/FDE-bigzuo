@@ -35,6 +35,19 @@ jobs:
       - name: Go tests
         run: go test -count=1 ./...
 
+  contracts:
+    if: ${{ github.event_name == 'push' || github.head_ref == 'tty的雷霆测试分支' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install JSON Schema validator
+        run: python -m pip install --quiet jsonschema
+      - name: Validate P4 schema against static snapshot
+        run: python tools/validate_p4_schemas.py
+
   frontend:
     if: ${{ github.event_name == 'push' || github.head_ref == 'tty的雷霆测试分支' }}
     runs-on: ubuntu-latest
