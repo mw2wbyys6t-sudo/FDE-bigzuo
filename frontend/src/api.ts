@@ -24,9 +24,12 @@ export interface DemoData {
 
 let demoData: DemoData | null = null
 let demoMode = false
+let backendAvailable = false
+let nextDemoProbe = 0
+let pendingProbe: Promise<void> | null = null
 
-async function request<T>(path: string, options?: RequestInit, timeoutMs = 6000): Promise<T> {
-  if (demoMode) throw new Error('DEMO_MODE')
+async function request<T>(path: string, options?: RequestInit, timeoutMs = 6000, allowInDemo = false): Promise<T> {
+  if (demoMode && !allowInDemo) throw new Error('DEMO_MODE')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
@@ -64,12 +67,26 @@ async function loadDemo(): Promise<DemoData | null> {
 }
 
 async function detectMode(): Promise<void> {
-  if (demoData !== null || demoMode) return
+  if (backendAvailable || (demoMode && Date.now() < nextDemoProbe)) return
+  if (!pendingProbe) {
+    pendingProbe = (async () => {
+      try {
+        await request('/health', undefined, 1800, true)
+        backendAvailable = true
+        demoMode = false
+      } catch {
+        const data = await loadDemo()
+        if (data) {
+          demoMode = true
+          nextDemoProbe = Date.now() + 30000
+        }
+      }
+    })()
+  }
   try {
-    await request('/health', undefined, 1800)
-  } catch {
-    const data = await loadDemo()
-    if (data) demoMode = true
+    await pendingProbe
+  } finally {
+    pendingProbe = null
   }
 }
 
