@@ -142,17 +142,21 @@ function statusTagType(s: string) {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
   loading.value = true
   error.value = ''
   try {
     const data = await api.issues({ q: q.value, type: type.value, status: status.value })
+    if (version !== loadVersion) return
     items.value = data.items
     total.value = data.total
   } catch (e) {
+    if (version !== loadVersion) return
     error.value = e instanceof Error ? e.message : '加载失败'
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
