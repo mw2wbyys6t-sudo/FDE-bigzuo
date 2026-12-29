@@ -136,9 +136,21 @@ func snippet(text, kw string) string {
 	if kw == "" {
 		return ""
 	}
-	lowText := strings.ToLower(text)
-	lowKw := strings.ToLower(kw)
-	idx := strings.Index(lowText, lowKw)
+	// Match and slice by runes. Byte offsets in Chinese text can land inside a
+	// UTF-8 rune; encoding/json would then replace the broken bytes with U+FFFD
+	// and the evidence span would show garbled text.
+	textRunes := []rune(text)
+	kwRunes := []rune(kw)
+	if len(kwRunes) == 0 {
+		return ""
+	}
+	idx := -1
+	for i := 0; i+len(kwRunes) <= len(textRunes); i++ {
+		if strings.EqualFold(string(textRunes[i:i+len(kwRunes)]), kw) {
+			idx = i
+			break
+		}
+	}
 	if idx < 0 {
 		return ""
 	}
@@ -146,11 +158,11 @@ func snippet(text, kw string) string {
 	if start < 0 {
 		start = 0
 	}
-	end := idx + len(kw) + 24
-	if end > len(text) {
-		end = len(text)
+	end := idx + len(kwRunes) + 24
+	if end > len(textRunes) {
+		end = len(textRunes)
 	}
-	return strings.TrimSpace(strings.ReplaceAll(text[start:end], "\n", " "))
+	return strings.TrimSpace(strings.ReplaceAll(string(textRunes[start:end]), "\n", " "))
 }
 
 func matchRules(rules []compiledRule, text string) []map[string]any {
