@@ -28,6 +28,8 @@
 | `backend/p4_reply_draft_data.go` | 回复草稿数据表：承诺词规则、承诺测试短语、10 个回复 / 追问模板、否定语义处理 |
 | `backend/p4_agents_test.go` | 基座、边界、承诺/关闭拦截、DeepSeek brain 冒烟测试 |
 | `backend/p4_contract_data_test.go` | 4 个子 Agent 独立契约测试、32 条安全回归、数据一致性、失败行为 |
+| `backend/p4_run_api.go` | 单 Agent 只读调试接口 `POST /api/p4/agents/{agentKey}/run` |
+| `backend/p4_run_api_test.go` | 4 个 Agent 链式单独调用、1 Skill / 无 LLM / 不落库、未知 Agent 与坏请求测试 |
 
 `seed.go` 已只保留 P1/P2 使用的路由表、写回白名单和演示 Issue 种子。
 
@@ -41,6 +43,27 @@
 | 回复草稿 | `reply_draft` | `draft_reply` | Issue、类型、证据、标签负责人结果、预检、模板 | `draft_md`、`internal_note`、`follow_up_questions`、`promise_check` | 安全类 `draft_md=null`；任一前置结论缺失 → 人工复核；承诺/关闭表述拦截；始终 `needs_human_review=true` |
 
 每个子 Agent 每次执行都恰好调用 1 个 Skill，并在输出中写入 `_p4` 元数据（`agent`、`owner`、`skill`、`skill_name`、`skill_calls=1`、`brain_used`、`data_assets`）。`data_assets` 明确列出该子 Agent 拥有的数据表文件；流水线的 `agentResults` 同时带 `skill` 与 `skill_calls`。
+
+### 单 Agent 只读调试接口
+
+每个子 Agent 可以脱离完整流水线单独调用（只用于验证边界与契约）：
+
+```http
+POST /api/p4/agents/{agentKey}/run
+Content-Type: application/json
+
+{
+  "issue": { "...": "Issue 内容" },
+  "precheck": { "...": "可选：安全预检结果" },
+  "type_result": { "...": "证据/标签/回复 Agent 需要的前置结果" },
+  "evidence": { "...": "标签/回复 Agent 需要的证据结果" },
+  "label_result": { "...": "回复 Agent 需要的标签结果" }
+}
+```
+
+- `agentKey`：`type_triage` / `evidence_check` / `label_owner` / `reply_draft`。
+- 返回 `agent`、`title`、`owner`、`skill`、`skill_name`、`skill_calls`、`brain_used`、`data_assets`、`read_only: true` 与契约校验后的 `result`（`result._p4` 同样保留）。
+- 该接口**只读、不落库、不创建 trace、不调用 LLM**；每次只调用该 Agent 唯一的 Skill。未知 Agent 返回 404，请求体不合法返回 400，输出未过契约返回 422。
 
 ## 4. 数据表归属（4 组数据规则）
 
