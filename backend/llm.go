@@ -45,8 +45,8 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 	client := &http.Client{Timeout: time.Duration(c.settings.TimeoutSecond) * time.Second}
 	jsonMode := true
 	var lastErr error
+	started := time.Now()
 	for attempt := 0; attempt < 2; attempt++ {
-		started := time.Now()
 		bodyBytes, _ := json.Marshal(payload)
 		req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
 		req.Header.Set("Content-Type", "application/json")

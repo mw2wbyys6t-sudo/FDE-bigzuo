@@ -112,6 +112,8 @@ func toFloat(v any, def float64) float64 {
 		return x
 	case int:
 		return float64(x)
+	case int64:
+		return float64(x)
 	case json.Number:
 		f, err := x.Float64()
 		if err == nil {
