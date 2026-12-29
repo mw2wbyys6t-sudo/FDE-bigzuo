@@ -327,6 +327,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 | GET | `/api/traces` / `/api/traces/{traceId}` | 轨迹列表 / 详情（含 Harness 步骤与审计） |
 | GET | `/api/audit` | 审计记录（可按 `issue_id` / `trace_id` 过滤） |
 | GET | `/api/config` | 框架 / Harness / 标签 / 模块 / 路由 / 类型规则 / 回复模板 / 证据规则与追问模板 / P4 数据表归属 |
+| POST | `/api/p4/agents/{agentKey}/run` | 单 Agent 只读调试：用给定上下文单独运行 1 个子 Agent（1 Skill，无 LLM，不落库） |
 | GET | `/api/security` | 安全队列 + 32 条安全回归 + 红线自检 + SOP |
 
 ## 12. 安全设计与治理红线
@@ -399,6 +400,7 @@ curl http://127.0.0.1:8000/api/health   # 看到 "configured": true 即成功
 - P4 基座统一执行输出契约校验（schema adapter），并用独立测试覆盖 4 个子 Agent 契约、失败行为、安全升级路径与数据映射。
 - 当前 P4 执行路径为确定性 Skill（每个子 Agent 只调用 1 个 Skill），不调用最终 LLM；`P4Brain` 接口留给负责人接入。
 - `/api/config` 已暴露 `evidenceRules`（证据正则、缺失项、追问模板）与 `p4DataAssets`；每个 P4 Skill 带 `data_assets`，规则与数据页可直接查看数据表归属与证据追问模板。
+- 新增单 Agent 只读调试接口 `POST /api/p4/agents/{agentKey}/run`：可用给定上下文单独运行 1 个子 Agent，验证其 1 Skill、无 LLM 与不落库边界。
 - 运行模式 UI 已修复（modeLabel 等改为 computed）：默认显示「本地 Skill 模式」，最终 API 配置标记为「待接入」；Dashboard / Config / TraceDetail 文案同步。
 - Harness 信息与 7 个官方 Skill 清单已对齐，原护栏列表移到 `harness.guardrails`；模型层描述明确当前本地 Skill、最终 LLM 待接入。
 - tty-only CI 见 [`.github/workflows/tty-ci.yml`](.github/workflows/tty-ci.yml)。

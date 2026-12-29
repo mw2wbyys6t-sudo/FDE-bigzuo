@@ -36,6 +36,7 @@ func main() {
 	mux.HandleFunc("GET /api/audit", app.handleAudit)
 	mux.HandleFunc("GET /api/config", app.handleConfig)
 	mux.HandleFunc("GET /api/security", app.handleSecurity)
+	mux.HandleFunc("POST /api/p4/agents/{agentKey}/run", app.handleP4Run)
 
 	distDir := findDistDir()
 	if distDir != "" {
