@@ -60,8 +60,15 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 			}
 			return nil, nil, lastErr
 		}
-		respBody, _ := io.ReadAll(resp.Body)
+		const maxModelResponseBytes = 1 << 20
+		respBody, readErr := io.ReadAll(io.LimitReader(resp.Body, maxModelResponseBytes+1))
 		_ = resp.Body.Close()
+		if readErr != nil {
+			return nil, nil, errors.New("读取远端大模型响应失败")
+		}
+		if len(respBody) > maxModelResponseBytes {
+			return nil, nil, errors.New("远端大模型响应超过大小上限")
+		}
 		if resp.StatusCode == http.StatusBadRequest && jsonMode && strings.Contains(strings.ToLower(string(respBody)), "response_format") {
 			jsonMode = false
 			delete(payload, "response_format")
