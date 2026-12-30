@@ -201,6 +201,9 @@ export interface GithubIssueMeta {
 export interface Issue {
   id: string
   number: number
+  externalNumber?: string
+  provider?: string
+  providerName?: string
   title: string
   body: string
   author: string
@@ -220,6 +223,9 @@ export interface Issue {
 
 export interface RepoStatus {
   connected: boolean
+  provider?: string
+  providerName?: string
+  repoId?: string
   url: string
   owner: string
   repo: string
@@ -236,6 +242,39 @@ export interface RepoStatus {
   assigneeCount: number
   issueCount: number
   imported?: number
+}
+
+export interface PlatformAccount {
+  provider: string
+  providerName: string
+  login: string
+  name: string
+  avatarUrl: string
+  htmlUrl: string
+}
+
+export interface PlatformLink {
+  provider: string
+  providerName: string
+  account: PlatformAccount
+}
+
+export interface PlatformRepo {
+  id: string
+  provider: string
+  providerName: string
+  repoId: string
+  owner: string
+  repo: string
+  fullName: string
+  description: string
+  htmlUrl: string
+  defaultBranch: string
+  private: boolean
+  stars: number
+  openIssues: number
+  hasIssues: boolean
+  updatedAt: string
 }
 
 export interface TrendPoint {

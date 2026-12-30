@@ -1,9 +1,14 @@
 import { reactive } from 'vue'
+import type { PlatformLink } from './types'
 
 export interface AuthUser {
   username: string
   name: string
   role: string
+  provider?: string
+  providerName?: string
+  avatarUrl?: string
+  htmlUrl?: string
 }
 
 const STORAGE_KEY = 'issuepilot.auth.v1'
@@ -77,6 +82,34 @@ export async function loginRequest(username: string, password: string): Promise<
     return data.user as AuthUser
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw new Error('登录请求超时，请检查服务端是否已启动')
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function loginWithPlatformRequest(provider: string, token: string): Promise<{ user: AuthUser; platform: PlatformLink | null }> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 30000)
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/platform/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider, token }),
+      signal: controller.signal,
+    })
+    let data: any = null
+    try {
+      data = await res.json()
+    } catch {
+      // ignore
+    }
+    if (!res.ok) throw new Error(data?.detail || `平台账号登录失败（${res.status}）`)
+    if (!data?.token || !data?.user) throw new Error('服务端返回的平台登录信息不完整')
+    setAuth(data.token, data.user)
+    return { user: data.user as AuthUser, platform: (data.platform || null) as PlatformLink | null }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw new Error('平台账号验证超时，请检查网络后重试')
     throw e
   } finally {
     clearTimeout(timer)

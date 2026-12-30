@@ -2,6 +2,8 @@ import type {
   ConfigResponse,
   Issue,
   LlmInfo,
+  PlatformLink,
+  PlatformRepo,
   RepoStatus,
   SecurityResponse,
   StatsResponse,
@@ -47,22 +49,23 @@ async function request<T>(path: string, options?: RequestInit, timeoutMs = 6000)
       signal: controller.signal,
       ...options,
     })
-    if (res.status === 401 && path !== '/auth/login') {
+    let data: any = null
+    try {
+      data = await res.json()
+    } catch {
+      // ignore
+    }
+    if (res.status === 401 && path !== '/auth/login' && !path.startsWith('/platform/')) {
       clearAuth()
       window.dispatchEvent(new Event('issuepilot:unauthorized'))
       throw new Error('登录已过期，请重新登录')
     }
     if (!res.ok) {
       let detail = `请求失败（${res.status}）`
-      try {
-        const data = await res.json()
-        if (data?.detail) detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
-      } catch {
-        // ignore
-      }
+      if (data?.detail) detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)
       throw new Error(detail)
     }
-    return (await res.json()) as T
+    return data as T
   } finally {
     clearTimeout(timer)
   }
@@ -226,24 +229,52 @@ export const api = {
   async repoStatus() {
     await detectMode()
     if (demoMode) {
-      return { connected: false, url: '', owner: '', repo: '', fullName: '', name: '', description: '', stars: 0, openIssues: 0, defaultBranch: '', htmlUrl: '', lastSyncedAt: '', hasToken: false, labelCount: 0, assigneeCount: 0, issueCount: 0 } as RepoStatus
+      return { connected: false, provider: 'github', providerName: 'GitHub', url: '', owner: '', repo: '', fullName: '', name: '', description: '', stars: 0, openIssues: 0, defaultBranch: '', htmlUrl: '', lastSyncedAt: '', hasToken: false, labelCount: 0, assigneeCount: 0, issueCount: 0 } as RepoStatus
     }
     return request<RepoStatus>('/repo/status')
   },
-  async connectRepo(payload: { url: string; token?: string }) {
+  async connectRepo(payload: { url?: string; token?: string; provider?: string; owner?: string; repo?: string; fullName?: string; repoId?: string }) {
     await detectMode()
-    if (demoMode) return errDemo('接入 GitHub 仓库')
+    if (demoMode) return errDemo('接入代码托管仓库')
     return request<RepoStatus>('/repo/connect', { method: 'POST', body: JSON.stringify(payload) }, 180000)
   },
   async syncRepo() {
     await detectMode()
-    if (demoMode) return errDemo('同步 GitHub Issues')
+    if (demoMode) return errDemo('同步仓库 Issues')
     return request<RepoStatus>('/repo/sync', { method: 'POST' }, 180000)
   },
   async disconnectRepo() {
     await detectMode()
-    if (demoMode) return errDemo('断开 GitHub 仓库')
+    if (demoMode) return errDemo('断开仓库连接')
     return request<RepoStatus>('/repo/disconnect', { method: 'POST' })
+  },
+  async platformSession() {
+    await detectMode()
+    if (demoMode) return { platform: null as PlatformLink | null }
+    return request<{ platform: PlatformLink | null }>('/platform/session')
+  },
+  async connectPlatform(provider: string, token: string) {
+    await detectMode()
+    if (demoMode) return errDemo('绑定代码托管平台账号')
+    return request<{ platform: PlatformLink }>('/platform/connect', { method: 'POST', body: JSON.stringify({ provider, token }) }, 30000)
+  },
+  async disconnectPlatform() {
+    await detectMode()
+    if (demoMode) return errDemo('解除代码托管平台绑定')
+    return request<{ ok: boolean; platform: PlatformLink | null }>('/platform/disconnect', { method: 'POST' })
+  },
+  async platformRepos(refresh = false) {
+    await detectMode()
+    if (demoMode) return errDemo('读取账户仓库')
+    return request<{
+      provider: string
+      providerName: string
+      account: PlatformLink['account']
+      items: PlatformRepo[]
+      total: number
+      fetchedAt: string
+      cached: boolean
+    }>(`/platform/repos${refresh ? '?refresh=1' : ''}`, undefined, 60000)
   },
   isDemoMode() {
     return demoMode

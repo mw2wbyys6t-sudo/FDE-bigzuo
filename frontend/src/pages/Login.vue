@@ -79,6 +79,16 @@
           </el-button>
         </form>
 
+        <div class="login-divider"><span>或使用代码托管平台账号</span></div>
+        <div class="platform-login">
+          <button v-for="p in platformProviders" :key="p.key" type="button" class="platform-login-btn" @click="openPlatform(p.key)">
+            <span class="platform-login-glyph" :style="{ background: p.color }">{{ p.glyph }}</span>
+            <span class="platform-login-copy"><b>{{ p.name }}</b><small>登录并同步我的仓库</small></span>
+          </button>
+        </div>
+
+        <PlatformAuthDialog v-model="platformDialog" mode="login" :default-provider="platformProvider" @success="onPlatformLogin" />
+
         <div class="demo-accounts">
           <div class="demo-title">演示账号 <span>点击自动填充</span></div>
           <div class="demo-list">
@@ -103,7 +113,10 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Lock, Right, User, WarningFilled } from '@element-plus/icons-vue'
+import PlatformAuthDialog from '../components/PlatformAuthDialog.vue'
 import { loginRequest } from '../auth'
+import { platformList } from '../platforms'
+import type { PlatformLink } from '../types'
 
 const route = useRoute()
 const router = useRouter()
@@ -111,11 +124,28 @@ const username = ref('')
 const password = ref('')
 const submitting = ref(false)
 const error = ref('')
+const platformProviders = platformList()
+const platformDialog = ref(false)
+const platformProvider = ref('github')
 
 function fill(user: string, pass: string) {
   username.value = user
   password.value = pass
   error.value = ''
+}
+
+function targetAfterLogin() {
+  const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  return redirect.startsWith('/') && redirect !== '/login' && redirect !== '/loading' ? redirect : '/'
+}
+
+function openPlatform(key: string) {
+  platformProvider.value = key
+  platformDialog.value = true
+}
+
+async function onPlatformLogin(_platform: PlatformLink) {
+  await router.replace({ path: '/loading', query: { to: targetAfterLogin() } })
 }
 
 async function submit() {
@@ -130,9 +160,7 @@ async function submit() {
   submitting.value = true
   try {
     await loginRequest(user, pass)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
-    const target = redirect.startsWith('/') && redirect !== '/login' && redirect !== '/loading' ? redirect : '/'
-    await router.replace({ path: '/loading', query: { to: target } })
+    await router.replace({ path: '/loading', query: { to: targetAfterLogin() } })
   } catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败，请稍后重试'
   } finally {
@@ -282,7 +310,27 @@ async function submit() {
   box-shadow: 0 10px 22px -8px rgba(11, 82, 61, 0.55), inset 0 1px 0 rgba(255,255,255,.18) !important;
 }
 .login-submit:hover { filter: brightness(1.06); transform: translateY(-1px); }
-.demo-accounts { margin-top: 24px; padding: 14px; border-radius: 15px; border: 1px dashed var(--line-strong); background: rgba(250, 247, 239, 0.8); }
+.login-divider { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; }
+.login-divider::before { background: linear-gradient(90deg, transparent, var(--line)); }
+.login-divider::after { background: linear-gradient(90deg, var(--line), transparent); }
+.platform-login { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.platform-login-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 11px 8px; border-radius: 13px; border: 1px solid var(--line);
+  background: linear-gradient(180deg, #fffefb, #fbf8f1); cursor: pointer; font-family: inherit;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.platform-login-btn:hover { transform: translateY(-1px); border-color: var(--green); box-shadow: 0 12px 22px -16px rgba(23, 36, 30, 0.4); }
+.platform-login-glyph {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .02em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 12px -8px rgba(0, 0, 0, 0.4);
+}
+.platform-login-copy { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.3; }
+.platform-login-copy b { font-size: 12px; color: var(--ink); }
+.platform-login-copy small { font-size: 10px; color: var(--muted); }
+.demo-accounts { margin-top: 18px; padding: 14px; border-radius: 15px; border: 1px dashed var(--line-strong); background: rgba(250, 247, 239, 0.8); }
 .demo-title { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; }
 .demo-title span { color: var(--muted); font-weight: 400; }
 .demo-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }

@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Overview · 分诊工作台</div>
         <h1 class="page-title font-display">分诊总览</h1>
-        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；Yuyi 与 4 个 dak 协作给出建议，所有结论都等待人工确认。</p>
+        <p class="page-sub">登录 GitHub / GitLab / Gitee 账号直接同步你的仓库与真实 Issue；Yuyi 与 4 个 dak 协作给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>

@@ -30,11 +30,21 @@ export async function loadRepoStatus(force = false) {
   }
 }
 
-export async function connectRepo(url: string, token: string) {
+export interface ConnectRepoPayload {
+  url?: string
+  token?: string
+  provider?: string
+  owner?: string
+  repo?: string
+  fullName?: string
+  repoId?: string
+}
+
+export async function connectRepo(payload: ConnectRepoPayload) {
   repoState.connecting = true
   repoState.error = ''
   try {
-    const status = await api.connectRepo({ url, token: token.trim() || undefined })
+    const status = await api.connectRepo({ ...payload, token: payload.token?.trim() || undefined })
     repoState.status = status
     return status
   } catch (e) {

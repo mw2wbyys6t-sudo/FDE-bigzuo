@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runTriage } from './triage.mjs'
+import { providerList, getProvider, fetchAccount, fetchUserRepos, fetchRepoSnapshot, writeBackIssue, publicPlatform } from './platforms.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname)
@@ -59,9 +60,13 @@ const state = {
 
 const repoConfig = {
   connected: false,
+  provider: 'github',
+  providerName: 'GitHub',
+  repoId: '',
   url: '',
   owner: '',
   repo: '',
+  fullName: '',
   name: '',
   description: '',
   stars: 0,
@@ -72,9 +77,11 @@ const repoConfig = {
   lastSyncedAt: '',
   labels: [],
   assignees: [],
+  assigneeIds: {},
 }
 
 const sessions = new Map()
+const platformReposCache = new Map()
 
 function nowISO() {
   return new Date().toISOString()
@@ -99,10 +106,13 @@ function llmInfo() {
 function repoStatusPayload() {
   return {
     connected: repoConfig.connected,
+    provider: repoConfig.provider,
+    providerName: repoConfig.providerName,
+    repoId: repoConfig.repoId,
     url: repoConfig.url,
     owner: repoConfig.owner,
     repo: repoConfig.repo,
-    fullName: repoConfig.owner && repoConfig.repo ? `${repoConfig.owner}/${repoConfig.repo}` : '',
+    fullName: repoConfig.fullName || (repoConfig.owner && repoConfig.repo ? `${repoConfig.owner}/${repoConfig.repo}` : ''),
     name: repoConfig.name,
     description: repoConfig.description,
     stars: repoConfig.stars,
@@ -117,126 +127,54 @@ function repoStatusPayload() {
   }
 }
 
-function parseRepoInput(input) {
+function detectProvider(value) {
+  const raw = String(value || '').toLowerCase()
+  if (raw.includes('gitlab.com')) return 'gitlab'
+  if (raw.includes('gitee.com')) return 'gitee'
+  if (raw.includes('github.com')) return 'github'
+  return ''
+}
+
+function parseRepoInput(input, providerHint = '') {
   let raw = String(input || '').trim()
-  if (!raw) throw new Error('请输入 GitHub 仓库地址')
-  raw = raw.replace(/^git@github\.com:/i, 'https://github.com/')
+  if (!raw) throw new Error('请输入代码托管平台的仓库地址')
+  raw = raw.replace(/^git@([^:]+):/i, 'https://$1/')
   raw = raw.replace(/\.git$/i, '').replace(/\/+$/, '')
-  let owner = ''
-  let repo = ''
-  const urlMatch = raw.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:\/.*)?$/i)
+  const normalized = raw.replace(/\/-\/.*$/, '')
+  const provider = detectProvider(normalized) || providerHint || 'github'
+  const hostMap = { github: 'github.com', gitlab: 'gitlab.com', gitee: 'gitee.com' }
+  const host = hostMap[provider]
+  let pathPart = ''
+  const urlMatch = normalized.match(/^(?:https?:\/\/)?(?:www\.)?([^/]+)\/(.+)$/i)
   if (urlMatch) {
-    owner = urlMatch[1]
-    repo = urlMatch[2]
+    pathPart = urlMatch[2]
   } else {
-    const shortMatch = raw.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/)
-    if (!shortMatch) throw new Error('仓库地址格式不正确，请填写 https://github.com/owner/repo 或 owner/repo')
-    owner = shortMatch[1]
-    repo = shortMatch[2]
+    const shortMatch = normalized.match(/^([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+)$/)
+    if (!shortMatch) throw new Error('仓库地址格式不正确，请填写 https://github.com/owner/repo、https://gitlab.com/group/repo 或 https://gitee.com/owner/repo')
+    pathPart = shortMatch[1]
   }
-  if (!owner || !repo) throw new Error('仓库地址格式不正确，请填写 https://github.com/owner/repo')
-  return { owner, repo, url: `https://github.com/${owner}/${repo}` }
+  const segments = pathPart.split('/').filter(Boolean)
+  if (segments.length < 2) throw new Error('仓库地址格式不正确，请填写完整仓库路径（例如 owner/repo）')
+  const repo = segments[segments.length - 1]
+  const owner = segments.slice(0, -1).join('/')
+  const fullName = `${owner}/${repo}`
+  return { provider, owner, repo, fullName, url: `https://${host}/${fullName}` }
 }
 
-async function githubRequest(apiPath, options = {}) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 20000)
-  try {
-    const headers = {
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'IssuePilot-Node-Server',
-    }
-    const token = options.token !== undefined ? options.token : repoConfig.token
-    if (token) headers.Authorization = `Bearer ${token}`
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
-    const res = await fetch(`https://api.github.com${apiPath}`, {
-      method: options.method || 'GET',
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-      signal: controller.signal,
-    })
-    const textBody = await res.text()
-    let data = null
-    try { data = textBody ? JSON.parse(textBody) : null } catch { data = null }
-    if (!res.ok) {
-      const msg = data?.message || `GitHub API 请求失败（HTTP ${res.status}）`
-      if (res.status === 401) throw new Error('GitHub Token 无效或已过期，请重新填写')
-      if (res.status === 403 && /rate limit/i.test(msg)) throw new Error('GitHub API 触发访问频率限制，请稍后重试或填写 Token')
-      if (res.status === 404) throw new Error('仓库或资源不存在（请检查地址，私有仓库需要填写 Token）')
-      throw new Error(msg)
-    }
-    return data
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') throw new Error('GitHub API 请求超时，请检查网络后重试')
-    throw e
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-function mapGitHubIssue(item, owner, repo) {
-  const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l?.name)).filter(Boolean)
-  const assignees = (item.assignees || []).map((a) => a?.login).filter(Boolean)
-  const body = item.body || ''
-  return {
-    id: `ISS-${item.number}`,
-    number: item.number,
-    title: item.title || '',
-    body,
-    author: item.user?.login || 'unknown',
-    repo: `${owner}/${repo}`,
-    createdAt: item.created_at || nowISO(),
-    updatedAt: item.updated_at || nowISO(),
-    status: 'pending',
-    labels: labelNames,
-    owner: assignees[0] || null,
-    appliedActions: [],
-    triageId: null,
-    traceId: null,
-    github: {
-      number: item.number,
-      state: item.state || 'open',
-      htmlUrl: item.html_url || `https://github.com/${owner}/${repo}/issues/${item.number}`,
-      labels: labelNames,
-      assignees,
-      comments: item.comments || 0,
-    },
-  }
-}
-
-async function syncRepository(owner, repo, options = {}) {
+async function syncRepository(target, options = {}) {
+  const providerKey = options.provider || target.provider || repoConfig.provider || 'github'
+  const provider = getProvider(providerKey)
   const token = options.token !== undefined ? options.token : repoConfig.token
-  const repoInfo = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, { token })
-  let labels = []
-  try {
-    const labelItems = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/labels?per_page=100`, { token })
-    if (Array.isArray(labelItems)) labels = labelItems.map((l) => l.name).filter(Boolean)
-  } catch { /* labels 读取失败不阻断主流程 */ }
-  let assignees = []
-  try {
-    const assigneeItems = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/assignees?per_page=50`, { token })
-    if (Array.isArray(assigneeItems)) assignees = assigneeItems.map((u) => u.login).filter(Boolean)
-  } catch { /* assignees 读取失败不阻断主流程 */ }
-
-  const fetched = []
-  for (let page = 1; page <= 5; page++) {
-    const items = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=open&per_page=100&page=${page}&sort=updated&direction=desc`, { token })
-    if (!Array.isArray(items) || items.length === 0) break
-    for (const item of items) {
-      if (item.pull_request) continue
-      fetched.push(item)
-    }
-    if (items.length < 100) break
-  }
+  const snapshot = await fetchRepoSnapshot(providerKey, target, token)
+  const fetched = snapshot.issues || []
+  const info = snapshot.repo
 
   const previousIssues = options.reset ? new Map() : new Map(state.issues)
   const nextIssues = new Map()
-  for (const item of fetched) {
-    const mapped = mapGitHubIssue(item, owner, repo)
+  for (const mapped of fetched) {
     const existing = previousIssues.get(mapped.id)
     if (existing) {
-      // 保留本地分诊结果、人工确认状态与已应用动作，只刷新 GitHub 侧字段。
+      // 保留本地分诊结果、人工确认状态与已应用动作，只刷新远端字段。
       const preserved = {
         ...mapped,
         status: existing.status || mapped.status,
@@ -258,19 +196,24 @@ async function syncRepository(owner, repo, options = {}) {
     state.audit = []
   }
   repoConfig.connected = true
-  repoConfig.url = `https://github.com/${owner}/${repo}`
-  repoConfig.owner = owner
-  repoConfig.repo = repo
-  repoConfig.name = repoInfo?.full_name || `${owner}/${repo}`
-  repoConfig.description = repoInfo?.description || ''
-  repoConfig.stars = Number(repoInfo?.stargazers_count || 0)
-  repoConfig.openIssues = Number(repoInfo?.open_issues_count || 0)
-  repoConfig.defaultBranch = repoInfo?.default_branch || ''
-  repoConfig.htmlUrl = repoInfo?.html_url || `https://github.com/${owner}/${repo}`
-  repoConfig.labels = labels
-  repoConfig.assignees = assignees
+  repoConfig.provider = info.provider
+  repoConfig.providerName = info.providerName || provider.name
+  repoConfig.repoId = info.repoId || ''
+  repoConfig.url = info.htmlUrl || `https://${providerKey === 'gitlab' ? 'gitlab.com' : providerKey === 'gitee' ? 'gitee.com' : 'github.com'}/${info.fullName}`
+  repoConfig.owner = info.owner
+  repoConfig.repo = info.repo
+  repoConfig.fullName = info.fullName
+  repoConfig.name = info.fullName
+  repoConfig.description = info.description || ''
+  repoConfig.stars = Number(info.stars || 0)
+  repoConfig.openIssues = Number(info.openIssues || 0)
+  repoConfig.defaultBranch = info.defaultBranch || ''
+  repoConfig.htmlUrl = info.htmlUrl || repoConfig.url
+  repoConfig.labels = info.labels || []
+  repoConfig.assignees = info.assignees || []
+  repoConfig.assigneeIds = info.assigneeIds || {}
   repoConfig.lastSyncedAt = nowISO()
-  if (options.token !== undefined) repoConfig.token = options.token || repoConfig.token
+  if (options.token !== undefined) repoConfig.token = options.token
   return { imported: fetched.length, total: nextIssues.size, status: repoStatusPayload() }
 }
 
@@ -313,13 +256,10 @@ function mapLabelsForRepo(labels) {
   return [...new Set(out)]
 }
 
-async function writeBackToGitHub(issue, actions, triage) {
-  if (!repoConfig.connected) throw new Error('当前未接入 GitHub 仓库，无法真实写回')
-  if (!repoConfig.token) throw new Error('未配置 GitHub Token：写回需要在“接入仓库”中填写具有 repo 写权限的 Token')
-  const owner = repoConfig.owner
-  const repo = repoConfig.repo
-  const number = issue.number
-  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`
+async function writeBackToRepo(issue, actions, triage) {
+  const provider = getProvider(repoConfig.provider || 'github')
+  if (!repoConfig.connected) throw new Error(`当前未接入 ${provider.name} 仓库，无法真实写回`)
+  if (!repoConfig.token) throw new Error(`未配置 ${provider.name} 写回令牌：请重新授权平台账号或填写具有写权限的访问令牌`)
 
   let labelsToWrite = []
   let ownerToWrite = ''
@@ -331,7 +271,7 @@ async function writeBackToGitHub(issue, actions, triage) {
     const candidate = String(triage.owners?.[0]?.name || '').replace(/^@/, '')
     if (!candidate) throw new Error('缺少有效的负责人候选，请重新分诊或取消指派')
     if (repoConfig.assignees.length > 0 && !repoConfig.assignees.some((a) => a.toLowerCase() === candidate.toLowerCase())) {
-      throw new Error(`负责人 ${candidate} 不是仓库可指派协作者；请刷新同步仓库或在 GitHub 邀约该协作者后再试`)
+      throw new Error(`负责人 ${candidate} 不是仓库可指派协作者；请刷新同步仓库或在 ${provider.name} 邀约该协作者后再试`)
     }
     ownerToWrite = candidate
   }
@@ -341,30 +281,17 @@ async function writeBackToGitHub(issue, actions, triage) {
     if (!commentBody) throw new Error('没有可发布的回复草稿')
   }
 
-  const result = { labels: [], owner: null, commentPosted: false, htmlUrl: issue.github?.htmlUrl || repoConfig.url }
-  if (labelsToWrite.length > 0) {
-    await githubRequest(`${base}/labels`, { method: 'POST', body: { labels: labelsToWrite }, token: repoConfig.token })
-    result.labels = labelsToWrite
+  const result = await writeBackIssue({
+    providerKey: repoConfig.provider || 'github',
+    repoConfig,
+    issue,
+    labels: labelsToWrite,
+    owner: ownerToWrite,
+    commentBody,
+  })
+  if (result.htmlUrl) {
+    issue.github = { ...(issue.github || {}), htmlUrl: result.htmlUrl }
   }
-  if (ownerToWrite) {
-    await githubRequest(`${base}/assignees`, { method: 'POST', body: { assignees: [ownerToWrite] }, token: repoConfig.token })
-    result.owner = ownerToWrite
-  }
-  if (commentBody) {
-    await githubRequest(`${base}/comments`, { method: 'POST', body: { body: commentBody }, token: repoConfig.token })
-    result.commentPosted = true
-  }
-  // 同步刷新 GitHub 侧最新字段（非关键，失败不影响已完成写回）
-  try {
-    const latest = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`, { token: repoConfig.token })
-    if (latest) {
-      const mapped = mapGitHubIssue(latest, owner, repo)
-      issue.labels = mapped.labels
-      issue.owner = mapped.owner || issue.owner
-      issue.github = mapped.github
-      issue.updatedAt = mapped.updatedAt
-    }
-  } catch { /* ignore refresh failure */ }
   return result
 }
 
@@ -561,16 +488,21 @@ function bearer(req) {
   return header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
 }
 
-function currentUser(req) {
+function currentSession(req) {
   const token = bearer(req)
   if (!token) return null
   const session = sessions.get(token)
   if (!session) return null
   if (session.expires < Date.now()) {
     sessions.delete(token)
+    platformReposCache.delete(token)
     return null
   }
-  return session.user
+  return session
+}
+
+function currentUser(req) {
+  return currentSession(req)?.user || null
 }
 
 function saveAudit(items) {
@@ -623,6 +555,7 @@ async function handleApi(req, res, url) {
 
   if (method === 'GET' && pathname === '/api/health') return sendJson(res, 200, healthPayload())
   if (method === 'GET' && pathname === '/api/ready') return sendJson(res, 200, { status: 'ready', mode: 'mock', llm: llmInfo() })
+  if (method === 'GET' && pathname === '/api/auth/providers') return sendJson(res, 200, { providers: providerList() })
   if (method === 'POST' && pathname === '/api/auth/login') {
     let payload = {}
     try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
@@ -635,35 +568,144 @@ async function handleApi(req, res, url) {
     sessions.set(token, { user: account.user, expires: Date.now() + 24 * 3600 * 1000 })
     return sendJson(res, 200, { token, user: account.user, expiresIn: 86400 })
   }
+  if (method === 'POST' && pathname === '/api/auth/platform/login') {
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const providerKey = String(payload.provider || '').toLowerCase()
+    const accessToken = String(payload.token || '').trim()
+    if (!providerKey || !accessToken) return sendJson(res, 400, { detail: '请选择代码托管平台并填写访问令牌' })
+    try {
+      const account = await fetchAccount(providerKey, accessToken)
+      const sessionToken = shortId('tok') + shortId('')
+      const user = {
+        username: `${account.provider}:${account.login}`,
+        name: account.name || account.login,
+        role: `${account.providerName} 账号`,
+        provider: account.provider,
+        providerName: account.providerName,
+        avatarUrl: account.avatarUrl,
+        htmlUrl: account.htmlUrl,
+      }
+      const session = {
+        user,
+        expires: Date.now() + 24 * 3600 * 1000,
+        platform: { provider: account.provider, providerName: account.providerName, token: accessToken, account },
+      }
+      sessions.set(sessionToken, session)
+      return sendJson(res, 200, { token: sessionToken, user, platform: publicPlatform(session), expiresIn: 86400 })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '代码托管平台账号验证失败'
+      return sendJson(res, /无效|过期|权限|令牌|请填写|不支持/.test(message) ? 401 : 502, { detail: message })
+    }
+  }
 
-  const user = currentUser(req)
-  if (!user) return sendJson(res, 401, { detail: '请先登录' })
+  const session = currentSession(req)
+  const user = session?.user || null
+  if (!session || !user) return sendJson(res, 401, { detail: '请先登录' })
 
-  if (method === 'GET' && pathname === '/api/auth/me') return sendJson(res, 200, { user })
+  if (method === 'GET' && pathname === '/api/auth/me') return sendJson(res, 200, { user, platform: publicPlatform(session) })
   if (method === 'POST' && pathname === '/api/auth/logout') {
-    sessions.delete(bearer(req))
+    const token = bearer(req)
+    sessions.delete(token)
+    platformReposCache.delete(token)
     return sendJson(res, 200, { ok: true })
   }
+
+  if (method === 'GET' && pathname === '/api/platform/session') return sendJson(res, 200, { platform: publicPlatform(session) })
+  if (method === 'POST' && pathname === '/api/platform/connect') {
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const providerKey = String(payload.provider || '').toLowerCase()
+    const accessToken = String(payload.token || '').trim()
+    if (!providerKey || !accessToken) return sendJson(res, 400, { detail: '请选择代码托管平台并填写访问令牌' })
+    try {
+      const account = await fetchAccount(providerKey, accessToken)
+      session.platform = { provider: account.provider, providerName: account.providerName, token: accessToken, account }
+      platformReposCache.delete(bearer(req))
+      return sendJson(res, 200, { platform: publicPlatform(session) })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '代码托管平台授权失败'
+      return sendJson(res, /无效|过期|权限|令牌|请填写|不支持/.test(message) ? 401 : 502, { detail: message })
+    }
+  }
+  if (method === 'POST' && pathname === '/api/platform/disconnect') {
+    delete session.platform
+    platformReposCache.delete(bearer(req))
+    return sendJson(res, 200, { ok: true, platform: null })
+  }
+  if (method === 'GET' && pathname === '/api/platform/repos') {
+    const platform = session.platform
+    if (!platform) return sendJson(res, 400, { detail: '请先绑定代码托管平台账号，再查看账户下的仓库' })
+    try {
+      const sessionKey = bearer(req)
+      const force = url.searchParams.get('refresh') === '1'
+      const cachedEntry = platformReposCache.get(sessionKey)
+      let items
+      let cached = false
+      let fetchedAt
+      if (!force && cachedEntry && cachedEntry.provider === platform.provider && Date.now() - cachedEntry.at < 5 * 60 * 1000) {
+        items = cachedEntry.items
+        fetchedAt = cachedEntry.fetchedAt
+        cached = true
+      } else {
+        items = await fetchUserRepos(platform.provider, platform.token)
+        fetchedAt = nowISO()
+        platformReposCache.set(sessionKey, { provider: platform.provider, items, at: Date.now(), fetchedAt })
+      }
+      return sendJson(res, 200, {
+        provider: platform.provider,
+        providerName: platform.providerName,
+        account: publicPlatform(session).account,
+        items,
+        total: items.length,
+        fetchedAt,
+        cached,
+      })
+    } catch (e) {
+      return sendJson(res, 502, { detail: e instanceof Error ? e.message : '读取账户仓库失败' })
+    }
+  }
+
   if (method === 'GET' && pathname === '/api/repo/status') return sendJson(res, 200, repoStatusPayload())
   if (method === 'POST' && pathname === '/api/repo/connect') {
     let payload = {}
     try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
     try {
-      const parsed = parseRepoInput(payload.url)
+      const explicitProvider = String(payload.provider || '').toLowerCase()
+      let parsed
+      if (payload.fullName || (payload.owner && payload.repo)) {
+        const fullName = String(payload.fullName || `${payload.owner}/${payload.repo}`).replace(/^\/+|\/+$/g, '')
+        const segments = fullName.split('/').filter(Boolean)
+        if (segments.length < 2) throw new Error('仓库名称格式不正确')
+        const repo = segments.pop()
+        const owner = segments.join('/')
+        const provider = explicitProvider || (session.platform?.provider || 'github')
+        parsed = { provider, owner, repo, fullName: `${owner}/${repo}` }
+      } else {
+        parsed = parseRepoInput(payload.url, explicitProvider)
+      }
       const tokenInput = typeof payload.token === 'string' ? payload.token.trim() : ''
-      const token = tokenInput || repoConfig.token
-      const result = await syncRepository(parsed.owner, parsed.repo, { token, reset: true })
+      const platform = session.platform && session.platform.provider === parsed.provider ? session.platform : null
+      const fallbackToken = repoConfig.provider === parsed.provider ? repoConfig.token : ''
+      const token = tokenInput || (platform ? platform.token : '') || fallbackToken
+      const result = await syncRepository(
+        { provider: parsed.provider, owner: parsed.owner, repo: parsed.repo, fullName: parsed.fullName, repoId: payload.repoId },
+        { provider: parsed.provider, token, reset: true },
+      )
       repoConfig.token = token
       return sendJson(res, 200, { ...result.status, imported: result.imported })
     } catch (e) {
       const message = e instanceof Error ? e.message : '连接仓库失败'
-      return sendJson(res, /格式不正确|请输入/.test(message) ? 400 : 502, { detail: message })
+      return sendJson(res, /格式不正确|请输入|不完整/.test(message) ? 400 : 502, { detail: message })
     }
   }
   if (method === 'POST' && pathname === '/api/repo/sync') {
-    if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接 GitHub 仓库' })
+    if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
     try {
-      const result = await syncRepository(repoConfig.owner, repoConfig.repo, { token: repoConfig.token })
+      const result = await syncRepository(
+        { provider: repoConfig.provider, owner: repoConfig.owner, repo: repoConfig.repo, fullName: repoConfig.fullName, repoId: repoConfig.repoId },
+        { provider: repoConfig.provider, token: repoConfig.token },
+      )
       return sendJson(res, 200, { ...result.status, imported: result.imported })
     } catch (e) {
       return sendJson(res, 502, { detail: e instanceof Error ? e.message : '同步仓库失败' })
@@ -671,9 +713,13 @@ async function handleApi(req, res, url) {
   }
   if (method === 'POST' && pathname === '/api/repo/disconnect') {
     repoConfig.connected = false
+    repoConfig.provider = 'github'
+    repoConfig.providerName = 'GitHub'
+    repoConfig.repoId = ''
     repoConfig.url = ''
     repoConfig.owner = ''
     repoConfig.repo = ''
+    repoConfig.fullName = ''
     repoConfig.name = ''
     repoConfig.description = ''
     repoConfig.stars = 0
@@ -681,8 +727,10 @@ async function handleApi(req, res, url) {
     repoConfig.defaultBranch = ''
     repoConfig.htmlUrl = ''
     repoConfig.lastSyncedAt = ''
+    repoConfig.token = ''
     repoConfig.labels = []
     repoConfig.assignees = []
+    repoConfig.assigneeIds = {}
     state.issues = new Map()
     state.triages.clear()
     state.traces.clear()
@@ -774,10 +822,11 @@ async function handleApi(req, res, url) {
         }
       }
       let writeback
+      const providerName = repoConfig.providerName || '代码托管平台'
       try {
-        writeback = await writeBackToGitHub(issue, actions, triage)
+        writeback = await writeBackToRepo(issue, actions, triage)
       } catch (e) {
-        return sendJson(res, 400, { detail: `GitHub 写回失败：${e instanceof Error ? e.message : '未知错误'}` })
+        return sendJson(res, 400, { detail: `${providerName} 写回失败：${e instanceof Error ? e.message : '未知错误'}` })
       }
       const appliedLabels = writeback.labels || []
       const appliedOwner = writeback.owner || null
@@ -792,17 +841,23 @@ async function handleApi(req, res, url) {
       triage.approval = {
         approvedAt: nowISO(), actions, note: String(payload.note || ''), appliedLabels, appliedOwner, commentPosted,
         confirmedBy: `maintainer (human) · ${user.username}`,
-        writeback: { target: 'github', repo: `${repoConfig.owner}/${repoConfig.repo}`, issueNumber: issue.number, htmlUrl: writeback.htmlUrl },
+        writeback: {
+          target: repoConfig.provider || 'github',
+          providerName,
+          repo: repoConfig.fullName || `${repoConfig.owner}/${repoConfig.repo}`,
+          issueNumber: issue.externalNumber || issue.number,
+          htmlUrl: writeback.htmlUrl,
+        },
       }
       triage.status = 'approved'
       saveAudit([{
         id: shortId('aud'), traceId: triage.traceId, triageId: triage.id, issueId: issue.id, issueNumber: issue.number,
         agent: 'human_approval', agentTitle: '人工确认（维护者）', owner: 'human', action: 'approve', status: 'completed',
-        matchedRules: ['writes_require_human_approval=true', 'auto_close=false', 'github_writeback=true'], type: triage.type,
+        matchedRules: ['writes_require_human_approval=true', 'auto_close=false', `${repoConfig.provider || 'github'}_writeback=true`], type: triage.type,
         evidence: triage.evidence?.status || '—', labels: appliedLabels, ownerCandidate: appliedOwner || '—',
         timestamp: nowISO(), note: payload.note || '', actions,
       }])
-      return sendJson(res, 200, { issue: serializeIssue(issue), triage, message: `已写回 GitHub #${issue.number}（标签 / 负责人 / 评论均按确认结果提交）` })
+      return sendJson(res, 200, { issue: serializeIssue(issue), triage, message: `已写回 ${providerName} #${issue.externalNumber || issue.number}（标签 / 负责人 / 评论均按确认结果提交）` })
     }
     // reject
     triage.status = 'human_queue'
