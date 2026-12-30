@@ -918,11 +918,23 @@ func llmClassify(issue, pre map[string]any, client *LLMClient) (map[string]any, 
 		conf = 0
 	}
 	spans := []map[string]any{}
+	// 分类依据必须能在 Issue 原文中定位。先核对完整引文，再截断展示。
+	normalize := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	title, body := normalize(str(issue["title"])), normalize(str(issue["body"]))
 	for _, s := range toMaps(data["evidence_spans"]) {
 		if len(spans) >= 6 {
 			break
 		}
-		spans = append(spans, map[string]any{"text": txt(s["text"], 240), "rule": firstNonEmpty(txt(s["rule"], 80), "模型判定")})
+		raw, _ := s["text"].(string)
+		quote := normalize(raw)
+		if quote == "" || (!strings.Contains(title, quote) && !strings.Contains(body, quote)) {
+			continue
+		}
+		spans = append(spans, map[string]any{"text": txt(quote, 240), "rule": firstNonEmpty(txt(s["rule"], 80), "模型判定")})
+	}
+	if len(spans) == 0 && t != "security" && t != "unknown" {
+		t = "unknown"
+		conf = 0
 	}
 	signals := []map[string]any{}
 	seen := map[string]bool{}
