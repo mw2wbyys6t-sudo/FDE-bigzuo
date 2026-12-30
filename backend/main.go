@@ -553,11 +553,11 @@ func (a *App) handleSecurity(w http.ResponseWriter, r *http.Request) {
 	defer a.store.mu.RUnlock()
 	items := a.store.sortedIssues("", "security", "all")
 	sop := []string{
-		"预检命中或子 Agent 1 判定安全 → 打安全标记、P0 插队，进入安全队列（不进入普通 bug 队列）。",
-		"限制输出 → 不生成公开回复草稿，只生成内部升级建议；复现细节不出现在公开区。",
-		"人工升级 → 通知安全负责人与 P1；引导至私有漏洞报告 / SECURITY.md 流程。",
-		"补充核查（可选）→ 在人工监督下补充证据与安全标签，不自动对外评论、不自动关闭。",
-		"审计与复盘 → 记录命中信号、判定版本与人工决定；若漏报则补回归用例并修规则。",
+		"安全识别：安全预检命中或 dak 判定为安全类，立即标记安全并优先插队，进入独立安全队列（不进入普通缺陷队列）。",
+		"限制公开：不生成公开回复草稿，只生成内部升级建议；复现细节与漏洞信息不出现在公开区。",
+		"人工升级：通知安全负责人与维护者，引导通过私有漏洞报告 / SECURITY.md 流程处置。",
+		"谨慎核查：在人工监督下补充证据与安全标签，不自动对外评论、不自动关闭。",
+		"审计复盘：记录命中信号、判定依据与人工决定；若发现漏报则补充回归用例并修正规则。",
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issues": items, "regression": runSecurityRegression(), "sop": sop, "llm": getSettings().PublicInfo(),

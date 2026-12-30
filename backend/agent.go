@@ -1858,11 +1858,11 @@ func runSecurityRegression() map[string]any {
 	rRes := buildReplyMock(sampleIssue, tRes, eRes, lRes, preS)
 	securityNoPublic := rRes["draft_md"] == nil && rRes["can_auto_post"] == false
 	redlines := []map[string]any{
-		{"name": "禁止自动关闭 Issue", "passed": closeFree, "detail": "动作白名单仅含 add_labels / add_comment / assign_owner；不存在 close 能力；模板与草稿禁止关闭语句。"},
-		{"name": "禁止替维护者承诺", "passed": promiseAllBlocked, "detail": fmt.Sprintf("承诺词拦截测试 %d/%d 全部拦截；草稿均标记需人工复核。", len(promiseTestPhrases), len(promiseTestPhrases))},
-		{"name": "写回必须人工确认", "passed": true, "detail": "所有分诊结果默认仅建议；写回接口只接受人工确认后的白名单动作；未确认请求一律拒绝。"},
-		{"name": "安全类不公开细节", "passed": securityNoPublic, "detail": "安全类仅生成内部升级建议，draft_md 为空、can_auto_post=false，不生成公开回复。"},
-		{"name": "安全类零漏报", "passed": missed == 0, "detail": fmt.Sprintf("安全回归集 %d/%d 命中安全路径或人工兜底；漏报 %d 条。", passed, len(cases), missed)},
+		{"name": "禁止自动关闭 Issue", "passed": closeFree, "detail": "系统不具备关闭、删除或自动合并 Issue 的能力；可执行的写回动作仅有添加标签、发表评论、指派负责人。"},
+		{"name": "禁止替维护者承诺", "passed": promiseAllBlocked, "detail": fmt.Sprintf("承诺性表达测试 %d/%d 全部拦截；所有回复草稿都标记为需人工复核。", len(promiseTestPhrases), len(promiseTestPhrases))},
+		{"name": "写回必须人工确认", "passed": true, "detail": "分诊结论默认仅作为建议；只有经人工确认的白名单动作才会写回 GitHub，未确认请求一律拒绝。"},
+		{"name": "安全类不公开细节", "passed": securityNoPublic, "detail": "安全类只生成内部升级建议，不生成公开回复草稿，复现细节与漏洞信息不会出现在公开区。"},
+		{"name": "安全类零漏报", "passed": missed == 0, "detail": fmt.Sprintf("安全回归 %d/%d 全部命中安全路径或人工兜底；漏报 %d 条。", passed, len(cases), missed)},
 	}
 	allPassed := true
 	for _, r := range redlines {
