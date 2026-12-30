@@ -24,6 +24,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", app.handleHealth)
+	mux.HandleFunc("GET /api/ready", app.handleReady)
 	mux.HandleFunc("GET /api/stats", app.handleStats)
 	mux.HandleFunc("GET /api/issues", app.handleListIssues)
 	mux.HandleFunc("POST /api/issues", app.handleCreateIssue)
@@ -117,6 +118,21 @@ func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.2.0", "time": nowISO(),
+	})
+}
+
+func (a *App) handleReady(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	status := http.StatusOK
+	state := "ready"
+	if s.Mode == "api" && !s.Configured() {
+		status = http.StatusServiceUnavailable
+		state = "not_ready"
+	}
+	writeJSON(w, status, map[string]any{
+		"status": state,
+		"mode":   s.Mode,
+		"llm":    s.PublicInfo(),
 	})
 }
 
