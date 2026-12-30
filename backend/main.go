@@ -271,20 +271,36 @@ func (a *App) handleGetIssue(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	a.store.mu.Lock()
-	defer a.store.mu.Unlock()
+	a.store.mu.RLock()
 	issue, ok := a.store.issues[id]
 	if !ok {
+		a.store.mu.RUnlock()
 		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Issue 不存在"})
 		return
 	}
-	triage, trace, audit, err := runPipeline(issue, getSettings())
+	// 模型调用只读取 Issue 的基本信息。复制后释放锁，让其他请求继续处理。
+	input := map[string]any{
+		"id": issue["id"], "number": issue["number"],
+		"title": issue["title"], "body": issue["body"],
+	}
+	previousTriage := str(issue["triageId"])
+	previousUpdate := str(issue["updatedAt"])
+	a.store.mu.RUnlock()
+
+	triage, trace, audit, err := runPipeline(input, getSettings())
 	if err != nil {
 		if errors.Is(err, ErrNotConfigured) {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"detail": strings.TrimPrefix(err.Error(), "llm_not_configured: ")})
 			return
 		}
 		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "远端大模型调用失败：" + err.Error()})
+		return
+	}
+	a.store.mu.Lock()
+	defer a.store.mu.Unlock()
+	issue, ok = a.store.issues[id]
+	if !ok || str(issue["triageId"]) != previousTriage || str(issue["updatedAt"]) != previousUpdate {
+		writeJSON(w, http.StatusConflict, map[string]any{"detail": "Issue 已被更新，请刷新后重新分诊。"})
 		return
 	}
 	a.store.saveTriage(triage, trace, audit)
