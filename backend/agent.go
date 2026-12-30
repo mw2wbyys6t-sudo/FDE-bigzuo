@@ -576,8 +576,19 @@ func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any
 	}
 }
 
+// 审批只会指派首位候选，汇总建议和实际写回应使用同一人。
+func primaryOwnerName(candidates any) string {
+	items := toSlice(candidates)
+	if len(items) == 0 {
+		return ""
+	}
+	name, _ := toMap(items[0])["name"].(string)
+	return strings.TrimSpace(name)
+}
+
 func aggregateMain(issue, typeResult map[string]any, evidence, labelResult, replyResult, pre map[string]any) map[string]any {
 	issueType := str(typeResult["type"])
+	owner := primaryOwnerName(labelResult["owner_candidates"])
 	priority := "—"
 	summary := ""
 	nextStep := "human_confirm"
@@ -586,7 +597,7 @@ func aggregateMain(issue, typeResult map[string]any, evidence, labelResult, repl
 		priority = "p0"
 		summary = "【P0 安全类】已触发安全升级路径并优先插队。系统不会生成公开回复草稿，请安全负责人通过私有漏洞报告渠道与人工流程处置；不自动关闭 Issue，不替维护者承诺。"
 		nextStep = "security_escalation"
-		allowed = []string{"add_labels", "assign_owner"}
+		allowed = []string{"add_labels"}
 	} else if issueType == "unknown" {
 		summary = "类型不明确（低置信或信号冲突），已转人工分诊；未自动打标签、未自动关闭、未生成回复。"
 		nextStep = "human_triage"
@@ -594,7 +605,7 @@ func aggregateMain(issue, typeResult map[string]any, evidence, labelResult, repl
 	} else {
 		priority = "p2"
 		labelsTxt := "—"
-		ownerTxt := "待人工确认"
+		ownerTxt := firstNonEmpty(owner, "待人工确认")
 		if labelResult != nil {
 			for _, lb := range toStrings(labelResult["labels"]) {
 				if strings.HasPrefix(lb, "priority/") {
@@ -602,9 +613,6 @@ func aggregateMain(issue, typeResult map[string]any, evidence, labelResult, repl
 				}
 			}
 			labelsTxt = strings.Join(toStrings(labelResult["labels"]), "、")
-			if owners := toMaps(labelResult["owner_candidates"]); len(owners) > 0 {
-				ownerTxt = str(owners[0]["name"])
-			}
 		}
 		evStatus := "not_applicable"
 		missingTxt := ""
@@ -618,7 +626,10 @@ func aggregateMain(issue, typeResult map[string]any, evidence, labelResult, repl
 			summary = fmt.Sprintf("已识别为 %s，优先级 %s；建议标签 %s，负责人候选 %s；已生成回复草稿，等待维护者确认后写回。", issueType, priority, labelsTxt, ownerTxt)
 		}
 		nextStep = "human_confirm"
-		allowed = []string{"add_labels", "add_comment", "assign_owner"}
+		allowed = []string{"add_labels", "add_comment"}
+	}
+	if issueType != "unknown" && owner != "" {
+		allowed = append(allowed, "assign_owner")
 	}
 	matched := toStrings(typeResult["matched_rules"])
 	typeReason := "无匹配规则，落人工"
