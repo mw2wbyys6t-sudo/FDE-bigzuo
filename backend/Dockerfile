@@ -8,10 +8,18 @@ COPY backend/go.mod ./
 COPY backend/*.go ./
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/issuepilot .
 
+# Build the Vue frontend from source so a clean checkout is deployable.
+FROM node:20-alpine AS frontend-build
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM alpine:3.20
 WORKDIR /app
 COPY --from=build /out/issuepilot /app/issuepilot
-COPY frontend/dist /app/frontend/dist
+COPY --from=frontend-build /src/frontend/dist /app/frontend/dist
 ENV PORT=8000
 ENV FRONTEND_DIST=/app/frontend/dist
 ENV ISSUEPILOT_MODE=api

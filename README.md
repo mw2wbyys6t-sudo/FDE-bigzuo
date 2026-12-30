@@ -227,6 +227,7 @@ context_isolation → pre_skill → model_call → post_guardrail → contract_v
 ```
 
 ## 9. 快速开始
+> 在服务器上使用 DeepSeek 运行分诊，请参阅 [Docker Compose 部署说明](docs/deploy/compose.md)。
 
 环境要求：Go 1.22+（已用 Go 1.25 验证）、Node.js 20+。
 
