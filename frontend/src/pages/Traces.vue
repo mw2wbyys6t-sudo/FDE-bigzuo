@@ -67,6 +67,7 @@
           <template #default="{ row }"><el-tag size="small" :type="statusTagType(row.issueStatus)">{{ statusLabel(row.issueStatus) }}</el-tag></template>
         </el-table-column>
         <el-table-column label="事件" width="70"><template #default="{ row }">{{ row.eventCount }}</template></el-table-column>
+        <el-table-column label="参与 Agent" width="100"><template #default="{ row }">{{ row.agentCount }}</template></el-table-column>
         <el-table-column label="耗时" width="90"><template #default="{ row }"><span class="mono" style="font-size: 12px">{{ row.durationMs }} ms</span></template></el-table-column>
         <el-table-column label="时间" width="130"><template #default="{ row }">{{ formatDateTime(row.startedAt) }}</template></el-table-column>
         <el-table-column label="操作" width="86" fixed="right">

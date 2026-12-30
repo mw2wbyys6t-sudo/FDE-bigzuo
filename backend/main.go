@@ -410,15 +410,23 @@ func (a *App) handleListTraces(w http.ResponseWriter, r *http.Request) {
 		if issue != nil {
 			issueStatus = str(issue["status"])
 		}
-		owners := map[string]bool{}
+		agents := map[string]bool{}
 		for _, ev := range toMaps(trace["events"]) {
-			owners[str(ev["owner"])] = true
+			if str(ev["status"]) == "skipped" {
+				continue
+			}
+			switch key := str(ev["agent"]); key {
+			case "main_plan", "main_aggregate":
+				agents["main"] = true
+			case "type_triage", "evidence_check", "label_owner", "reply_draft":
+				agents[key] = true
+			}
 		}
 		rows = append(rows, map[string]any{
 			"traceId": trace["traceId"], "issueId": trace["issueId"], "issueNumber": trace["issueNumber"],
 			"issueTitle": trace["issueTitle"], "type": trace["type"], "status": trace["status"],
 			"startedAt": trace["startedAt"], "durationMs": trace["durationMs"], "eventCount": trace["eventCount"],
-			"agentCount": len(owners), "issueStatus": issueStatus,
+			"agentCount": len(agents), "issueStatus": issueStatus,
 		})
 	}
 	// 按开始时间倒序
