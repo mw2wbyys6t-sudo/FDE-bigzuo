@@ -57,8 +57,25 @@ export interface ReplyDraftResult {
   summary?: string
 }
 
+export interface DelegationTicket {
+  ticket_id?: string
+  trace_id?: string
+  step: number
+  agent: string
+  agent_title?: string
+  owner?: string
+  goal: string
+  skill: string
+}
+
+export interface MainAgentPlan {
+  plan: DelegationTicket[]
+  delegation_check: string
+  note: string
+}
+
 export interface MainAgentResult {
-  plan: Record<string, unknown>
+  plan: MainAgentPlan
   decisions: { key: string; label: string; value: string; reason: string }[]
   summary: string
   nextStep: string

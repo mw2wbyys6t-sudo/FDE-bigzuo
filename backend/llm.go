@@ -97,9 +97,6 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return nil, nil, fmt.Errorf("远端大模型请求失败（HTTP %d），请检查模型及请求参数", resp.StatusCode)
 		}
-		if readErr != nil {
-			return nil, nil, errors.New("未能完整读取远端大模型响应")
-		}
 		var parsed map[string]any
 		if err := json.Unmarshal(respBody, &parsed); err != nil {
 			return nil, nil, errors.New("远端大模型返回内容不是合法 JSON 响应")

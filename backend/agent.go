@@ -737,6 +737,101 @@ var agentMaxTokens = map[string]int{
 	"label_owner": 800, "reply_draft": 1200, "main_aggregate": 1200,
 }
 
+var mainPlanAgentOrder = []string{"type_triage", "evidence_check", "label_owner", "reply_draft"}
+
+var mainPlanAgentTitles = map[string]string{
+	"type_triage":    "子 Agent 1 · 类型识别",
+	"evidence_check": "子 Agent 2 · 证据核查",
+	"label_owner":    "子 Agent 3 · 标签负责人",
+	"reply_draft":    "子 Agent 4 · 回复草稿",
+}
+
+var mainPlanAgentSkills = map[string]string{
+	"type_triage":    "classify_issue",
+	"evidence_check": "check_evidence",
+	"label_owner":    "match_labels_and_owner",
+	"reply_draft":    "draft_reply",
+}
+
+func delegationTicketID(issueID, traceID, agent string) string {
+	number := strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(issueID)), "ISS-")
+	if number == "" {
+		number = "UNKNOWN"
+	}
+	trace := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(traceID)), "tr_")
+	if trace == "" {
+		trace = "unknown"
+	}
+	return "DELEG-" + number + "-" + trace + "-" + agent
+}
+
+func validateDelegationPlan(plan []map[string]any, issueID, traceID string, requireTicketID bool) error {
+	if len(plan) != len(mainPlanAgentOrder) {
+		return fmt.Errorf("委托规划必须恰好包含 %d 个子 Agent", len(mainPlanAgentOrder))
+	}
+	seen := map[string]bool{}
+	for _, item := range plan {
+		agent := strings.TrimSpace(str(item["agent"]))
+		if agent == "" {
+			return errors.New("委托规划缺少 Agent 标识")
+		}
+		wantSkill, knownAgent := mainPlanAgentSkills[agent]
+		if !knownAgent {
+			return fmt.Errorf("委托规划包含未知子 Agent：%s", agent)
+		}
+		if seen[agent] {
+			return fmt.Errorf("委托规划重复分配子 Agent：%s", agent)
+		}
+		seen[agent] = true
+		if requireTicketID {
+			if str(item["ticket_id"]) != delegationTicketID(issueID, traceID, agent) {
+				return fmt.Errorf("委托规划 ticket_id 无效：%s", agent)
+			}
+			if str(item["trace_id"]) != traceID {
+				return fmt.Errorf("委托规划 trace_id 无效：%s", agent)
+			}
+		}
+		if strings.TrimSpace(str(item["goal"])) == "" {
+			return fmt.Errorf("委托规划缺少有效目标：%s", agent)
+		}
+		if skill := strings.TrimSpace(str(item["skill"])); skill != wantSkill {
+			return fmt.Errorf("子 Agent %s 必须只调用 Skill %s", agent, wantSkill)
+		}
+	}
+	for _, agent := range mainPlanAgentOrder {
+		if !seen[agent] {
+			return fmt.Errorf("委托规划缺少子 Agent：%s", agent)
+		}
+	}
+	return nil
+}
+
+func normalizeDelegationPlan(plan []map[string]any, issueID, traceID string) []map[string]any {
+	byAgent := make(map[string]map[string]any, len(plan))
+	for _, item := range plan {
+		byAgent[str(item["agent"])] = item
+	}
+	out := make([]map[string]any, 0, len(mainPlanAgentOrder))
+	for i, agent := range mainPlanAgentOrder {
+		item := deepCopyMap(byAgent[agent])
+		item["ticket_id"] = delegationTicketID(issueID, traceID, agent)
+		item["trace_id"] = traceID
+		item["step"] = i + 1
+		item["agent_title"] = mainPlanAgentTitles[agent]
+		item["owner"] = "P4"
+		out = append(out, item)
+	}
+	return out
+}
+
+func makeDelegationTicket(agent, goal string) map[string]any {
+	return map[string]any{
+		"agent": agent,
+		"goal":  goal,
+		"skill": mainPlanAgentSkills[agent],
+	}
+}
+
 func runAgentJSON(agentKey string, payload map[string]any, client *LLMClient) (map[string]any, map[string]any, error) {
 	userBytes, _ := json.Marshal(payload)
 	data, meta, err := client.ChatJSON(agentPrompts[agentKey], string(userBytes), agentMaxTokens[agentKey])
@@ -1348,7 +1443,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 			return failHuman(stage, err)
 		}
 	} else {
-		plan = buildMainPlanMock(issue)
+		plan = buildMainPlanMock(issue, traceID)
 	}
 	planMs := durationFrom(plan, 10)
 	addEvent("main_plan", "主 Agent · 入口理解与委托规划", "P3", "plan", "completed", "理解 Issue 意图，生成 4 个子 Agent 的委托单草案（交由 P1 校验与调度）", plan, []string{"六项契约完整", "按路由表执行"}, planMs, true, "plan")
@@ -1475,17 +1570,23 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 	return triage, trace, audit, nil
 }
 
-func buildMainPlanMock(issue map[string]any) map[string]any {
+func buildMainPlanMock(issue map[string]any, traceID string) map[string]any {
+	issueID := str(issue["id"])
+	goals := map[string]string{
+		"type_triage":    "识别 Issue 类型和安全信号",
+		"evidence_check": "检查证据是否完整",
+		"label_owner":    "匹配标签和负责人",
+		"reply_draft":    "生成安全的回复草稿",
+	}
+	plan := make([]map[string]any, 0, len(mainPlanAgentOrder))
+	for _, agent := range mainPlanAgentOrder {
+		plan = append(plan, makeDelegationTicket(agent, goals[agent]))
+	}
+	plan = normalizeDelegationPlan(plan, issueID, traceID)
 	return map[string]any{
-		"plan": []map[string]any{
-			{"step": 1, "agent": "子 Agent 1 · 类型识别", "owner": "P4", "goal": "判断 Issue 类型、置信度与安全信号", "permission": "只读 Issue 文本", "expected": "type / confidence / evidence_spans / security_signals", "done": "四类 + unknown；安全类零漏；不确定落人工"},
-			{"step": 2, "agent": "子 Agent 2 · 证据核查", "owner": "P4", "goal": "核查重现步骤、日志、环境、期望与实际（按类型裁剪）", "permission": "只读 Issue 内容", "expected": "checklist / missing / status", "done": "缺失项明确；不臆造证据"},
-			{"step": 3, "agent": "子 Agent 3 · 标签负责人", "owner": "P4", "goal": "按类型与模块匹配标签与负责人候选", "permission": "只读标签表 / 模块表 / 负责人表", "expected": "labels / module / owner_candidates / status", "done": "标签在白名单内；模块不明标待确认"},
-			{"step": 4, "agent": "子 Agent 4 · 回复草稿", "owner": "P4", "goal": "生成带追问项的回复草稿或安全内部建议", "permission": "只读前序结论与模板", "expected": "draft_md / follow_up_questions / promise_check", "done": "不关闭、不承诺；安全类不公开细节"},
-			{"step": 5, "agent": "主 Agent · 汇总与裁决", "owner": "P3", "goal": "汇总 4 路子 Agent 结果，冲突裁决并产出最终建议", "permission": "只读子 Agent 结构化结果", "expected": "TriageResult / decisions / summary", "done": "不确定落人工；所有写回需人工确认"},
-		},
-		"delegation_check": "六项契约完整：目标 / 上下文 / 权限 / 预期输出 / 完成标准 / 失败行为",
-		"note": "具体执行顺序、并行、超时与降级由 P1 编排调度器按路由表执行。",
+		"plan":             plan,
+		"delegation_check": "4 个子 Agent 各调用 1 个 Skill",
+		"note":             "主 Agent 固定分工并汇总结果；默认本地 Skill 模式不调用 LLM，API 模式仅子 Agent 调用远端模型。",
 	}
 }
 

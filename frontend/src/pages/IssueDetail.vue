@@ -65,9 +65,16 @@
                 </div>
               </div>
               <el-collapse v-if="planSteps.length" style="margin-top: 12px">
-                <el-collapse-item :title="`查看委托规划（${planSteps.length} 步，交由 P1 编排调度器执行）`" name="plan">
-                  <div v-for="p in planSteps" :key="p.step" style="display: flex; gap: 8px; font-size: 12px; margin: 5px 0">
-                    <span class="badge badge-violet">{{ p.step }}</span><b>{{ p.agent }}</b><span style="color: var(--muted)">· {{ p.goal }}</span>
+                <el-collapse-item :title="`查看子 Agent 分工（${planSteps.length} 步，每个 Agent 对应一个 Skill）`" name="plan">
+                  <div v-for="p in planSteps" :key="p.ticket_id || p.step" class="card-soft" style="padding: 12px; margin: 8px 0; font-size: 12px">
+                    <div style="display: flex; align-items: flex-start; gap: 8px">
+                      <span class="badge badge-violet">{{ p.step }}</span>
+                      <div style="min-width: 0">
+                        <b>{{ p.agent_title || p.agent }}</b>
+                        <div style="color: var(--muted); margin-top: 3px">{{ p.goal }}</div>
+                      </div>
+                    </div>
+                    <div v-if="p.skill" style="margin: 9px 0 0 28px; color: var(--muted)"><b>Skill</b> · <span class="mono">{{ p.skill }}</span></div>
                   </div>
                 </el-collapse-item>
               </el-collapse>
@@ -260,7 +267,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
-import type { Issue, TriageFull } from '../types'
+import type { DelegationTicket, Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
 
 const route = useRoute()
@@ -281,8 +288,8 @@ const subMeta: Record<string, { index: string; icon: string }> = {
   label_owner: { index: '03', icon: 'User' },
   reply_draft: { index: '04', icon: 'ChatDotRound' },
 }
-const planSteps = computed<any[]>(() => {
-  const p: any = triage.value?.mainAgent?.plan
+const planSteps = computed<DelegationTicket[]>(() => {
+  const p = triage.value?.mainAgent?.plan
   return p && Array.isArray(p.plan) ? p.plan : []
 })
 const actionLabels: Record<string, { label: string; desc: string }> = {
