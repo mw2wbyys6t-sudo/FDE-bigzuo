@@ -1,5 +1,8 @@
 # P5 证据索引与执行总账模板（草稿）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **这是模板、索引规则与对账规则，不是执行记录，不是测试结果，不是验收报告或签字材料。** 本文所有索引行与总账行均为空白或「未取得」，**不预填任何数字、不预填通过**。
@@ -145,3 +148,17 @@
 - **本文件完成后停止。**
 - 等 WorkBuddy 返回后，由我核对新文件和 `git status`，再指定下一份纯纸面草案。
 - 在此之前不提交、不推送、不建 PR/Issue，不创建证据目录或证据文件，不运行、不安装、不联网、不调用真实模型、不输出任何真实 API Key。
+
+## 9. 上游对齐：新增证据映射补充（纸面准备，待环境可用后再实测）
+
+**分工与上游依据**：README「7. 五人分工」规定 P5 负责单测/契约/集成/E2E/安全漏报回归证据；`origin/tty的代码` 新增第 5 份契约 `contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py`、`.github/workflows/tty-ci.yml`、8 个 `backend/*_test.go` 与 `POST /api/p4/agents/{agentKey}/run`；P3 有 `backend/agent_test.go`、`backend/trace_agent_count_test.go`；P2 有 `backend/p2_db_test.go`。以上均为他人分支对象，**未合入最终基线且未经我方复测**。
+
+| 新增对象（他人分支） | 归属测试层 | 应登记的最小证据 | 证据索引 ID | 状态 |
+| --- | --- | --- | --- | --- |
+| `contracts/agent_result.schema.json` + `tools/validate_p4_schemas.py` | contract / offline | 命令、退出码、完整 stdout/stderr、schema 与 `demo-data.json` SHA-256、分支 HEAD | 未取得 | 未执行 |
+| `POST /api/p4/agents/{agentKey}/run`（4 key、404/400/422、不落库） | contract / integration | 原始请求/响应、store 前后快照、命令与退出码、时间 | 未取得 | 未执行 |
+| `backend/p4_agents_test.go` 等 P4 8 个 `*_test.go`、`backend/agent_test.go`、`backend/p2_db_test.go` | skill-unit / integration | 我方复测命令、退出码、完整 stdout/stderr、HEAD；**不得直接引用他人自述结果** | 未取得 | 未执行 |
+| `.github/workflows/tty-ci.yml` | ci | CI 运行记录、任务命令、退出码、日志全文（仅 tty 工作流，非 P5 CI） | 未取得 | 未执行 |
+| P3 PR #47/#49/#50 页面变更（写回默认不勾选、失败轨迹与契约状态、Agent 计数） | e2e | URL 序列、DOM、网络原始响应、截图/录屏、命令与退出码 | 未取得 | 未执行 |
+
+**对账规则补充**：第 5 节全部规则继续生效；上游分支的测试通过自述、静态快照 `demo-data.json`、CI 配置存在、135 项离线夹具检查，均**不得**充抵我方六层任一层「通过」；第 3 节证据索引与第 4 节执行总账仍为空白 /「未取得」，不预填数字或结论。
