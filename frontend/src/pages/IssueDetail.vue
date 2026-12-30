@@ -310,7 +310,7 @@ async function load() {
     if (version !== loadVersion) return
     issue.value = data.issue
     triage.value = data.triage
-    selected.value = data.triage?.actions?.allowed_writes ? [...data.triage.actions.allowed_writes] : []
+    selected.value = []
   } catch (e) {
     if (version !== loadVersion) return
     error.value = e instanceof Error ? e.message : '加载失败'
@@ -331,7 +331,7 @@ async function runTriage() {
     const data = await api.triage(issue.value.id)
     issue.value = data.issue
     triage.value = data.triage
-    selected.value = [...(data.triage.actions?.allowed_writes || [])]
+    selected.value = []
     notice.value = { type: 'success', text: '已完成分诊：主 Agent 与 4 个子 Agent 的结果已更新，等待人工确认。' }
   } catch (e) {
     notice.value = { type: 'error', text: e instanceof Error ? e.message : '分诊失败' }
