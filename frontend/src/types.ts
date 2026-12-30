@@ -189,6 +189,15 @@ export interface TriageFull extends TriageSummary {
   orchestration?: OrchestrationInfo
 }
 
+export interface GithubIssueMeta {
+  number: number
+  state: string
+  htmlUrl: string
+  labels: string[]
+  assignees: string[]
+  comments: number
+}
+
 export interface Issue {
   id: string
   number: number
@@ -205,6 +214,28 @@ export interface Issue {
   triageId: string | null
   traceId: string | null
   triage: TriageSummary | null
+  github?: GithubIssueMeta
+  githubUrl?: string
+}
+
+export interface RepoStatus {
+  connected: boolean
+  url: string
+  owner: string
+  repo: string
+  fullName: string
+  name: string
+  description: string
+  stars: number
+  openIssues: number
+  defaultBranch: string
+  htmlUrl: string
+  lastSyncedAt: string
+  hasToken: boolean
+  labelCount: number
+  assigneeCount: number
+  issueCount: number
+  imported?: number
 }
 
 export interface TrendPoint {

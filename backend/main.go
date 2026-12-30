@@ -19,6 +19,8 @@ type App struct {
 	store    *Store
 	authOnce sync.Once
 	auth     *AuthManager
+	repoMu   sync.Mutex
+	repo     repoState
 }
 
 func main() {
@@ -55,6 +57,10 @@ func main() {
 	mux.HandleFunc("GET /api/audit", app.handleAudit)
 	mux.HandleFunc("GET /api/config", app.handleConfig)
 	mux.HandleFunc("GET /api/security", app.handleSecurity)
+	mux.HandleFunc("GET /api/repo/status", app.handleRepoStatus)
+	mux.HandleFunc("POST /api/repo/connect", app.handleRepoConnect)
+	mux.HandleFunc("POST /api/repo/sync", app.handleRepoSync)
+	mux.HandleFunc("POST /api/repo/disconnect", app.handleRepoDisconnect)
 	mux.HandleFunc("POST /api/p4/agents/{agentKey}/run", app.handleP4Run)
 
 	distDir := findDistDir()
@@ -330,6 +336,7 @@ func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]any{"detail": "Issue 已被更新，请刷新后重新分诊。"})
 		return
 	}
+	a.adaptTriageToRepo(triage)
 	a.store.saveTriage(triage, trace, audit)
 	switch str(triage["type"]) {
 	case "security":
@@ -382,6 +389,36 @@ func (a *App) handleApprove(w http.ResponseWriter, r *http.Request) {
 	defer a.store.mu.Unlock()
 	issue, triage := a.reviewTarget(w, r.PathValue("id"), payload.TriageID)
 	if triage == nil {
+		return
+	}
+	repo := a.repoSnapshot()
+	if repo.Connected {
+		labels, owner, commentPosted, err := a.githubWriteback(issue, triage, payload.Actions)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"detail": "GitHub 写回失败：" + err.Error()})
+			return
+		}
+		if err := a.store.applyApproval(issue, triage, payload.Actions, payload.Note); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"detail": err.Error()})
+			return
+		}
+		if approval := toMap(triage["approval"]); approval != nil {
+			if len(labels) > 0 {
+				approval["appliedLabels"] = labels
+			}
+			if owner != "" {
+				approval["appliedOwner"] = owner
+			}
+			approval["commentPosted"] = commentPosted
+			approval["writeback"] = map[string]any{
+				"target": "github", "repo": repo.Owner + "/" + repo.Repo,
+				"issueNumber": issue["number"], "htmlUrl": repo.HTMLURL,
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"issue": a.store.serializeIssue(issue), "triage": triage,
+			"message": fmt.Sprintf("已写回 GitHub #%v（标签 / 负责人 / 评论均按确认结果提交）", issue["number"]),
+		})
 		return
 	}
 	if err := a.store.applyApproval(issue, triage, payload.Actions, payload.Note); err != nil {

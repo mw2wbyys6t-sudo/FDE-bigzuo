@@ -2,15 +2,17 @@
   <div>
     <div class="page-head">
       <div>
-        <div class="eyebrow">Overview · Vue + Go + Harness</div>
+        <div class="eyebrow">Overview · GitHub Repo · Orchestrator</div>
         <h1 class="page-title font-display">分诊总览</h1>
-        <p class="page-sub">维护者今天需要处理什么，一屏看清。安全 Issue 永远置顶，所有结论都只是建议，等待人工确认。</p>
+        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；主 Agent 与 4 个子 Agent 按编排流程给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
         <el-button type="primary" @click="$router.push('/issues')">进入 Issue 工作台 <el-icon><Right /></el-icon></el-button>
       </div>
     </div>
+
+    <RepoConnect @changed="onRepoChanged" />
 
     <el-alert v-if="stats?.llm?.mode === 'api' && !stats.llm.configured" type="info" :closable="false" show-icon style="margin-bottom: 16px">
       <template #title>远端模型参数未配置（当前仍为本地 Skill）</template>
@@ -197,6 +199,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import RepoConnect from '../components/RepoConnect.vue'
 import { ORCHESTRATION_OVERVIEW_STAGES, ORCHESTRATION_ROUTE_NOTES } from '../orchestration'
 import type { StatsResponse } from '../types'
 import { formatDateTime, statusLabel, timeAgo } from '../utils'
@@ -289,6 +292,10 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+async function onRepoChanged() {
+  await load()
 }
 
 onMounted(() => {

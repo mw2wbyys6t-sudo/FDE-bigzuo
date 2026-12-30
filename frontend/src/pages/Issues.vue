@@ -7,7 +7,11 @@
         <p class="page-sub">安全类始终置顶；每条结论都只是建议，写回由维护者人工确认。点击任意 Issue 查看分诊依据与 4 个子 Agent 结果。</p>
       </div>
       <div class="page-actions">
-        <el-button type="primary" @click="showNew = true"><el-icon><Plus /></el-icon>新建模拟 Issue</el-button>
+        <el-button v-if="repoState.status?.connected" type="primary" :loading="repoState.syncing" @click="syncFromGitHub">
+          <el-icon><Refresh /></el-icon>{{ repoState.syncing ? '同步中…' : '同步 GitHub Issues' }}
+        </el-button>
+        <el-button v-else type="primary" @click="$router.push('/')"><el-icon><Connection /></el-icon>接入真实仓库</el-button>
+        <el-button @click="showNew = true"><el-icon><Plus /></el-icon>新建本地 Issue</el-button>
       </div>
     </div>
 
@@ -41,7 +45,7 @@
 
     <div v-if="loading && items.length === 0" style="padding: 60px 0; text-align: center"><el-icon class="is-loading" :size="24"><Loading /></el-icon></div>
     <el-empty v-else-if="error" :description="error"><el-button @click="load">重试</el-button></el-empty>
-    <el-empty v-else-if="items.length === 0" description="没有匹配的 Issue，换一个关键词或清除筛选条件" />
+    <el-empty v-else-if="items.length === 0" :description="!repoState.status?.connected ? '尚未接入真实 GitHub 仓库，请先到分诊总览页填写项目地址并同步 Issues' : '没有匹配的 Issue，换一个关键词或清除筛选条件'" />
     <div v-else style="display: flex; flex-direction: column; gap: 10px" :aria-busy="loading">
       <div
         v-for="issue in items"
@@ -109,8 +113,8 @@
       </div>
     </div>
 
-    <el-dialog v-model="showNew" title="新建模拟 Issue" width="560px">
-      <p style="margin: 0 0 12px; font-size: 12px; color: var(--muted)">用于演示分诊流程，不会写入真实 GitHub 仓库</p>
+    <el-dialog v-model="showNew" title="新建本地 Issue" width="560px">
+      <p style="margin: 0 0 12px; font-size: 12px; color: var(--muted)">用于本地补充记录或验证分诊流程，不会写入真实 GitHub 仓库</p>
       <div style="display: flex; flex-direction: column; gap: 12px">
         <el-input v-model="newTitle" placeholder="标题：例如 导出报告时页面卡死" />
         <el-input v-model="newBody" type="textarea" :rows="5" placeholder="描述现象、复现步骤、环境信息…" />
@@ -129,6 +133,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import { loadRepoStatus, repoState, syncRepo } from '../repo'
 import type { Issue } from '../types'
 import { labelBadgeClass, priorityBadge, statusLabel, timeAgo, TYPE_META } from '../utils'
 
@@ -239,10 +244,22 @@ async function createIssue() {
   }
 }
 
+async function syncFromGitHub() {
+  actionError.value = ''
+  try {
+    await syncRepo()
+    await load()
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : '同步 GitHub Issues 失败'
+  }
+}
+
 watch([q, type, status], () => {
   page.value = 1
   if (timer) clearTimeout(timer)
   timer = setTimeout(load, 180)
 })
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([loadRepoStatus().catch(() => null), load()])
+})
 </script>

@@ -56,20 +56,22 @@ const state = {
   config: seed.config || {},
   security: seed.security || {},
 }
-for (const detail of Object.values(seed.details || {})) {
-  if (detail.issue) state.issues.set(detail.issue.id, clone(detail.issue))
-  if (detail.triage) state.triages.set(detail.triage.id, clone(detail.triage))
-  if (detail.trace) state.traces.set(detail.trace.traceId, clone(detail.trace))
-}
-if (state.issues.size === 0) {
-  for (const issue of seed.issues || []) state.issues.set(issue.id, clone(issue))
-}
-for (const trace of state.traces.values()) {
-  if (Array.isArray(trace.audit)) {
-    for (const item of trace.audit) {
-      if (!state.audit.some((a) => a.id === item.id)) state.audit.push(clone(item))
-    }
-  }
+
+const repoConfig = {
+  connected: false,
+  url: '',
+  owner: '',
+  repo: '',
+  name: '',
+  description: '',
+  stars: 0,
+  openIssues: 0,
+  defaultBranch: '',
+  htmlUrl: '',
+  token: process.env.GITHUB_TOKEN || '',
+  lastSyncedAt: '',
+  labels: [],
+  assignees: [],
 }
 
 const sessions = new Map()
@@ -92,6 +94,278 @@ function llmInfo() {
     base_url_configured: true,
     api_key_configured: false,
   }
+}
+
+function repoStatusPayload() {
+  return {
+    connected: repoConfig.connected,
+    url: repoConfig.url,
+    owner: repoConfig.owner,
+    repo: repoConfig.repo,
+    fullName: repoConfig.owner && repoConfig.repo ? `${repoConfig.owner}/${repoConfig.repo}` : '',
+    name: repoConfig.name,
+    description: repoConfig.description,
+    stars: repoConfig.stars,
+    openIssues: repoConfig.openIssues,
+    defaultBranch: repoConfig.defaultBranch,
+    htmlUrl: repoConfig.htmlUrl,
+    lastSyncedAt: repoConfig.lastSyncedAt,
+    hasToken: Boolean(repoConfig.token),
+    labelCount: repoConfig.labels.length,
+    assigneeCount: repoConfig.assignees.length,
+    issueCount: state.issues.size,
+  }
+}
+
+function parseRepoInput(input) {
+  let raw = String(input || '').trim()
+  if (!raw) throw new Error('请输入 GitHub 仓库地址')
+  raw = raw.replace(/^git@github\.com:/i, 'https://github.com/')
+  raw = raw.replace(/\.git$/i, '').replace(/\/+$/, '')
+  let owner = ''
+  let repo = ''
+  const urlMatch = raw.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)(?:\/.*)?$/i)
+  if (urlMatch) {
+    owner = urlMatch[1]
+    repo = urlMatch[2]
+  } else {
+    const shortMatch = raw.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/)
+    if (!shortMatch) throw new Error('仓库地址格式不正确，请填写 https://github.com/owner/repo 或 owner/repo')
+    owner = shortMatch[1]
+    repo = shortMatch[2]
+  }
+  if (!owner || !repo) throw new Error('仓库地址格式不正确，请填写 https://github.com/owner/repo')
+  return { owner, repo, url: `https://github.com/${owner}/${repo}` }
+}
+
+async function githubRequest(apiPath, options = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20000)
+  try {
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'IssuePilot-Node-Server',
+    }
+    const token = options.token !== undefined ? options.token : repoConfig.token
+    if (token) headers.Authorization = `Bearer ${token}`
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    const res = await fetch(`https://api.github.com${apiPath}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    })
+    const textBody = await res.text()
+    let data = null
+    try { data = textBody ? JSON.parse(textBody) : null } catch { data = null }
+    if (!res.ok) {
+      const msg = data?.message || `GitHub API 请求失败（HTTP ${res.status}）`
+      if (res.status === 401) throw new Error('GitHub Token 无效或已过期，请重新填写')
+      if (res.status === 403 && /rate limit/i.test(msg)) throw new Error('GitHub API 触发访问频率限制，请稍后重试或填写 Token')
+      if (res.status === 404) throw new Error('仓库或资源不存在（请检查地址，私有仓库需要填写 Token）')
+      throw new Error(msg)
+    }
+    return data
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw new Error('GitHub API 请求超时，请检查网络后重试')
+    throw e
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function mapGitHubIssue(item, owner, repo) {
+  const labelNames = (item.labels || []).map((l) => (typeof l === 'string' ? l : l?.name)).filter(Boolean)
+  const assignees = (item.assignees || []).map((a) => a?.login).filter(Boolean)
+  const body = item.body || ''
+  return {
+    id: `ISS-${item.number}`,
+    number: item.number,
+    title: item.title || '',
+    body,
+    author: item.user?.login || 'unknown',
+    repo: `${owner}/${repo}`,
+    createdAt: item.created_at || nowISO(),
+    updatedAt: item.updated_at || nowISO(),
+    status: 'pending',
+    labels: labelNames,
+    owner: assignees[0] || null,
+    appliedActions: [],
+    triageId: null,
+    traceId: null,
+    github: {
+      number: item.number,
+      state: item.state || 'open',
+      htmlUrl: item.html_url || `https://github.com/${owner}/${repo}/issues/${item.number}`,
+      labels: labelNames,
+      assignees,
+      comments: item.comments || 0,
+    },
+  }
+}
+
+async function syncRepository(owner, repo, options = {}) {
+  const token = options.token !== undefined ? options.token : repoConfig.token
+  const repoInfo = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, { token })
+  let labels = []
+  try {
+    const labelItems = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/labels?per_page=100`, { token })
+    if (Array.isArray(labelItems)) labels = labelItems.map((l) => l.name).filter(Boolean)
+  } catch { /* labels 读取失败不阻断主流程 */ }
+  let assignees = []
+  try {
+    const assigneeItems = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/assignees?per_page=50`, { token })
+    if (Array.isArray(assigneeItems)) assignees = assigneeItems.map((u) => u.login).filter(Boolean)
+  } catch { /* assignees 读取失败不阻断主流程 */ }
+
+  const fetched = []
+  for (let page = 1; page <= 5; page++) {
+    const items = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=open&per_page=100&page=${page}&sort=updated&direction=desc`, { token })
+    if (!Array.isArray(items) || items.length === 0) break
+    for (const item of items) {
+      if (item.pull_request) continue
+      fetched.push(item)
+    }
+    if (items.length < 100) break
+  }
+
+  const previousIssues = options.reset ? new Map() : new Map(state.issues)
+  const nextIssues = new Map()
+  for (const item of fetched) {
+    const mapped = mapGitHubIssue(item, owner, repo)
+    const existing = previousIssues.get(mapped.id)
+    if (existing) {
+      // 保留本地分诊结果、人工确认状态与已应用动作，只刷新 GitHub 侧字段。
+      const preserved = {
+        ...mapped,
+        status: existing.status || mapped.status,
+        labels: Array.isArray(existing.labels) && existing.labels.length ? existing.labels : mapped.labels,
+        owner: existing.owner ?? mapped.owner,
+        appliedActions: existing.appliedActions || [],
+        triageId: existing.triageId || null,
+        traceId: existing.traceId || null,
+      }
+      nextIssues.set(mapped.id, preserved)
+    } else {
+      nextIssues.set(mapped.id, mapped)
+    }
+  }
+  state.issues = nextIssues
+  if (options.reset) {
+    state.triages.clear()
+    state.traces.clear()
+    state.audit = []
+  }
+  repoConfig.connected = true
+  repoConfig.url = `https://github.com/${owner}/${repo}`
+  repoConfig.owner = owner
+  repoConfig.repo = repo
+  repoConfig.name = repoInfo?.full_name || `${owner}/${repo}`
+  repoConfig.description = repoInfo?.description || ''
+  repoConfig.stars = Number(repoInfo?.stargazers_count || 0)
+  repoConfig.openIssues = Number(repoInfo?.open_issues_count || 0)
+  repoConfig.defaultBranch = repoInfo?.default_branch || ''
+  repoConfig.htmlUrl = repoInfo?.html_url || `https://github.com/${owner}/${repo}`
+  repoConfig.labels = labels
+  repoConfig.assignees = assignees
+  repoConfig.lastSyncedAt = nowISO()
+  if (options.token !== undefined) repoConfig.token = options.token || repoConfig.token
+  return { imported: fetched.length, total: nextIssues.size, status: repoStatusPayload() }
+}
+
+function mapLabelsForRepo(labels) {
+  const repoLabels = repoConfig.labels || []
+  if (repoLabels.length === 0) return [...new Set(labels)]
+  const exact = new Map(repoLabels.map((l) => [l.toLowerCase(), l]))
+  const aliases = {
+    bug: [/^bug$/i, /defect/i, /^fix/i],
+    feature: [/enhancement/i, /feature/i],
+    question: [/question/i, /help/i, /support/i],
+    security: [/security/i, /vulnerability/i],
+    'needs-info': [/needs[- _]?info/i, /more info/i],
+    'needs-confirm': [/needs[- _]?confirm/i, /triage/i],
+  }
+  const out = []
+  for (const label of labels) {
+    if (exact.has(label.toLowerCase())) {
+      out.push(exact.get(label.toLowerCase()))
+      continue
+    }
+    const patterns = aliases[label]
+    if (patterns) {
+      const hit = repoLabels.find((l) => patterns.some((re) => re.test(l)))
+      if (hit) {
+        out.push(hit)
+        continue
+      }
+    }
+    if (label.startsWith('module/')) {
+      const key = label.slice(7)
+      const hit = repoLabels.find((l) => l.toLowerCase().includes(key))
+      if (hit) {
+        out.push(hit)
+        continue
+      }
+    }
+    out.push(label)
+  }
+  return [...new Set(out)]
+}
+
+async function writeBackToGitHub(issue, actions, triage) {
+  if (!repoConfig.connected) throw new Error('当前未接入 GitHub 仓库，无法真实写回')
+  if (!repoConfig.token) throw new Error('未配置 GitHub Token：写回需要在“接入仓库”中填写具有 repo 写权限的 Token')
+  const owner = repoConfig.owner
+  const repo = repoConfig.repo
+  const number = issue.number
+  const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`
+
+  let labelsToWrite = []
+  let ownerToWrite = ''
+  let commentBody = ''
+  if (actions.includes('add_labels')) {
+    labelsToWrite = mapLabelsForRepo(triage.labels || [])
+  }
+  if (actions.includes('assign_owner')) {
+    const candidate = String(triage.owners?.[0]?.name || '').replace(/^@/, '')
+    if (!candidate) throw new Error('缺少有效的负责人候选，请重新分诊或取消指派')
+    if (repoConfig.assignees.length > 0 && !repoConfig.assignees.some((a) => a.toLowerCase() === candidate.toLowerCase())) {
+      throw new Error(`负责人 ${candidate} 不是仓库可指派协作者；请刷新同步仓库或在 GitHub 邀约该协作者后再试`)
+    }
+    ownerToWrite = candidate
+  }
+  if (actions.includes('add_comment')) {
+    if (triage.type === 'security') throw new Error('安全类禁止公开评论')
+    commentBody = String(triage.replyDraft?.draft_md || '').trim()
+    if (!commentBody) throw new Error('没有可发布的回复草稿')
+  }
+
+  const result = { labels: [], owner: null, commentPosted: false, htmlUrl: issue.github?.htmlUrl || repoConfig.url }
+  if (labelsToWrite.length > 0) {
+    await githubRequest(`${base}/labels`, { method: 'POST', body: { labels: labelsToWrite }, token: repoConfig.token })
+    result.labels = labelsToWrite
+  }
+  if (ownerToWrite) {
+    await githubRequest(`${base}/assignees`, { method: 'POST', body: { assignees: [ownerToWrite] }, token: repoConfig.token })
+    result.owner = ownerToWrite
+  }
+  if (commentBody) {
+    await githubRequest(`${base}/comments`, { method: 'POST', body: { body: commentBody }, token: repoConfig.token })
+    result.commentPosted = true
+  }
+  // 同步刷新 GitHub 侧最新字段（非关键，失败不影响已完成写回）
+  try {
+    const latest = await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${number}`, { token: repoConfig.token })
+    if (latest) {
+      const mapped = mapGitHubIssue(latest, owner, repo)
+      issue.labels = mapped.labels
+      issue.owner = mapped.owner || issue.owner
+      issue.github = mapped.github
+      issue.updatedAt = mapped.updatedAt
+    }
+  } catch { /* ignore refresh failure */ }
+  return result
 }
 
 function healthPayload() {
@@ -370,6 +644,51 @@ async function handleApi(req, res, url) {
     sessions.delete(bearer(req))
     return sendJson(res, 200, { ok: true })
   }
+  if (method === 'GET' && pathname === '/api/repo/status') return sendJson(res, 200, repoStatusPayload())
+  if (method === 'POST' && pathname === '/api/repo/connect') {
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    try {
+      const parsed = parseRepoInput(payload.url)
+      const tokenInput = typeof payload.token === 'string' ? payload.token.trim() : ''
+      const token = tokenInput || repoConfig.token
+      const result = await syncRepository(parsed.owner, parsed.repo, { token, reset: true })
+      repoConfig.token = token
+      return sendJson(res, 200, { ...result.status, imported: result.imported })
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '连接仓库失败'
+      return sendJson(res, /格式不正确|请输入/.test(message) ? 400 : 502, { detail: message })
+    }
+  }
+  if (method === 'POST' && pathname === '/api/repo/sync') {
+    if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接 GitHub 仓库' })
+    try {
+      const result = await syncRepository(repoConfig.owner, repoConfig.repo, { token: repoConfig.token })
+      return sendJson(res, 200, { ...result.status, imported: result.imported })
+    } catch (e) {
+      return sendJson(res, 502, { detail: e instanceof Error ? e.message : '同步仓库失败' })
+    }
+  }
+  if (method === 'POST' && pathname === '/api/repo/disconnect') {
+    repoConfig.connected = false
+    repoConfig.url = ''
+    repoConfig.owner = ''
+    repoConfig.repo = ''
+    repoConfig.name = ''
+    repoConfig.description = ''
+    repoConfig.stars = 0
+    repoConfig.openIssues = 0
+    repoConfig.defaultBranch = ''
+    repoConfig.htmlUrl = ''
+    repoConfig.lastSyncedAt = ''
+    repoConfig.labels = []
+    repoConfig.assignees = []
+    state.issues = new Map()
+    state.triages.clear()
+    state.traces.clear()
+    state.audit = []
+    return sendJson(res, 200, repoStatusPayload())
+  }
   if (method === 'GET' && pathname === '/api/stats') return sendJson(res, 200, computeStats())
   if (method === 'GET' && pathname === '/api/issues') {
     const all = sortedIssues(url.searchParams.get('q') || '', url.searchParams.get('type') || '', url.searchParams.get('status') || '')
@@ -402,7 +721,7 @@ async function handleApi(req, res, url) {
     const number = maxNumber + 1
     const now = nowISO()
     const issue = {
-      id: `ISS-${number}`, number, title, body, author, repo: 'issuepilot/demo-repo',
+      id: `ISS-${number}`, number, title, body, author, repo: repoConfig.connected ? `${repoConfig.owner}/${repoConfig.repo}` : 'local',
       createdAt: now, updatedAt: now, status: 'pending', labels: [], owner: null,
       appliedActions: [], triageId: null, traceId: null,
     }
@@ -421,7 +740,7 @@ async function handleApi(req, res, url) {
   if (method === 'POST' && triageMatch) {
     const issue = state.issues.get(decodeURIComponent(triageMatch[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
-    const { triage, trace, audit } = runTriage(issue)
+    const { triage, trace, audit } = runTriage(issue, { assignees: repoConfig.assignees })
     state.triages.set(triage.id, triage)
     state.traces.set(trace.traceId, trace)
     saveAudit(audit)
@@ -454,36 +773,36 @@ async function handleApi(req, res, url) {
           return sendJson(res, 400, { detail: `越权写回：动作 ${action} 不在白名单内。` })
         }
       }
-      let appliedLabels = []
-      let appliedOwner = null
-      if (actions.includes('add_labels')) {
-        appliedLabels = [...(triage.labels || [])]
-        const existing = new Set([...(issue.labels || []), ...appliedLabels])
-        issue.labels = [...existing]
+      let writeback
+      try {
+        writeback = await writeBackToGitHub(issue, actions, triage)
+      } catch (e) {
+        return sendJson(res, 400, { detail: `GitHub 写回失败：${e instanceof Error ? e.message : '未知错误'}` })
       }
-      if (actions.includes('assign_owner')) {
-        const owner = triage.owners?.[0]?.name
-        if (!owner) return sendJson(res, 400, { detail: '缺少有效的负责人候选，请重新分诊或取消指派' })
-        appliedOwner = owner
-        issue.owner = owner
+      const appliedLabels = writeback.labels || []
+      const appliedOwner = writeback.owner || null
+      if (actions.includes('add_labels') && appliedLabels.length > 0) {
+        issue.labels = [...new Set([...(issue.labels || []), ...appliedLabels])]
       }
-      const commentPosted = actions.includes('add_comment')
+      if (actions.includes('assign_owner') && appliedOwner) issue.owner = appliedOwner
+      const commentPosted = Boolean(writeback.commentPosted)
       issue.status = 'approved'
       issue.appliedActions = actions
       issue.updatedAt = nowISO()
       triage.approval = {
         approvedAt: nowISO(), actions, note: String(payload.note || ''), appliedLabels, appliedOwner, commentPosted,
         confirmedBy: `maintainer (human) · ${user.username}`,
+        writeback: { target: 'github', repo: `${repoConfig.owner}/${repoConfig.repo}`, issueNumber: issue.number, htmlUrl: writeback.htmlUrl },
       }
       triage.status = 'approved'
       saveAudit([{
         id: shortId('aud'), traceId: triage.traceId, triageId: triage.id, issueId: issue.id, issueNumber: issue.number,
         agent: 'human_approval', agentTitle: '人工确认（维护者）', owner: 'human', action: 'approve', status: 'completed',
-        matchedRules: ['writes_require_human_approval=true', 'auto_close=false'], type: triage.type,
+        matchedRules: ['writes_require_human_approval=true', 'auto_close=false', 'github_writeback=true'], type: triage.type,
         evidence: triage.evidence?.status || '—', labels: appliedLabels, ownerCandidate: appliedOwner || '—',
         timestamp: nowISO(), note: payload.note || '', actions,
       }])
-      return sendJson(res, 200, { issue: serializeIssue(issue), triage, message: '已按人工确认应用白名单写回（模拟）' })
+      return sendJson(res, 200, { issue: serializeIssue(issue), triage, message: `已写回 GitHub #${issue.number}（标签 / 负责人 / 评论均按确认结果提交）` })
     }
     // reject
     triage.status = 'human_queue'

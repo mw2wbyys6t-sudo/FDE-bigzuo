@@ -19,6 +19,7 @@
           <div class="meta-line">{{ issue.author }} · {{ issue.repo }} · {{ timeAgo(issue.createdAt) }} · 创建于 {{ formatDateTime(issue.createdAt) }}<template v-if="issue.owner"> · <b style="color: var(--green)">负责人 {{ issue.owner }}</b></template></div>
         </div>
         <div class="page-actions">
+          <el-button v-if="issue.github?.htmlUrl || issue.githubUrl" @click="openGithub"><el-icon><Link /></el-icon>在 GitHub 查看</el-button>
           <el-button :disabled="!!busy" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
           <el-button :disabled="!!busy" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
           <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
@@ -232,9 +233,9 @@
                   <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">应用动作</span><b>{{ triage.approval.actions.join(' / ') }}</b></div>
                   <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">应用标签</span><div class="tag-row" style="justify-content: flex-end"><span v-for="lb in triage.approval.appliedLabels" :key="lb" class="badge" :class="labelBadgeClass(lb)">{{ lb }}</span></div></div>
                   <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">指派负责人</span><b>{{ triage.approval.appliedOwner || '—' }}</b></div>
-                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">公开回复</span><b>{{ triage.approval.commentPosted ? '已发布（模拟）' : '未发布' }}</b></div>
+                  <div style="display: flex; justify-content: space-between"><span style="color: var(--muted)">公开回复</span><b>{{ triage.approval.commentPosted ? '已发布到 GitHub' : '未发布' }}</b></div>
                 </div>
-                <div class="card-soft" style="padding: 10px; font-size: 11.5px; color: var(--muted)"><b style="color: var(--green)">未执行 any close 动作。</b> 系统没有关闭 Issue 的能力；安全类不允许公开回复。</div>
+                <div class="card-soft" style="padding: 10px; font-size: 11.5px; color: var(--muted)"><b style="color: var(--green)">未执行任何 close 动作。</b> 系统没有关闭 Issue 的能力；安全类不允许公开回复。</div>
               </template>
 
               <template v-else>
@@ -265,8 +266,13 @@
                     <el-input v-model="note" type="textarea" :rows="2" placeholder="例如：已复核，按建议分派；或说明打回原因…" />
                   </div>
                   <div style="display: flex; flex-direction: column; gap: 8px">
-                    <el-button type="primary" :disabled="!!busy" :loading="busy === 'approve'" @click="approve">确认应用（模拟写回）</el-button>
+                    <el-button type="primary" :disabled="!!busy || !repoState.status?.connected" :loading="busy === 'approve'" @click="approve">
+                      {{ repoState.status?.connected ? '确认并写回 GitHub' : '确认写回（需先接入 GitHub 仓库）' }}
+                    </el-button>
                     <el-button :disabled="!!busy || triage.status === 'human_queue'" :loading="busy === 'reject'" @click="reject">打回人工</el-button>
+                    <div v-if="!repoState.status?.connected" style="font-size: 11px; color: var(--amber); line-height: 1.55">
+                      当前未接入真实 GitHub 仓库，写回动作不可用；请先到「分诊总览」填写真实项目地址并同步。
+                    </div>
                   </div>
                 </template>
                 <div class="card-soft" style="padding: 10px; font-size: 11px; line-height: 1.65; color: var(--muted)">
@@ -289,6 +295,7 @@ import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import { loadRepoStatus, repoState } from '../repo'
 import type { DelegationTicket, Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
 
@@ -315,9 +322,14 @@ const planSteps = computed<DelegationTicket[]>(() => {
   return p && Array.isArray(p.plan) ? p.plan : []
 })
 const actionLabels: Record<string, { label: string; desc: string }> = {
-  add_labels: { label: '应用建议标签', desc: '把建议标签写入 Issue（模拟）' },
-  add_comment: { label: '发布回复草稿', desc: '确认后发布回复草稿（模拟）；安全类禁止公开回复' },
-  assign_owner: { label: '分配负责人候选', desc: '指派给首位负责人候选（模拟）' },
+  add_labels: { label: '应用建议标签', desc: '在真实 GitHub Issue 上添加建议标签' },
+  add_comment: { label: '发布回复草稿', desc: '在 GitHub Issue 上发布回复草稿；安全类禁止公开回复' },
+  assign_owner: { label: '分配负责人候选', desc: '将 Issue 指派给首位负责人候选（需为仓库协作者）' },
+}
+
+function openGithub() {
+  const url = issue.value?.github?.htmlUrl || issue.value?.githubUrl
+  if (url) window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 function agentOf(key: string) {
@@ -382,13 +394,13 @@ async function approve() {
   const actionText = selected.value.map((a) => actionLabels[a]?.label || a).join('、')
   const redline = triage.value.security?.is_security
     ? '安全类仅走内部处置：不生成公开回复草稿、不自动关闭 Issue。'
-    : '系统只执行白名单动作（模拟写回）：不自动关闭 Issue，不替维护者承诺。'
+    : `将在 GitHub 仓库 ${repoState.status?.fullName || ''} 上执行白名单写回：不自动关闭 Issue，不替维护者承诺。`
   const noteText = note.value.trim() ? `备注：${note.value.trim()}。` : '未填写备注。'
   try {
     await ElMessageBox.confirm(
       `即将以维护者身份确认写回 #${issue.value.number}「${issue.value.title}」。动作：${actionText}。${noteText}${redline}`,
-      '二次确认：确认应用写回？',
-      { confirmButtonText: '确认应用', cancelButtonText: '再想想', type: 'warning', distinguishCancelAndClose: true },
+      '二次确认：确认写回 GitHub？',
+      { confirmButtonText: '确认写回', cancelButtonText: '再想想', type: 'warning', distinguishCancelAndClose: true },
     )
   } catch {
     return
@@ -440,5 +452,7 @@ watch(() => route.params.id, () => {
   note.value = ''
   void load()
 })
-onMounted(load)
+onMounted(async () => {
+  await Promise.all([loadRepoStatus().catch(() => null), load()])
+})
 </script>

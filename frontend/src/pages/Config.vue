@@ -12,6 +12,8 @@
       </div>
     </div>
 
+    <RepoConnect @changed="load" />
+
     <el-alert v-if="notice" type="success" show-icon :closable="true" style="margin-bottom: 14px" @close="notice = ''">{{ notice }}</el-alert>
     <el-empty v-if="loading && !config" description="正在读取规则与数据…" />
     <el-empty v-else-if="error && !config" :description="error"><el-button @click="load">重试</el-button></el-empty>
@@ -232,6 +234,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import RepoConnect from '../components/RepoConnect.vue'
 import { ORCHESTRATION_OVERVIEW_STAGES } from '../orchestration'
 import type { ConfigResponse } from '../types'
 import { formatDateTime, labelBadgeClass } from '../utils'

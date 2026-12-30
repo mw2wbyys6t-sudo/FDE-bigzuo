@@ -145,9 +145,10 @@ function checkEvidence(issue, typeResult) {
   }
 }
 
-function matchLabels(issue, typeResult, evidence) {
+function matchLabels(issue, typeResult, evidence, options = {}) {
   const type = typeResult.type
   const combined = `${text(issue.title)}\n${text(issue.body)}`
+  const assignees = Array.isArray(options.assignees) ? options.assignees.filter(Boolean) : []
   if (type === 'unknown') {
     return { status: 'pending_confirm', module: null, labels: ['needs-triage'], owner_candidates: [], matched_keywords: [], summary: '类型不明，标记待人工分诊，不自动指派负责人。', evidenceStatus: evidence.status }
   }
@@ -178,10 +179,39 @@ function matchLabels(issue, typeResult, evidence) {
   if (evidence.status === 'insufficient' && type !== 'security') labels.push('needs-info')
   if (!best && type !== 'security') labels.push('needs-confirm')
   const uniqueLabels = [...new Set(labels)]
+
+  // 接入真实仓库后，负责人候选优先取仓库可指派协作者，保证人工确认后能真实指派。
+  if (assignees.length > 0) {
+    const strip = (name) => String(name || '').replace(/^@/, '').toLowerCase()
+    const existing = new Set(assignees.map((a) => a.toLowerCase()))
+    const securityAssignee = assignees.find((a) => /security|sec/i.test(a)) || assignees[0]
+    let chosen = ''
+    if (type === 'security') {
+      chosen = securityAssignee
+      ownerCandidates.length = 0
+      ownerCandidates.push({ name: `@${chosen}`, display_name: chosen, module: moduleInfo?.id || 'security', module_name: moduleInfo?.name || '安全与应急', role: '安全负责人 / 仓库协作者' })
+    } else {
+      const primary = ownerCandidates[0]
+      if (primary && existing.has(strip(primary.name))) {
+        chosen = strip(primary.name)
+      } else {
+        chosen = assignees[0]
+        ownerCandidates.length = 0
+        ownerCandidates.push({ name: `@${chosen}`, display_name: chosen, module: moduleInfo?.id || 'web', module_name: moduleInfo?.name || '仓库维护', role: '仓库协作者' })
+      }
+    }
+    // 其余协作者作为备选负责人
+    for (const login of assignees) {
+      if (login.toLowerCase() === chosen.toLowerCase()) continue
+      if (ownerCandidates.length >= 3) break
+      ownerCandidates.push({ name: `@${login}`, display_name: login, module: moduleInfo?.id || 'web', module_name: moduleInfo?.name || '仓库维护', role: '仓库协作者' })
+    }
+  }
+
   const status = best ? 'matched' : 'pending_confirm'
   let summary
   if (best) summary = `命中模块「${best.name}」，建议标签 ${uniqueLabels.join(', ')}；负责人候选 ${ownerCandidates[0].name}。`
-  else if (type === 'security') summary = `模块待确认，建议由安全值班负责人 @security-oncall 处理，建议标签 ${uniqueLabels.join(', ')}。`
+  else if (type === 'security') summary = `模块待确认，建议由安全值班负责人 ${ownerCandidates[0]?.name || '@security-oncall'} 处理，建议标签 ${uniqueLabels.join(', ')}。`
   else summary = `模块不明，已标记 needs-confirm，等待人工确认；建议标签 ${uniqueLabels.join(', ')}。`
   return { status, module: moduleInfo, labels: uniqueLabels, owner_candidates: ownerCandidates, matched_keywords: bestHits, summary, evidenceStatus: evidence.status }
 }
@@ -290,7 +320,7 @@ function aggregate(issue, typeResult, evidence, labelResult, replyResult) {
   }
 }
 
-export function runTriage(issue) {
+export function runTriage(issue, options = {}) {
   const traceId = shortId('tr')
   const triageId = shortId('tri')
   const started = new Date()
@@ -306,7 +336,7 @@ export function runTriage(issue) {
   }
   const issueType = typeResult.type
   const evidence = checkEvidence(issue, typeResult)
-  const labelResult = matchLabels(issue, typeResult, evidence)
+  const labelResult = matchLabels(issue, typeResult, evidence, options)
   const replyResult = buildReply(issue, typeResult, evidence, labelResult)
   const agg = aggregate(issue, typeResult, evidence, labelResult, replyResult)
 

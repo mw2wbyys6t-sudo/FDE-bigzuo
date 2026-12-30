@@ -2,6 +2,7 @@ import type {
   ConfigResponse,
   Issue,
   LlmInfo,
+  RepoStatus,
   SecurityResponse,
   StatsResponse,
   TraceFull,
@@ -221,6 +222,28 @@ export const api = {
     await detectMode()
     if (demoMode && demoData) return demoData.security
     return request<SecurityResponse>('/security')
+  },
+  async repoStatus() {
+    await detectMode()
+    if (demoMode) {
+      return { connected: false, url: '', owner: '', repo: '', fullName: '', name: '', description: '', stars: 0, openIssues: 0, defaultBranch: '', htmlUrl: '', lastSyncedAt: '', hasToken: false, labelCount: 0, assigneeCount: 0, issueCount: 0 } as RepoStatus
+    }
+    return request<RepoStatus>('/repo/status')
+  },
+  async connectRepo(payload: { url: string; token?: string }) {
+    await detectMode()
+    if (demoMode) return errDemo('接入 GitHub 仓库')
+    return request<RepoStatus>('/repo/connect', { method: 'POST', body: JSON.stringify(payload) }, 180000)
+  },
+  async syncRepo() {
+    await detectMode()
+    if (demoMode) return errDemo('同步 GitHub Issues')
+    return request<RepoStatus>('/repo/sync', { method: 'POST' }, 180000)
+  },
+  async disconnectRepo() {
+    await detectMode()
+    if (demoMode) return errDemo('断开 GitHub 仓库')
+    return request<RepoStatus>('/repo/disconnect', { method: 'POST' })
   },
   isDemoMode() {
     return demoMode
