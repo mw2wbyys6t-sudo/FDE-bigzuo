@@ -1074,9 +1074,12 @@ func llmMatchLabels(issue, typeResult, evidence map[string]any, client *LLMClien
 		}
 	}
 	text := str(issue["title"]) + "\n" + str(issue["body"])
-	keywords := toStrings(data["matched_keywords"])
-	if len(keywords) == 0 && best != nil {
+	keywords := []string{}
+	if best != nil {
 		keywords = containsAny(text, toStrings(best["keywords"]))
+		if len(keywords) == 0 {
+			best = nil
+		}
 	}
 	result := resolveLabelResult(issueType, text, evidence, best, keywords)
 	result["_llm"] = meta
