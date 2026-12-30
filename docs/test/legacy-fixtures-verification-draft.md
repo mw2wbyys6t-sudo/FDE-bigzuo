@@ -1,5 +1,8 @@
 # 7 个旧文件本地只读验证记录（草稿）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 > 本件仅记录本轮（2026-12-23 20:18 +0800）真实运行结果与静态核对结果；未修改 7 个旧文件，未提交、未 push、未建 PR/Issue，未联网、未安装依赖、未调用真实模型，未读取或输出任何真实 API Key。
 
 ## 1. 运行基线
@@ -53,3 +56,10 @@ PASS：全部通过
 1ebaa88ffe431d0339a7bbcad854765b858672f23d6eef260de5dab7c6cafd3f  tests/fixtures/contract_samples/issue.samples.json
 440a597c40f6cc7e92d9dbca79cd0bf6c10406f53cd700ec74393518df58804f  tests/fixtures/contract_samples/triage_result.samples.json
 ```
+
+## 5. 上游对齐补充（纸面准备，待环境可用后再实测）
+
+- **职责依据**：README「7. 五人分工」及《IssuePilot-项目分析与五人分工报告》明确 P5 用固定夹具独立验证，不改动 P1–P4 业务实现。
+- **上游新增（只读）**：`origin/tty的代码` 已提交第 5 份契约 `contracts/agent_result.schema.json`（Draft 2020-12，5 变体 + `_p4` 元数据）、`tools/validate_p4_schemas.py`（校验 `frontend/public/demo-data.json`）与 `.github/workflows/tty-ci.yml`；这些为 P4/tty 工作流资产，尚未合入 P5 最终基线，不能与我们 7 个旧夹具的 135 项离线检查混算。
+- **分层边界**：第 2 节记录的 `python tests/validate_fixtures.py` 退出码 `0`、135 项检查仅证明离线夹具结构与静态约束；不冲抵契约、集成、E2E、安全回归、写回或 CI 任一层；第 4 节 7 个文件 SHA-256 未变化仍成立（本轮未修改夹具体）。
+- **统一标注**：【纸面准备，待环境可用后再实测】本轮未执行任何测试命令或接口请求；所有真实执行结果保持「未执行 / 未取得」。
