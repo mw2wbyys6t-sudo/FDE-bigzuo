@@ -17,11 +17,11 @@
 
         <div class="hero-team">
           <div class="hero-agent main">
-            <img src="/agents/yuyi.svg" alt="Yuyi" />
+            <img src="/agents/yuyi.png" alt="Yuyi" />
             <div><b>Yuyi</b><span>主智能体 · 规划与裁决</span></div>
           </div>
           <div class="hero-agent">
-            <img src="/agents/dak.svg" alt="dak" />
+            <img src="/agents/dak.png" alt="dak" />
             <div><b>dak</b><span>子智能体 × 4 · 并行分析</span></div>
           </div>
         </div>

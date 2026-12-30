@@ -1,8 +1,8 @@
 // 智能体身份与专属图标：主智能体 Yuyi，子智能体 dak。
 export const MAIN_AGENT_NAME = 'Yuyi'
 export const SUB_AGENT_NAME = 'dak'
-export const MAIN_AGENT_ICON = '/agents/yuyi.svg'
-export const SUB_AGENT_ICON = '/agents/dak.svg'
+export const MAIN_AGENT_ICON = '/agents/yuyi.png'
+export const SUB_AGENT_ICON = '/agents/dak.png'
 
 export const AGENT_KEY_LABELS: Record<string, string> = {
   precheck: '输入预检',
