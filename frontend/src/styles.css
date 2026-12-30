@@ -4,7 +4,8 @@
   --surface: #fffdf8;
   --surface-2: #faf7ef;
   --ink: #17241e;
-  --muted: #68746c;
+  /* P2 · 对比度修正：在画布底色 #f3f0e8 上由 4.29:1 提升到 5.19:1，满足 WCAG AA 正文 4.5:1 */
+  --muted: #5b675f;
   --line: #e2dccd;
   --line-soft: #ece7db;
   --line-strong: #cec5b1;
