@@ -34,6 +34,10 @@
           </div>
           <p class="mode-desc">{{ modeDesc }}</p>
           <div v-if="llm?.mode === 'api' && llm.configured" class="mode-model mono">model: {{ llm.model }}</div>
+          <div v-if="storage" class="storage-line" :title="storage.persistent ? 'SQLite 持久化：重启后保留分诊结果、人工确认与审计记录' : '当前为内存存储：重启后数据不保留'">
+            <el-icon :size="12"><Coin /></el-icon>
+            <span>{{ storage.persistent ? `SQLite · ${storage.file || 'issuepilot.db'}` : '内存存储 · 未持久化' }}</span>
+          </div>
         </div>
         <div class="owner-list">
           <div><span>编排底座 / 安全</span><b>P1</b></div>
@@ -69,13 +73,14 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import type { LlmInfo } from '../types'
 
 const route = useRoute()
 const llm = ref<LlmInfo | null>(null)
+const storage = ref<{ engine: string; persistent: boolean; file?: string } | null>(null)
 
 const navItems = [
   { to: '/', label: '总览', icon: 'DataAnalysis', exact: true },
@@ -94,20 +99,21 @@ onMounted(async () => {
   try {
     const h = await api.health()
     llm.value = h.llm
+    storage.value = h.storage || null
   } catch {
     // ignore
   }
 })
 
-const isMock = () => llm.value?.mode === 'mock'
-const apiReady = () => llm.value?.mode === 'api' && llm.value.configured
-const modeLabel = () => (!llm.value ? '检查模型配置…' : isMock() ? 'Mock 测试模式' : apiReady() ? '远程大模型' : '未配置模型 API')
-const modeBadge = () => (!llm.value ? 'badge-gray' : isMock() ? 'badge-amber' : apiReady() ? 'badge-green' : 'badge-red')
-const modeClass = () => (!llm.value ? 'gray' : isMock() ? 'amber' : apiReady() ? 'green' : 'red')
-const modeDesc = () => {
+const isMock = computed(() => llm.value?.mode === 'mock')
+const apiReady = computed(() => llm.value?.mode === 'api' && Boolean(llm.value?.configured))
+const modeLabel = computed(() => (!llm.value ? '检查模型配置…' : isMock.value ? 'Mock 测试模式' : apiReady.value ? '远程大模型' : '未配置模型 API'))
+const modeBadge = computed(() => (!llm.value ? 'badge-gray' : isMock.value ? 'badge-amber' : apiReady.value ? 'badge-green' : 'badge-red'))
+const modeClass = computed(() => (!llm.value ? 'gray' : isMock.value ? 'amber' : apiReady.value ? 'green' : 'red'))
+const modeDesc = computed(() => {
   if (!llm.value) return '正在检查模型接入方式…'
-  if (isMock()) return '确定性规则替身，仅用于自动化测试与离线演示；正式运行请配置远端 API。'
-  if (apiReady()) return '大模型调用统一走远端 OpenAI-compatible API，不在本地运行模型。'
+  if (isMock.value) return '确定性规则替身，仅用于自动化测试与离线演示；正式运行请配置远端 API。'
+  if (apiReady.value) return '大模型调用统一走远端 OpenAI-compatible API，不在本地运行模型。'
   return '请在本地 .env 设置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL 后重启；不会在本地加载模型，也不会静默回退。'
-}
+})
 </script>

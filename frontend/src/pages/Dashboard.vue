@@ -81,7 +81,18 @@
             当前没有需要优先处理的安全 Issue 或待人工 Issue。
           </div>
           <div v-else style="display: flex; flex-direction: column; gap: 8px">
-            <div v-for="issue in priorityItems" :key="issue.id" class="card-soft" style="padding: 11px 12px; cursor: pointer; display: flex; gap: 10px; align-items: center" @click="$router.push(`/issues/${issue.id}`)">
+            <div
+              v-for="issue in priorityItems"
+              :key="issue.id"
+              class="card-soft clickable"
+              role="button"
+              tabindex="0"
+              :aria-label="`查看 Issue #${issue.number} ${issue.title}`"
+              style="padding: 11px 12px; display: flex; gap: 10px; align-items: center"
+              @click="$router.push(`/issues/${issue.id}`)"
+              @keydown.enter.prevent="$router.push(`/issues/${issue.id}`)"
+              @keydown.space.prevent="$router.push(`/issues/${issue.id}`)"
+            >
               <div class="kpi-icon" :style="{ width: '32px', height: '32px', background: issue.triage?.type === 'security' ? 'var(--red-soft)' : 'var(--violet-soft)', color: issue.triage?.type === 'security' ? 'var(--red)' : 'var(--violet)', fontSize: '11px', fontWeight: 700 }">
                 #{{ String(issue.number).slice(-2) }}
               </div>
@@ -135,7 +146,18 @@
           还没有运行轨迹。运行一次分诊后，这里会按 Agent 记录分诊依据与活动。
         </div>
         <div v-else style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px">
-          <div v-for="item in stats.recentActivity.slice(0, 8)" :key="item.id" style="display: flex; gap: 10px; align-items: center; padding: 9px 8px; border-radius: 10px; cursor: pointer" @click="$router.push(`/traces/${item.traceId}`)">
+          <div
+            v-for="item in stats.recentActivity.slice(0, 8)"
+            :key="item.id"
+            class="clickable"
+            role="button"
+            tabindex="0"
+            :aria-label="`查看 #${item.issueNumber} 的运行轨迹`"
+            style="display: flex; gap: 10px; align-items: center; padding: 9px 8px; border-radius: 10px"
+            @click="$router.push(`/traces/${item.traceId}`)"
+            @keydown.enter.prevent="$router.push(`/traces/${item.traceId}`)"
+            @keydown.space.prevent="$router.push(`/traces/${item.traceId}`)"
+          >
             <div class="kpi-icon" style="width: 28px; height: 28px; background: var(--surface-2); color: var(--muted); font-size: 10px">#{{ String(item.issueNumber).slice(-2) }}</div>
             <div style="min-width: 0; flex: 1">
               <div style="font-size: 12.5px; truncate">#{{ item.issueNumber }} · {{ item.agentTitle }}</div>

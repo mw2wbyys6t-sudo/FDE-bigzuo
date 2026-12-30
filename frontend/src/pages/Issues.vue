@@ -27,8 +27,14 @@
           <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; color: var(--muted)">
-        <span>共 {{ total }} 条 <span v-if="securityCount" class="badge badge-red" style="margin-left: 6px">{{ securityCount }} 条安全置顶</span></span>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--muted)">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <span>共 {{ total }} 条</span>
+          <span v-if="securityCount" class="badge badge-red">{{ securityCount }} 条安全置顶</span>
+          <span v-if="hasTypeOrStatusFilter" style="display: inline-flex; align-items: center; gap: 4px">
+            <el-icon :size="12"><Lock /></el-icon>安全类始终置顶，不受类型 / 状态筛选影响
+          </span>
+        </div>
         <el-button v-if="hasFilter" link size="small" @click="reset">清除筛选</el-button>
       </div>
     </div>
@@ -36,8 +42,19 @@
     <div v-if="loading && items.length === 0" style="padding: 60px 0; text-align: center"><el-icon class="is-loading" :size="24"><Loading /></el-icon></div>
     <el-empty v-else-if="error" :description="error"><el-button @click="load">重试</el-button></el-empty>
     <el-empty v-else-if="items.length === 0" description="没有匹配的 Issue，换一个关键词或清除筛选条件" />
-    <div v-else style="display: flex; flex-direction: column; gap: 10px">
-      <div v-for="issue in items" :key="issue.id" class="card issue-row card-hover" :class="{ security: issue.triage?.type === 'security' }" @click="$router.push(`/issues/${issue.id}`)">
+    <div v-else style="display: flex; flex-direction: column; gap: 10px" :aria-busy="loading">
+      <div
+        v-for="issue in items"
+        :key="issue.id"
+        class="card issue-row card-hover"
+        :class="{ security: issue.triage?.type === 'security' }"
+        role="button"
+        tabindex="0"
+        :aria-label="`查看 Issue #${issue.number} ${issue.title}`"
+        @click="goDetail(issue)"
+        @keydown.enter.prevent="goDetail(issue)"
+        @keydown.space.prevent="goDetail(issue)"
+      >
         <div style="display: flex; gap: 14px; align-items: flex-start">
           <div class="kpi-icon" :style="{ width: '44px', height: '44px', fontSize: '11px', fontWeight: 700, background: issue.triage?.type === 'security' ? 'var(--red-soft)' : 'var(--surface-2)', color: issue.triage?.type === 'security' ? 'var(--red)' : 'var(--muted)', border: '1px solid var(--line)' }">
             #{{ issue.number }}
@@ -77,6 +94,19 @@
           </div>
         </div>
       </div>
+
+      <div v-if="total > pageSize" class="pager-bar">
+        <span class="pager-info">第 {{ page }} / {{ totalPages }} 页 · 每页 {{ pageSize }} 条</span>
+        <el-pagination
+          background
+          layout="prev, pager, next"
+          :current-page="page"
+          :page-size="pageSize"
+          :total="total"
+          :pager-count="5"
+          @current-change="onPageChange"
+        />
+      </div>
     </div>
 
     <el-dialog v-model="showNew" title="新建模拟 Issue" width="560px">
@@ -105,6 +135,10 @@ import { labelBadgeClass, priorityBadge, statusLabel, timeAgo, TYPE_META } from 
 const router = useRouter()
 const items = ref<Issue[]>([])
 const total = ref(0)
+const totalPages = ref(1)
+const securityCount = ref(0)
+const page = ref(1)
+const pageSize = ref(10)
 const loading = ref(true)
 const error = ref('')
 const actionError = ref('')
@@ -129,7 +163,7 @@ const statusOptions = [
 ]
 
 const hasFilter = computed(() => q.value !== '' || type.value !== 'all' || status.value !== 'all')
-const securityCount = computed(() => items.value.filter((i) => i.triage?.type === 'security').length)
+const hasTypeOrStatusFilter = computed(() => type.value !== 'all' || status.value !== 'all')
 
 function typeLabel(t: string) { return (TYPE_META as any)[t]?.label ?? t }
 function typeBadge(t: string) { return (TYPE_META as any)[t]?.badge ?? 'badge-gray' }
@@ -146,9 +180,12 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await api.issues({ q: q.value, type: type.value, status: status.value })
+    const data = await api.issues({ q: q.value, type: type.value, status: status.value, page: page.value, pageSize: pageSize.value })
     items.value = data.items
     total.value = data.total
+    securityCount.value = data.securityCount
+    totalPages.value = data.totalPages
+    page.value = data.page
   } catch (e) {
     error.value = e instanceof Error ? e.message : '加载失败'
   } finally {
@@ -157,6 +194,12 @@ async function load() {
 }
 
 function reset() { q.value = ''; type.value = 'all'; status.value = 'all' }
+function goDetail(issue: Issue) { router.push(`/issues/${issue.id}`) }
+function onPageChange(next: number) {
+  if (next === page.value) return
+  page.value = next
+  load()
+}
 
 async function runTriage(issue: Issue) {
   busyId.value = issue.id
@@ -193,6 +236,7 @@ async function createIssue() {
 }
 
 watch([q, type, status], () => {
+  page.value = 1
   if (timer) clearTimeout(timer)
   timer = setTimeout(load, 180)
 })

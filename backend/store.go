@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -15,6 +16,11 @@ type Store struct {
 	triages map[string]map[string]any
 	traces  map[string]map[string]any
 	audit   []map[string]any
+
+	// P2 · SQLite 持久化（db.go）；db 为 nil 时退化为纯内存存储。
+	db      *sql.DB
+	dbPath  string
+	storage string
 }
 
 func NewStore() *Store {
@@ -23,6 +29,7 @@ func NewStore() *Store {
 		triages: map[string]map[string]any{},
 		traces:  map[string]map[string]any{},
 		audit:   []map[string]any{},
+		storage: "memory",
 	}
 }
 
@@ -63,10 +70,20 @@ func (s *Store) saveTriage(triage, trace map[string]any, audit []map[string]any)
 	s.triages[str(triage["id"])] = triage
 	s.traces[str(trace["traceId"])] = trace
 	s.audit = append(s.audit, audit...)
-	if issue, ok := s.issues[str(triage["issueId"])]; ok {
+	issue, hasIssue := s.issues[str(triage["issueId"])]
+	if hasIssue {
 		issue["triageId"] = triage["id"]
 		issue["traceId"] = trace["traceId"]
 		issue["updatedAt"] = triage["createdAt"]
+	}
+	// 写穿 SQLite：分诊结果、轨迹、审计记录与 Issue 指针一起落库。
+	s.persistTriage(triage)
+	s.persistTrace(trace)
+	for _, item := range audit {
+		s.persistAuditItem(item)
+	}
+	if hasIssue {
+		s.persistIssue(issue)
 	}
 }
 
@@ -122,7 +139,9 @@ func (s *Store) applyApproval(issue, triage map[string]any, actions []string, no
 		"type": triage["type"], "evidence": toMap(triage["evidence"])["status"], "labels": appliedLabels,
 		"ownerCandidate": firstNonEmpty(str(appliedOwner), "—"), "timestamp": nowISO(), "note": note, "actions": actions,
 	}
-	s.audit = append(s.audit, auditItem)
+	s.appendAudit(auditItem)
+	s.persistIssue(issue)
+	s.persistTriage(triage)
 	return nil
 }
 
@@ -175,13 +194,19 @@ func (s *Store) sortedIssues(q, typ, status string) []map[string]any {
 				continue
 			}
 		}
+		tr := toMap(serialized["triage"])
+		isSecurity := tr != nil && str(tr["type"]) == "security"
+		// 安全类始终置顶且不可被类型/状态筛选掉；类型筛选只约束非安全 Issue。
 		if typ != "" && typ != "all" {
-			tr := toMap(serialized["triage"])
-			if tr == nil || str(tr["type"]) != typ {
+			if typ == "security" {
+				if !isSecurity {
+					continue
+				}
+			} else if !isSecurity && (tr == nil || str(tr["type"]) != typ) {
 				continue
 			}
 		}
-		if status != "" && status != "all" && str(serialized["status"]) != status {
+		if !isSecurity && status != "" && status != "all" && str(serialized["status"]) != status {
 			continue
 		}
 		items = append(items, serialized)
