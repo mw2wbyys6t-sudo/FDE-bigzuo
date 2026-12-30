@@ -1219,6 +1219,11 @@ func llmAggregateMain(issue, typeResult map[string]any, evidence, labelResult, r
 	if summary == "" {
 		return nil, errors.New("主 Agent 汇总输出缺少 summary，未通过契约校验")
 	}
+	// The main summary is also model text. Keep promises and close instructions
+	// out of the maintainer-facing recommendation, not only out of reply drafts.
+	if promiseFilter(summary)["passed"] != true || regexp.MustCompile(`(?is)(已关闭|请关闭|直接关闭|close\s+this\s+issue)`).MatchString(summary) {
+		summary = str(base["summary"])
+	}
 	// The model can phrase the summary, but the displayed decisions must match
 	// the deterministic type, priority, evidence, labels and write controls.
 	decisions := toMaps(base["decisions"])
