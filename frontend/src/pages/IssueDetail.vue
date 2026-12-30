@@ -256,7 +256,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
@@ -299,18 +299,23 @@ function typeBadge(t: string) { return (TYPE_META as any)[t]?.badge ?? 'badge-gr
 function priorityClass(p: string) { return p === 'p0' ? 'badge-red' : p === 'p1' ? 'badge-orange' : 'badge-gray' }
 function statusTagType(s: string) { return s === 'security_escalated' ? 'danger' : s === 'approved' ? 'success' : s === 'human_queue' ? 'warning' : 'primary' }
 
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion
+  const id = String(route.params.id)
   loading.value = true
   error.value = ''
   try {
-    const data = await api.issue(String(route.params.id))
+    const data = await api.issue(id)
+    if (version !== loadVersion) return
     issue.value = data.issue
     triage.value = data.triage
     selected.value = data.triage?.actions?.allowed_writes ? [...data.triage.actions.allowed_writes] : []
   } catch (e) {
+    if (version !== loadVersion) return
     error.value = e instanceof Error ? e.message : '加载失败'
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -398,5 +403,10 @@ async function copyDraft(text: string) {
   }
 }
 
+watch(() => route.params.id, () => {
+  notice.value = null
+  note.value = ''
+  void load()
+})
 onMounted(load)
 </script>
