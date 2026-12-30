@@ -1,5 +1,8 @@
 # 契约测试用例草案（主 Agent / 4 个子 Agent / 委托单）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **这是契约用例草案，不是契约通过、接口已联调或验收完成。** 所有用例实际结果与状态均为「未取得 / 未执行」。
@@ -194,3 +197,29 @@
 - **本轮完成后停止。**
 - 不创建测试文件、不改代码、不创建 `ci.yml`、不运行服务、不运行测试、不提交、不推送、不建 PR/Issue、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key。
 - 后续只等用户指定下一份纯纸面草案，或等待授权运行环境与组长拍板。
+
+## 10. 上游对齐补充：第 5 份契约与 P4 单 Agent 调试接口（纸面准备，待环境可用后再实测）
+
+**对齐依据（只读核对，不改动上游）**：
+- README「7. 五人分工」：`contracts/` 由 P1 维护，P5 负责契约测试。`origin/tty的代码` 将契约由 4 份扩为 5 份，新增 `contracts/agent_result.schema.json`（`$schema: draft/2020-12`；`oneOf` 含 `type_triage / evidence_check / label_owner / reply_draft / skipped` 五变体；`$defs/p4_metadata` 要求 `agent / owner / skill / skill_name / skill_calls=1 / brain_used / data_assets`）。
+- `origin/tty的代码:backend/p4_contracts.go`：`validateP4TypeTriage`、`validateP4EvidenceCheck`、`validateP4LabelOwner`、`validateP4ReplyDraft`、`p4Validate` 为运行时校验 adapter；`origin/tty的代码:tools/validate_p4_schemas.py` 使用 `jsonschema.Draft202012Validator` 对 `frontend/public/demo-data.json` 做离线静态快照校验。
+- `origin/tty的代码:backend/p4_run_api.go`：`POST /api/p4/agents/{agentKey}/run` 为只读单 Agent 调试接口，入参 `p4RunRequest` 含 `issue / precheck / type_result / evidence / label_result`；请求体上限 `1<<20`（1 MiB）；未知 agentKey → 404 + `available`，坏 JSON → 400，契约校验失败 → 422 + `agent / skill / skill_calls`；成功返回 `agent / title / owner / skill / skill_name / skill_calls / brain_used / data_assets / read_only=true / result`。
+- `origin/tty的代码:docs/agents/main/README.md`：P3 固定四路委托映射 `type_triage→classify_issue`、`evidence_check→check_evidence`、`label_owner→match_labels_and_owner`、`reply_draft→draft_reply`。P4 自测函数见 `backend/p4_contract_data_test.go`（属 P4 自测，非 P5 实测结论）。
+
+**P5 契约用例补充（入参 / 出参 / 非法输入 / 边界值；全部「未执行」）**：
+
+| 用例ID | 契约 / 接口 | 入参或输入边界 | 预期断言（设计，非结果） | 证据要求 | 当前结果 |
+| --- | --- | --- | --- | --- | --- |
+| CT-P4-IN-01 | `POST /api/p4/agents/{agentKey}/run` | 4 个合法 `agentKey` + 5 个只读输入字段 | HTTP 200；`read_only=true`、`skill_calls=1`、`owner=P4`；不写 store、不落库 | 原始请求/响应、命令、退出码、stdout/stderr | 未执行 |
+| CT-P4-IN-02 | 同上 | 未知 `agentKey` | HTTP 404；`detail` 含未知 Agent；`available` 为 4 个注册 key | 原始请求/响应 | 未执行 |
+| CT-P4-IN-03 | 同上 | 非 JSON / 字段类型错误 / 请求体 > 1 MiB | HTTP 400 `请求体格式错误`；不进入 `runP4SubAgent` | 原始请求/响应 | 未执行 |
+| CT-P4-OUT-01 | `agent_result.schema.json` `type_triage` | 合法 `bug / security / unknown` | 必填 `type / confidence / evidence_spans / security_signals / injection_signals / matched_rules / fallback / requires_human`；`confidence ∈ [0,1]`；`security` 须 `security_signals ≥ 1`；`unknown` 须 `fallback=human_triage` 且 `requires_human=true`；`_p4` 元数据齐全 | 校验命令、退出码、原始输出 | 未执行 |
+| CT-P4-OUT-02 | `agent_result.schema.json` `evidence_check` | `sufficient / insufficient / not_applicable` | `sufficient` 须 `missing=[]`；`insufficient` 须 `missing ≥ 1` 且 `follow_up_questions ≥ 1`；`checklist` 中 `present=false` 时 `evidence` 为空串（不伪造缺失项证据） | 同上 | 未执行 |
+| CT-P4-OUT-03 | `agent_result.schema.json` `label_owner` | `matched / pending_confirm` | `labels` 全部在 `seedLabels()` 白名单、`module` 在白名单，无空字符串；前置缺失/模块不明落 `pending_confirm`，不硬指派 | 同上 | 未执行 |
+| CT-P4-OUT-04 | `agent_result.schema.json` `reply_draft` | 普通 / 安全 / 承诺短语 | `draft_md` 与 `internal_note` 为 string 或 null；`needs_human_review=true`、`can_auto_post=false`；`promise_check` 必存在且 `passed` 合规；安全类 `draft_md=null` | 同上 | 未执行 |
+| CT-P4-OUT-05 | `agent_result.schema.json` `skipped` | `{"skipped": true}` | 仅表示流水线路由跳过，不是子 Agent 输出；须与 `status=not_applicable` 的真实 Skill 结果区分 | 同上 | 未执行 |
+| CT-P4-INV-01 | 4 变体 + `_p4` | 非法枚举 / 越界 `confidence` / 缺必填字段 / 错误 `skill` / `skill_calls≠1` / `brain_used≠false` | schema 与 `p4Validate` 均拒绝并返回清晰错误；不得静默修正 | 非法样例与原始错误输出 | 未执行 |
+| CT-P4-BND-01 | 中文 UTF-8 证据片段 / 空数组 / 0 与 1 边界 | `confidence=0`、`confidence=1`、空 `evidence_spans`、中文长正文片段（对齐 PR #46 `unicode_snippet_test.go` 背景） | 输出合法 UTF-8、无 `\ufffd` 替换字符；片段按 rune 上下文切分；边界值不被误拒 | 原始 JSON、编码检查输出 | 未执行 |
+| CT-DELEG-ALIGN | `contracts/delegation.schema.json` + P3 主 Agent 委托映射 | 固定 4 路委托、每子 Agent 1 个 Skill | 委托单六项 + `ticket_id` 完整、`permission.mode=read_only`；与 P3 `validateDelegationPlan` 单 Skill 规划口径差异待 Q-05 拍板 | 委托单原始输出、校验输出 | 未执行 |
+
+**边界说明**：第 2.1 节「4 份 schema」与第 8 节「4 份还是 5 份」记录撰写时基线；本补充仅登记 `origin/tty的代码` 已出现的第 5 份契约与 P4 调试接口，**不视为已合入最终基线，也不代替组长拍板**；`delegation` 六项与 P3 单 Skill 规划口径冲突仍待裁定。所有用例结果保持「未执行」，不得写契约测试通过。
