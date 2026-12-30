@@ -7,7 +7,12 @@
         <p class="page-sub">登录 GitHub / GitLab / Gitee 账号直接同步你的仓库与真实 Issue；Yuyi 与 4 个 dak 协作给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
-        <span v-if="stats?.llm" class="badge model-badge" :class="stats.llm.mode === 'api' && stats.llm.configured ? 'badge-green' : 'badge-amber'">
+        <span
+          v-if="stats?.llm"
+          class="badge model-badge"
+          :class="stats.llm.mode === 'api' && stats.llm.configured ? 'badge-green' : 'badge-amber'"
+          :title="stats.llm.mode === 'api' && stats.llm.configured ? '公开演示站限流：每个会话每小时 10 次，全站每小时 60 次' : '当前未启用远端大模型，使用确定性规则兜底'"
+        >
           <i class="model-dot" :class="{ on: stats.llm.mode === 'api' && stats.llm.configured }" />
           {{ stats.llm.mode === 'api' && stats.llm.configured ? `${stats.llm.provider_name || '大模型'} · ${stats.llm.model}` : '规则兜底模式' }}
         </span>

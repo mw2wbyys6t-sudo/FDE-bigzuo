@@ -84,6 +84,31 @@ const repoConfig = {
 const sessions = new Map()
 const platformReposCache = new Map()
 
+// DeepSeek 调用限流（公开演示站防额度滥用）：每会话每小时 10 次，全站每小时 60 次。
+const LLM_WINDOW_MS = 3600 * 1000
+const LLM_LIMIT_SESSION = 10
+const LLM_LIMIT_GLOBAL = 60
+const llmTriageUsage = { global: [], bySession: new Map() }
+
+function consumeLlmQuota(sessionKey) {
+  const key = sessionKey || 'anonymous'
+  const now = Date.now()
+  const cutoff = now - LLM_WINDOW_MS
+  llmTriageUsage.global = llmTriageUsage.global.filter((t) => t > cutoff)
+  const sessionList = (llmTriageUsage.bySession.get(key) || []).filter((t) => t > cutoff)
+  if (sessionList.length >= LLM_LIMIT_SESSION) {
+    llmTriageUsage.bySession.set(key, sessionList)
+    return { allowed: false, message: `当前会话的 DeepSeek 调用已达上限（每小时 ${LLM_LIMIT_SESSION} 次），请稍后再试。` }
+  }
+  if (llmTriageUsage.global.length >= LLM_LIMIT_GLOBAL) {
+    return { allowed: false, message: `全站 DeepSeek 调用已达上限（每小时 ${LLM_LIMIT_GLOBAL} 次），请稍后再试。` }
+  }
+  sessionList.push(now)
+  llmTriageUsage.bySession.set(key, sessionList)
+  llmTriageUsage.global.push(now)
+  return { allowed: true }
+}
+
 function nowISO() {
   return new Date().toISOString()
 }
@@ -778,6 +803,11 @@ async function handleApi(req, res, url) {
   if (method === 'POST' && triageMatch) {
     const issue = state.issues.get(decodeURIComponent(triageMatch[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    const llmState = llmInfo()
+    if (llmState.mode === 'api' && llmState.configured) {
+      const quota = consumeLlmQuota(bearer(req) || req.socket?.remoteAddress || 'anonymous')
+      if (!quota.allowed) return sendJson(res, 429, { detail: quota.message })
+    }
     const { triage, trace, audit } = await runTriage(issue, { assignees: repoConfig.assignees })
     state.triages.set(triage.id, triage)
     state.traces.set(trace.traceId, trace)
