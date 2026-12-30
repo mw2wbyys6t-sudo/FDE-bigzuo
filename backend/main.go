@@ -284,7 +284,7 @@ func (a *App) handleGetIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	var trace any = nil
 	if tid := str(issue["traceId"]); tid != "" {
-		trace = a.store.traces[tid]
+		trace = a.store.traceWithAudit(tid)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"issue": a.store.serializeIssue(issue), "triage": triage, "trace": trace})
 }
@@ -461,8 +461,8 @@ func (a *App) handleGetTrace(w http.ResponseWriter, r *http.Request) {
 	traceID := r.PathValue("traceId")
 	a.store.mu.RLock()
 	defer a.store.mu.RUnlock()
-	trace, ok := a.store.traces[traceID]
-	if !ok {
+	trace := a.store.traceWithAudit(traceID)
+	if trace == nil {
 		writeJSON(w, http.StatusNotFound, map[string]any{"detail": "Trace 不存在"})
 		return
 	}
