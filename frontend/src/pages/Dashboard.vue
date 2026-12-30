@@ -41,22 +41,10 @@
       </div>
 
       <div class="card" style="padding: 18px; margin-bottom: 16px">
-        <div class="section-head">
-          <div>
-            <h2 class="section-title">Yuyi × dak 协作流程</h2>
-            <p class="section-sub">Yuyi 负责规划与汇总，4 个 dak 按阶段并行协作，最终给出可人工确认的分诊建议</p>
-          </div>
-          <span class="badge badge-teal">智能编排 · 并行协作</span>
-        </div>
-        <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" />
-        <div class="tag-row" style="margin-top: 12px; gap: 8px; align-items: stretch">
-          <div v-for="r in ORCHESTRATION_ROUTE_NOTES" :key="r.route" class="card-soft" style="padding: 8px 10px; font-size: 11px; flex: 1 1 210px">
-            <b class="mono">{{ r.route }}</b><span class="badge badge-gray" style="margin-left: 6px">{{ r.label }}</span>
-            <div style="color: var(--muted); margin-top: 3px; line-height: 1.55">{{ r.desc }}</div>
-          </div>
-        </div>
-        <div style="margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.65">
-          每次分诊的编排阶段都会在分诊详情与运行轨迹中完整记录，便于追溯；治理红线不变：不自动关闭 Issue、不替维护者承诺、写回必须人工确认、安全类不生成公开回复草稿。
+        <AgentLiveStage />
+        <div class="stage-governance-line">
+          <el-icon :size="13"><Lock /></el-icon>
+          <span>每次分诊的编排阶段都会完整记录在分诊详情与运行轨迹中；治理红线不变：不自动关闭 Issue、不替维护者承诺、写回必须人工确认、安全类不生成公开回复草稿。</span>
         </div>
       </div>
 
@@ -193,9 +181,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
 import { agentIcon, displayAgentText, isMainAgent } from '../agentIdentity'
-import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import AgentLiveStage from '../components/AgentLiveStage.vue'
 import RepoConnect from '../components/RepoConnect.vue'
-import { ORCHESTRATION_OVERVIEW_STAGES, ORCHESTRATION_ROUTE_NOTES } from '../orchestration'
 import type { StatsResponse } from '../types'
 import { formatDateTime, statusLabel, timeAgo } from '../utils'
 

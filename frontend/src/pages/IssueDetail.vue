@@ -28,6 +28,10 @@
 
       <el-alert v-if="notice" :title="notice.text" :type="notice.type === 'success' ? 'success' : 'error'" show-icon style="margin-bottom: 14px" @close="notice = null" />
 
+      <div v-if="triage && liveRun" class="card" style="padding: 18px; margin-bottom: 16px">
+        <AgentLiveStage :run="liveRun" live />
+      </div>
+
       <div class="detail-grid">
         <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
           <div class="card" style="padding: 18px">
@@ -62,22 +66,6 @@
                 <span class="badge badge-violet">{{ nextStepLabel(triage.mainAgent?.nextStep || triage.status) }}</span>
               </div>
               <div style="border-radius: 12px; padding: 14px; background: linear-gradient(110deg, #f6f2fd, #fffdf8); font-size: 13.5px; line-height: 1.75; color: #2d2440">{{ triage.summary }}</div>
-              <div v-if="triage.orchestration" class="card-soft" style="padding: 12px; margin-top: 10px">
-                <div class="tag-row" style="align-items: center; margin-bottom: 8px">
-                  <span class="badge badge-teal">编排 · {{ triage.orchestration.mode }}</span>
-                  <span class="badge badge-gray">route: {{ triage.orchestration.route }}</span>
-                  <span style="font-size: 11.5px; color: var(--muted)">{{ displayAgentText(triage.orchestration.summary) }}</span>
-                </div>
-                <OrchestrationFlow
-                  :stages="triage.orchestration.stages"
-                  :executed-agents="triage.orchestration.executedAgents"
-                  :skipped-agents="triage.orchestration.skippedAgents"
-                  :serial-ms="triage.orchestration.serialMs"
-                  :critical-ms="triage.orchestration.criticalMs"
-                  :parallel-saved-ms="triage.orchestration.parallelSavedMs"
-                  compact
-                />
-              </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px">
                 <div v-for="d in triage.mainAgent?.decisions || []" :key="d.key" class="card-soft" style="padding: 10px 12px">
                   <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span style="color: var(--muted)">{{ d.label }}</span><b>{{ d.value }}</b></div>
@@ -296,7 +284,8 @@ import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import { MAIN_AGENT_ICON, SUB_AGENT_ICON, agentLabel, displayAgentText } from '../agentIdentity'
-import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import AgentLiveStage from '../components/AgentLiveStage.vue'
+import { buildLiveRun } from '../agentRuns'
 import { loadRepoStatus, repoState } from '../repo'
 import type { DelegationTicket, Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
@@ -311,6 +300,8 @@ const note = ref('')
 const selected = ref<string[]>([])
 const notice = ref<{ type: 'success' | 'error'; text: string } | null>(null)
 const copied = ref(false)
+
+const liveRun = computed(() => (triage.value ? buildLiveRun(triage.value, issue.value) : null))
 
 const subKeys = ['type_triage', 'evidence_check', 'label_owner', 'reply_draft']
 const subMeta: Record<string, { index: string; icon: string }> = {
