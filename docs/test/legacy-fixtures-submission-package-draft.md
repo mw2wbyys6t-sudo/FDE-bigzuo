@@ -1,5 +1,8 @@
 # 7 个旧夹具文件待审提交包说明（草稿）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **最终基线、工具链、契约口径均未拍板**；本件只是待审材料，不是最终 P5 交付物，也不是验收结论。
@@ -91,3 +94,10 @@ test: add offline fixture validation package draft
 ## 8. 上传说明草稿（仅草稿，未执行）
 
 以后若获批准，由用户**手动** push `p5-test-dev-wwn01`；本轮不执行 push，不建 PR/Issue，不操作任何其他分支（包括 `p5-test-pr-wwn01`），不直接修改 main。
+
+## 9. 上游对齐与提交包状态（纸面准备，待环境可用后再实测）
+
+- **当前状态**：本说明对应的 7 个旧夹具与校验脚本已随 2026-12-23 的本地提交 `650f71a2063944ed14393ecef395842621ce0776`（`test(p5): submit independent test materials and offline fixtures`，29 文件 / 4429 insertions）普通快进推送至 `origin/p5-test-dev-wwn01`；第 2、8 节「仅建议 / 未执行」为撰写当时状态，**不代表当前尚未提交**，也不代表上游或组长已批准入库为团队测试基线。
+- **上游对齐（只读）**：README「7. 五人分工」与分工报告明确 P5 用固定夹具写测试、独立验证不改业务逻辑；`origin/tty的代码` 新增 `contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py` 与静态快照 `frontend/public/demo-data.json`，与我们的 `tests/validate_fixtures.py` 属**不同层次**：前者校验 P4 契约与演示快照，后者仅校验 P5 离线夹具结构与静态约束，不得互相替代或合并计数。
+- **保留 / 重做 / 废弃口径**：仍待组长按最终基线（Q-01）与 4/5 份契约口径（Q-05）拍板；7 个旧夹具的 ID 与上游 `agent_result.schema.json`、`demo-data.json` 的映射须在授权环境中复核。
+- **统一标注**：【纸面准备，待环境可用后再实测】本文件不含任何真实测试执行结果；135 项离线检查仅限 offline 层，不得写成契约/集成/E2E/安全回归通过。
