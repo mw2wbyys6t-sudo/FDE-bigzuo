@@ -45,28 +45,14 @@
           </div>
           <span class="badge badge-teal">{{ trace.orchestration.mode }}</span>
         </div>
-        <div style="display: flex; flex-direction: column; gap: 8px">
-          <div v-for="(st, idx) in trace.orchestration.stages" :key="st.id" class="card-soft" style="padding: 10px 12px">
-            <div class="tag-row" style="align-items: center">
-              <span class="badge badge-gray mono">{{ idx + 1 }}</span>
-              <b style="font-size: 12.5px">{{ st.title }}</b>
-              <span class="badge" :class="st.parallel ? 'badge-teal' : 'badge-gray'">{{ st.parallel ? '并行' : '顺序' }}</span>
-              <span v-if="st.status === 'skipped'" class="badge badge-gray">已跳过</span>
-              <span v-if="st.owner" class="badge badge-violet">{{ st.owner }}</span>
-              <span style="margin-left: auto; font-size: 11px; color: var(--muted)">{{ st.durationMs ?? 0 }} ms</span>
-            </div>
-            <div class="tag-row" style="margin-top: 6px">
-              <span v-for="ag in st.agents" :key="ag" class="harness-chip mono">{{ ag }}<template v-if="st.agentStatuses?.[ag] && st.agentStatuses[ag] !== 'completed'"> · {{ st.agentStatuses[ag] }}</template></span>
-              <span v-if="st.depends_on?.length" style="font-size: 10.5px; color: var(--muted)">依赖：{{ st.depends_on.join('、') }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="tag-row" style="margin-top: 10px; gap: 8px">
-          <span class="badge badge-green">已执行 {{ trace.orchestration.executedAgents.length }}</span>
-          <span v-if="trace.orchestration.skippedAgents.length" class="badge badge-gray">已跳过 {{ trace.orchestration.skippedAgents.length }}</span>
-          <span v-if="trace.orchestration.parallelSavedMs > 0" class="badge badge-teal">并行节省 {{ trace.orchestration.parallelSavedMs }} ms</span>
-          <span style="font-size: 11px; color: var(--muted)">串行 {{ trace.orchestration.serialMs }} ms → 关键路径 {{ trace.orchestration.criticalMs }} ms</span>
-        </div>
+        <OrchestrationFlow
+          :stages="trace.orchestration.stages"
+          :executed-agents="trace.orchestration.executedAgents"
+          :skipped-agents="trace.orchestration.skippedAgents"
+          :serial-ms="trace.orchestration.serialMs"
+          :critical-ms="trace.orchestration.criticalMs"
+          :parallel-saved-ms="trace.orchestration.parallelSavedMs"
+        />
       </div>
 
       <div class="detail-grid">
@@ -145,6 +131,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
+import OrchestrationFlow from '../components/OrchestrationFlow.vue'
 import type { Issue, TraceFull } from '../types'
 import { formatDateTime, prettyJson, statusLabel, TYPE_META } from '../utils'
 

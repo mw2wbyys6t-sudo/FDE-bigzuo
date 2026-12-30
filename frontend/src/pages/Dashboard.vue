@@ -46,6 +46,26 @@
         </div>
       </div>
 
+      <div class="card" style="padding: 18px; margin-bottom: 16px">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">主 Agent × 子 Agent 编排流程</h2>
+            <p class="section-sub">主 Agent 委托规划 → 编排调度器按路由 DAG 调度子 Agent → 主 Agent 汇总裁决；每个子 Agent 只调用 1 个确定性 Skill</p>
+          </div>
+          <span class="badge badge-teal">Orchestrator v1 · DAG 并行</span>
+        </div>
+        <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" />
+        <div class="tag-row" style="margin-top: 12px; gap: 8px; align-items: stretch">
+          <div v-for="r in ORCHESTRATION_ROUTE_NOTES" :key="r.route" class="card-soft" style="padding: 8px 10px; font-size: 11px; flex: 1 1 210px">
+            <b class="mono">{{ r.route }}</b><span class="badge badge-gray" style="margin-left: 6px">{{ r.label }}</span>
+            <div style="color: var(--muted); margin-top: 3px; line-height: 1.55">{{ r.desc }}</div>
+          </div>
+        </div>
+        <div style="margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.65">
+          编排元数据（阶段、并行分组、已执行 / 跳过 Agent、串行 / 关键路径耗时）在分诊详情与运行轨迹详情中逐条展示；治理红线不变：不自动关闭 Issue、不替维护者承诺、写回必须人工确认、安全类不生成公开回复草稿。
+        </div>
+      </div>
+
       <div class="grid-3" style="margin-bottom: 16px">
         <div class="card" style="padding: 18px">
           <div class="section-head">
@@ -176,6 +196,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
+import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import { ORCHESTRATION_OVERVIEW_STAGES, ORCHESTRATION_ROUTE_NOTES } from '../orchestration'
 import type { StatsResponse } from '../types'
 import { formatDateTime, statusLabel, timeAgo } from '../utils'
 

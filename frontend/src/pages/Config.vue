@@ -52,6 +52,10 @@
                   <div class="card-soft" style="padding: 10px"><b>模型层：</b>{{ config.harness.modelLayer }}</div>
                 </div>
                 <div v-if="config.framework?.orchestration" class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>{{ config.framework.orchestration }}</div>
+                <div class="card-soft" style="margin-top: 12px; padding: 12px">
+                  <div class="tag-row" style="margin-bottom: 8px"><b style="font-size: 12.5px">主 Agent × 子 Agent 编排流程</b><span class="badge badge-teal">DAG 并行</span></div>
+                  <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" compact />
+                </div>
               </div>
 
               <div v-if="config.framework">
@@ -227,6 +231,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
+import OrchestrationFlow from '../components/OrchestrationFlow.vue'
+import { ORCHESTRATION_OVERVIEW_STAGES } from '../orchestration'
 import type { ConfigResponse } from '../types'
 import { formatDateTime, labelBadgeClass } from '../utils'
 

@@ -427,6 +427,32 @@ body {
 .loop-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .loop-step { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 11px; font-weight: 500; }
 
+/* 编排流程（主 Agent 委托 → 子 Agent 阶段 → 主 Agent 汇总） */
+.orch-flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+.orch-stage { flex: 1 1 160px; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; }
+.orch-stage.parallel { border-color: #bfe3d6; background: linear-gradient(120deg, #f4fbf8, #fffdf8); }
+.orch-stage.skipped { opacity: .58; border-style: dashed; }
+.orch-stage-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+.orch-stage-head b { font-size: 12.5px; }
+.orch-duration { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+.orch-agents { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.orch-agent { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--surface-2); font-size: 10.5px; line-height: 1.4; }
+.orch-agent em { font-style: normal; color: var(--muted); font-size: 10px; }
+.orch-agent.completed { border-color: #c4e2d3; background: var(--green-soft); color: #0b4f3a; }
+.orch-agent.skipped { border-style: dashed; color: var(--muted); background: transparent; }
+.orch-agent.failed { border-color: #f0c9c4; background: var(--red-soft); color: #8a1b12; }
+.orch-deps { margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+.orch-arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 15px; flex: none; }
+.orch-summary-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.orch-timing { font-size: 11px; color: var(--muted); }
+.orch-flow.compact .orch-stage { padding: 8px 10px; }
+.orch-flow.compact .orch-deps { display: none; }
+
+@media (max-width: 760px) {
+  .orch-flow { flex-direction: column; }
+  .orch-arrow { transform: rotate(90deg); padding: 2px 0; }
+}
+
 @media (max-width: 1100px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2, .detail-grid { grid-template-columns: 1fr; }
