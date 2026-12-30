@@ -1012,11 +1012,19 @@ func llmCheckEvidence(issue, typeResult map[string]any, client *LLMClient) (map[
 		return nil, errors.New("证据核查输出缺少 checklist，未通过契约校验")
 	}
 	order := []string{"repro", "logs", "env", "expected", "problem", "goal", "scope", "version", "impact"}
-	found := map[string]map[string]any{}
+	// 只接受标题或正文中可以定位的引文。先检查完整引文，再截断展示。
+	normalize := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	title, body := normalize(str(issue["title"])), normalize(str(issue["body"]))
+	found := map[string]string{}
 	for _, item := range toMaps(rawItems) {
 		k := txt(item["key"], 30)
-		if _, ok := required[k]; ok && found[k] == nil {
-			found[k] = map[string]any{"key": k, "item": required[k], "present": item["present"] == true, "evidence": txt(item["evidence"], 220)}
+		if _, ok := required[k]; !ok || item["present"] != true || found[k] != "" {
+			continue
+		}
+		raw, _ := item["evidence"].(string)
+		quote := normalize(raw)
+		if quote != "" && (strings.Contains(title, quote) || strings.Contains(body, quote)) {
+			found[k] = txt(quote, 220)
 		}
 	}
 	checklist := []map[string]any{}
@@ -1026,49 +1034,20 @@ func llmCheckEvidence(issue, typeResult map[string]any, client *LLMClient) (map[
 		if !ok {
 			continue
 		}
-		entry := found[k]
-		if entry == nil {
-			entry = map[string]any{"key": k, "item": label, "present": false, "evidence": ""}
-		}
-		checklist = append(checklist, entry)
-		if entry["present"] != true {
+		quote, present := found[k]
+		checklist = append(checklist, map[string]any{"key": k, "item": label, "present": present, "evidence": quote})
+		if !present {
 			missing = append(missing, k)
 		}
 	}
-	follow := []string{}
-	for _, q := range toStrings(data["follow_up_questions"]) {
-		if len(follow) < 6 && strings.TrimSpace(q) != "" {
-			follow = append(follow, txt(q, 160))
-		}
+	result := evidenceResult(checklist, missing, "证据完整，可进入标签与回复草稿。")
+	if issueType == "security" {
+		result["summary"] = "安全类证据仅供安全负责人内部研判，不进入公开回复。"
+	} else if len(missing) > 0 {
+		result["summary"] = "证据不足，缺少 " + strings.Join(toStrings(result["missing_labels"]), "、") + "。"
 	}
-	if len(missing) > 0 && len(follow) == 0 {
-		for _, k := range missing {
-			if q, ok := followUpQuestions[k]; ok {
-				follow = append(follow, q)
-			}
-		}
-	}
-	follow = uniqueStrings(follow)
-	missLabels := []string{}
-	for _, k := range missing {
-		missLabels = append(missLabels, missingLabels[k])
-	}
-	status := "sufficient"
-	if len(missing) > 0 {
-		status = "insufficient"
-	}
-	summary := txt(data["summary"], 220)
-	if summary == "" {
-		if status == "sufficient" {
-			summary = "证据完整，可进入标签与回复草稿。"
-		} else {
-			summary = "证据不足，缺少：" + strings.Join(missLabels, "、") + "。"
-		}
-	}
-	return map[string]any{
-		"status": status, "checklist": checklist, "missing": missing,
-		"missing_labels": missLabels, "follow_up_questions": follow, "summary": summary, "_llm": meta,
-	}, nil
+	result["_llm"] = meta
+	return result, nil
 }
 
 func llmMatchLabels(issue, typeResult, evidence map[string]any, client *LLMClient) (map[string]any, error) {
