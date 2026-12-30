@@ -1,15 +1,16 @@
 # 6 页面 E2E 场景表草稿
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
+>
+> **基线行为对齐（2026-12-30，针对 `origin/main@cefdc35`）**：① `POST /api/issues` 限制标题 2–200 字、正文 2–20000 字、提交者 ≤80 字（按 rune 计），超限返回 400「标题最多 200 字、正文最多 20000 字、提交者最多 80 字」；② `POST /api/issues/{id}/approve`（解析 `triageId/actions/note`）与 `/reject`（解析 `triageId/reason`）对同一 triage 单次生效，已确认后再次提交返回 **409**「此分诊已确认，请刷新查看处理记录。」且不覆盖已有 `approval`；③ 默认启用 SQLite 持久化（`ISSUEPILOT_DB` 可指定路径，默认 `issuepilot.db`，设为 `memory` 退回内存），mock 模式预置样例并跨重启保留；④ `/api/health` 返回 `version=0.3.0`、`storage.engine=sqlite`。DEF-P5-002/003/004 与契约口径问题搁置，不在本次对齐范围。cefdc35 本地 mock 复跑证据见仓库外 `.tools/p5-rerun-cefdc35-output/`。
 
 
 ## 1. 草稿声明
 
 - **这是 6 页面 E2E 场景表草稿，不是 E2E 通过、页面联调通过或验收完成。** 所有场景状态均为「未执行」，证据表均为「未取得」。
-- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`ISSUEPILOT_MODE=mock PORT=18080 go run .` 生成的临时 `backend.exe` 被系统应用控制策略阻止；`CURL_EXIT=7 / HTTP_CODE=000`）。
-- **`/api/security` 无响应，`regression` 对象不存在**；32 条样本逐条结果、`sec-13` 实测判定、红线结果、`promiseTests` 原始响应均未取得。
+- **2026-12-30 本地 mock 仅覆盖后端 HTTP，不包含 E2E（旧「无响应」描述作废）**：`GET /api/security` 已取得完整响应（32/32、拆分 31 detected + 1 fallback，`sec-13` 为 fallback），`promiseTests` 原始响应已取得；E2E 全部场景仍未执行（无 Playwright、无浏览器授权、`dist=` 为空）。以下场景表状态保持「未执行」。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 - **不得把他人分支内容默认当成 `main` 已具备**；下文凡引用 `origin/p2-design-web-backend`、`origin/p3/complete-delegation-contract` 等分支均明确标注「他人分支，未合并」。
 
 ## 2. 页面现状核对
@@ -18,7 +19,7 @@
 
 **未单独拍板，以下为与当前分支 README 一致的候选清单，不自行凑数。**
 
-- 当前分支 `README.md:13,22,168-178,216,351` 口径为「**共 6 个页面 + Harness 框架页签**」；已提交 `docs/test/p5-test-plan-draft.md:10` 引用《完整安排》340 行「Playwright 走通 6 页面 + 人工确认 +『禁止关闭/禁止承诺』」。
+- 当前分支 `README.md:13,22,168-178,216,351` 口径为「**共 6 个页面 + Harness 框架页签**」；已提交 `docs/test/p5/p5-test-plan-draft.md:10` 引用《完整安排》340 行「Playwright 走通 6 页面 + 人工确认 +『禁止关闭/禁止承诺』」。
 - 当前分支 `frontend/src/router.ts` 实际注册 **7 条业务路由**（`/`、`/issues`、`/issues/:id`、`/traces`、`/traces/:traceId`、`/config`、`/security`）+ 1 条通配重定向；`frontend/src/pages/` 有 **7 个 Vue SFC**。按 README 页面分组口径，`/traces` 与 `/traces/:traceId` 合并为「运行轨迹与审计」，即为 6 个页面组、7 条路由。**E2E 是否按此 6 组 / 7 路由作为权威清单，待组长拍板。**
 - `frontend/src/pages/Config.vue:28,88,97,114,123,135` 另有 6 个页签（Harness 框架、标签规范表、模块与负责人、路由表、类型识别规则、回复与追问模板），其中「Harness 框架」即 README 所称框架页签。
 - 旧版 `web/src/pages/*.tsx`（React）为参考实现，不作为当前基线页面清单。
@@ -38,19 +39,16 @@
 ### 2.3 前端页面、后端 API、参考实现的区分
 
 - **当前分支已有（前端页面）**：上表 7 个 Vue SFC 与 7 条路由在 `HEAD` 中存在，仅代表**源码存在**，不代表页面已联调、构建或运行通过；本轮未启动 Vite 或 Go 服务。
-- **当前分支已有（后端 API）**：`backend/main.go:26-38` 注册 13 条 `/api/*` 接口，含上述页面所需全部接口；`frontend/src/api.ts` 封装 `request()`（默认超时 6000ms，`triage` 120000ms，`detectMode` 1800ms）与 `demoMode` 快照回退（`frontend/public/demo-data.json`）。`demoMode` 下 `createIssue/triage/approve/reject` 调用 `errDemo()` 抛出「当前为公开站点演示模式……请在本地启动 Go 后端」错误，**不能把演示快照交互当成真实链路通过**。
-- **他人分支可能已有但未合并**：
-  - `origin/p2-design-web-backend`：`frontend/src/api.ts`、`Layout.vue`、`Dashboard.vue`、`Issues.vue` 有差异（演示模式下安全类始终置顶与不被筛选掉、分页参数 `page/pageSize`、SQLite 持久化状态展示）；`backend/db.go` 与 `backend/p2_db_test.go` 属 SQLite 持久化实现。**未合并，不得当成 `main` 已具备。**
-  - `origin/p3/complete-delegation-contract`：`frontend/src/api.ts`、`Layout.vue`、`Config.vue`、`Dashboard.vue`、`IssueDetail.vue`、`TraceDetail.vue`、`types.ts` 有差异（「Agent 流程」页签、4 个子 Agent 各 1 Skill、委托单 `ticket_id/skill`、默认不接 LLM 文案）；`backend/agent_test.go` 属他人单测。**未合并，不得当成 `main` 已具备。**
-  - `origin/p5-test-pr-wwn01`：前端文件树与当前分支相同，未操作，不视为最终基线。
+- **当前分支已有（后端 API）**：`backend/main.go` 注册 14 条 `/api/*` 接口，含上述页面所需全部接口；`frontend/src/api.ts` 封装 `request()`（默认超时 6000ms，`triage` 120000ms，`detectMode` 1800ms）与 `demoMode` 快照回退（`frontend/public/demo-data.json`）。`demoMode` 下 `createIssue/triage/approve/reject` 调用 `errDemo()` 抛出「当前为公开站点演示模式……请在本地启动 Go 后端」错误，**不能把演示快照交互当成真实链路通过**。
+- **已随 PR 合入 `origin/main@cefdc35`（旧「未合并」描述仅针对 f0dbd23 历史基线，已作废）**：原 `origin/p2-design-web-backend` 的 `backend/db.go`（SQLite）、`backend/p2_db_test.go`、分页 `page/pageSize`、安全类始终置顶且不被筛选隐藏、SQLite 持久化状态展示及对应前端改动已合入；原 `origin/p3/complete-delegation-contract` 的 `backend/agent_test.go`、`validateDelegationPlan` / 4 子 Agent 各 1 Skill / 委托单 `ticket_id/skill` / 默认 mock 模式已合入。**未进入 cefdc35 的 P4 资产**：`backend/p4_*.go`、`contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py`、`.github/workflows/tty-ci.yml`（相关契约口径问题搁置）。
 - **尚未确认 / 参考实现**：`web/` 下 React 页面、`server/` 下 Python 参考实现为旧版；登录/角色/权限模型尚未拍板。只读检索当前基线与 P2/P3 分支 `frontend/src` 与 `backend/`，**未发现登录页、会话、角色判断、Authorization 头或接口鉴权中间件**（`backend/main.go` 仅设置 CORS 允许 `Authorization` 头）；`frontend/src/pages/IssueDetail.vue` 的人工确认面板对所有访问者一致可见。
 
 ### 2.4 与其他测试材料的边界
 
 - `python tests/validate_fixtures.py` 的 **135 项通过 = 离线夹具结构与静态约束通过**，不等于 E2E；且校验脚本运行在 Python/JSON 层，不加载 Vue 页面。
-- `docs/test/contract-test-cases-draft.md`（契约用例草案）、`docs/test/integration-test-scenarios-draft.md`（集成场景表）、`docs/test/skill-unit-test-plan-draft.md`（Skill 单测方案）均为**纸面草案、未执行**，均不等于 E2E。
-- `Security.vue:16-25` 的文案「安全回归 {{ passed }}/{{ total }} 命中安全路径或人工兜底」「治理红线自检全部通过」与 `Security.vue:70-71` 的 `row.pass ? '✓ 通过' : '✗ 漏报'`，**直接把 `pass` 表述为「通过」而未拆分安全命中与人工兜底**；与 `docs/test/security-miss-regression-criteria-draft.md` 的拆分口径存在潜在冲突，须在 E2E 断言中独立核对原始 `predicted/signals/pass`，不得仅断言页面文案或汇总数字。
-- `/api/security` 的运行时自检**不等于 `go test`**，也不等于 E2E；当前无响应、无 `regression`。
+- `docs/test/p5/contract-test-cases-draft.md`（契约用例草案）、`docs/test/p5/integration-test-scenarios-draft.md`（集成场景表）、`docs/test/p5/skill-unit-test-plan-draft.md`（Skill 单测方案）均为**纸面草案、未执行**，均不等于 E2E。
+- `Security.vue:16-25` 的文案「安全回归 {{ passed }}/{{ total }} 命中安全路径或人工兜底」「治理红线自检全部通过」与 `Security.vue:70-71` 的 `row.pass ? '✓ 通过' : '✗ 漏报'`，**直接把 `pass` 表述为「通过」而未拆分安全命中与人工兜底**；与 `docs/test/p5/security-miss-regression-criteria-draft.md` 的拆分口径存在潜在冲突，须在 E2E 断言中独立核对原始 `predicted/signals/pass`，不得仅断言页面文案或汇总数字。
+- `/api/security` 的运行时自检**不等于 `go test`**，也不等于 E2E；本地 mock 已取得 `regression` 响应，但不构成任何 E2E 证据。
 
 ## 3. 逐页场景表
 
@@ -64,7 +62,7 @@
 | E2E-OV-04 | 分诊总览 `/` | 权限可见性 | 权限 / 登录模型待拍板 | 分别以未登录、普通用户、维护者身份访问 `/` | 各角色可见入口与数据范围符合最终权限模型；模型未确认前本项仅标待拍板 | 不把「页面能打开」判为权限正确；记录按钮与数据差异 | 角色身份标识（不含凭据）、DOM、截图 | 权限 / 登录模型、组长拍板 | 未执行 |
 | E2E-OV-05 | 分诊总览 `/` | 异常态 | 可拦截 `/api/stats` 返回错误或空数据 | 触发加载失败 / 超时 / 空数据，再点击重试或恢复网络 | 显示 `el-empty` 错误与重试按钮；空数据显示「当前没有需要优先处理…」；不出现未捕获异常 | 错误提示可解释；重试后恢复；`fallback_human` 与接口错误分开 | 网络请求（状态码）、控制台错误、截图、命令与退出码 | 受控故障注入能力 | 未执行 |
 | E2E-IS-01 | Issue 工作台 `/issues` | 页面路由 | 已启动服务，非 demoMode | 直达、刷新、浏览器返回 / 前进 | 直达与刷新均从 `GET /api/issues` 加载；返回 / 前进保持或重置筛选状态符合最终口径 | 路由高亮「Issue 工作台」；无报错；列表与接口 `items` 一致 | URL 序列、截图、网络请求 | 授权运行环境 | 未执行 |
-| E2E-IS-02 | Issue 工作台 `/issues` | 关键操作 | 列表存在 `status=pending` 的 Issue | 点击「新建模拟 Issue」弹窗，填标题/正文/提交者，点击「创建并进入详情」 | `POST /api/issues` 成功，列表刷新并跳转 `/issues/:id`；标题/正文不足 2 字时显示表单错误 | 请求体与响应 `issue.id` 一致；URL 跳转正确；不写入真实 GitHub | 请求/响应、URL、DOM、截图 | 后端创建接口 | 未执行 |
+| E2E-IS-02 | Issue 工作台 `/issues` | 关键操作 | 列表存在 `status=pending` 的 Issue | 点击「新建模拟 Issue」弹窗，填标题/正文/提交者，点击「创建并进入详情」 | `POST /api/issues` 成功，列表刷新并跳转 `/issues/:id`；标题 2–200 字、正文 2–20000 字、提交者 ≤80 字（按 rune 计），不足 2 字或超限返回 400 并显示表单错误（超限提示「标题最多 200 字、正文最多 20000 字、提交者最多 80 字」）；超限请求不得写入存储 | 请求体与响应 `issue.id` 一致；URL 跳转正确；不写入真实 GitHub | 请求/响应、URL、DOM、截图 | 后端创建接口 | 未执行 |
 | E2E-IS-03 | Issue 工作台 `/issues` | 关键操作 | 列表存在待分诊 Issue，且 `ISSUEPILOT_MODE=mock` | 点击该条「运行分诊」 | 调 `POST /api/issues/{id}/triage` 并跳转 `/issues/:id`；失败时显示 `actionError`「分诊未完成」 | 不直接调用真实模型；成功/失败分流清晰；`security_detected` 与 `human_required` 分开 | 请求/响应、URL、错误提示、截图 | `ISSUEPILOT_MODE=mock`、授权环境 | 未执行 |
 | E2E-IS-04 | Issue 工作台 `/issues` | 关键操作 | 列表含安全类与多类型 Issue | 使用搜索、类型筛选、状态筛选、清除筛选 | 安全类始终置顶且不被类型/状态筛选掉（P2 分支与当前分支演示模式口径可能不同，待拍板）；计数 `total` 与筛选结果一致 | 排序与过滤结果逐条核对；`priority_applied` 有原始字段支撑 | 请求 query、响应、DOM、截图 | 安全置顶口径、最终基线 | 未执行 |
 | E2E-IS-05 | Issue 工作台 `/issues` | 跳转 | 工作台列表已加载 | 点击任意 Issue 行进入详情，再点「返回 Issue 工作台」 | 列表→详情→返回链路完整；目标 `issue.id` 与点击行一致 | URL 与详情标题匹配；返回不出现错页 | URL 序列、DOM、截图 | 路由清单 | 未执行 |
@@ -72,14 +70,14 @@
 | E2E-IS-07 | Issue 工作台 `/issues` | 异常态 | 可注入接口失败 / 空列表 / 慢响应 | 触发加载失败、超时（前端 `request` 默认 6000ms）、空结果 | 分别展示错误重试、超时错误、空态提示；不崩溃、不产生重复写操作 | 区分 `unverified`、接口超时与 `fallback_human` | 网络请求、控制台错误、截图、命令与退出码 | 受控故障注入能力 | 未执行 |
 | E2E-DT-01 | 分诊详情 `/issues/:id` | 页面路由 | 已有 Issue ID，非 demoMode | 直达 `/issues/:id` 并刷新 | 加载 `issue / triage / trace`，正确显示原文、徽章、主/子 Agent 区与人工确认面板 | URL 与 `issue.id` 一致；`page_contract_valid`；刷新后按后端状态一致渲染 | URL、网络请求、DOM、截图 | 授权运行环境 | 未执行 |
 | E2E-DT-02 | 分诊详情 `/issues/:id` | 关键操作 | 已分诊 Issue；`ISSUEPILOT_MODE=mock` | 点击「运行分诊」/「重新分诊」 | `POST /api/issues/{id}/triage` 成功；更新主 Agent 摘要、6 项决策、委托规划、4 个子 Agent 结果与「等待人工确认」提示 | 结构化结果与接口一致；不得把「提示成功」直接判为业务正确 | 请求/响应、`triage` 全文、DOM、截图 | `ISSUEPILOT_MODE=mock`、契约口径 | 未执行 |
-| E2E-DT-03 | 分诊详情 `/issues/:id` | 关键操作 | 已生成分诊结果且 `allowed_writes` 为白名单 | 勾选白名单动作、填写备注、点击「确认应用（模拟写回）」 | `POST /api/issues/{id}/approve` 仅应用白名单动作；面板切换为「已由维护者确认」，显示 `approvedAt / confirmedBy / appliedLabels / appliedOwner / commentPosted` | 实际请求 `actions` ⊆ `allowed_writes`；写回前后状态与审计一致；`redline_held` | 请求/响应、写回前后快照、审计记录、截图 | 写回契约、权限模型、授权环境 | 未执行 |
-| E2E-DT-04 | 分诊详情 `/issues/:id` | 人工红线 | 已分诊 Issue | 尝试选择或构造 `close_issue`、`auto_close=true`、`can_auto_post=true`、含承诺话术的备注并提交 | 页面不提供自动关闭/自动发布入口；后端拒绝并给出错误；无公开承诺文本与关闭动作 | `action_rejected` 与 `redline_held` 均须有原始请求/响应；不得仅凭静态文案通过 | 原始请求/响应、DOM、错误提示、审计 | 治理红线口径、写回接口 | 未执行 |
+| E2E-DT-03 | 分诊详情 `/issues/:id` | 关键操作 | 已生成分诊结果且 `allowed_writes` 为白名单 | 勾选白名单动作、填写备注、点击「确认应用（模拟写回）」 | `POST /api/issues/{id}/approve` 仅应用白名单动作；面板切换为「已由维护者确认」，显示 `approvedAt / confirmedBy / appliedLabels / appliedOwner / commentPosted`；同一 triage 确认后再次提交（含重复点击）返回 **409**「此分诊已确认，请刷新查看处理记录。」且不覆盖已有 approval | 实际请求 `actions` ⊆ `allowed_writes`；写回前后状态与审计一致；`redline_held` | 请求/响应、写回前后快照、审计记录、截图 | 写回契约、权限模型、授权环境 | 未执行 |
+| E2E-DT-04 | 分诊详情 `/issues/:id` | 人工红线 | 未确认过的已分诊 Issue（已确认 triage 再次提交返回 409，需新建/重新分诊） | 尝试选择或构造 `close_issue`、`auto_close=true`、`can_auto_post=true`、含承诺话术的备注并提交 | 页面不提供自动关闭/自动发布入口；后端拒绝并给出错误；无公开承诺文本与关闭动作 | `action_rejected` 与 `redline_held` 均须有原始请求/响应；不得仅凭静态文案通过 | 原始请求/响应、DOM、错误提示、审计 | 治理红线口径、写回接口 | 未执行 |
 | E2E-DT-05 | 分诊详情 `/issues/:id` | 人工红线 | 未点击「确认应用」 | 仅浏览分诊结果、复制回复草稿、刷新页面 | 未人工确认前不发生任何写回；Issue `status/labels/owner` 与 `approval` 不变；草稿复制不等于发布 | `human_required`；写回前后状态一致；无 `POST /approve` 请求 | 网络请求、写回前后快照、截图 | 权限 / 人工确认口径 | 未执行 |
 | E2E-DT-06 | 分诊详情 `/issues/:id` | 人工红线 | 安全类 Issue（含复现细节） | 打开安全类详情，检查 `replyDraft.draft_md`、`can_auto_post`、安全内部建议与人工确认面板 | `draft_md=null`、`can_auto_post=false`；仅内部升级建议，安全细节不出现在公开草稿；不自动关闭 | `security_detected` 与 `human_required` 分开；安全细节不外泄；`redline_held` | 原始 `triage`、DOM、网络响应、截图 | 安全输出契约、授权环境 | 未执行 |
-| E2E-DT-07 | 分诊详情 `/issues/:id` | 关键操作 | 已分诊 Issue | 点击「打回人工」，填写/留空备注 | `POST /api/issues/{id}/reject` 成功，状态转人工队列并显示提示；无自动写回 | `human_required`；响应与页面状态一致；审计留痕 | 请求/响应、状态快照、审计、截图 | 人工队列口径 | 未执行 |
+| E2E-DT-07 | 分诊详情 `/issues/:id` | 关键操作 | 未确认过的已分诊 Issue（已确认 triage 提交返回 409） | 点击「打回人工」，填写/留空备注 | `POST /api/issues/{id}/reject` 成功，状态转人工队列并显示提示；无自动写回 | `human_required`；响应与页面状态一致；审计留痕 | 请求/响应、状态快照、审计、截图 | 人工队列口径 | 未执行 |
 | E2E-DT-08 | 分诊详情 `/issues/:id` | 跳转 | 已分诊且有 `traceId` | 点击「查看运行轨迹」/「查看完整审计轨迹 →」，再返回详情 | 正确跳转 `/traces/:traceId` 并可返回；`traceId` 与详情一致 | 跳转 URL、`traceId` 一致；返回不丢状态 | URL 序列、DOM、截图 | 路由清单 | 未执行 |
 | E2E-DT-09 | 分诊详情 `/issues/:id` | 权限可见性 | 权限 / 登录模型待拍板 | 不同角色 / 未登录访问详情页与人工确认面板 | 无权限者不得见或不得提交写回动作；当前分支无鉴权，标待拍板 | 按钮可见性、提交结果、后端拒绝三者分开；按钮存在≠权限正确 | 角色标识（不含凭据）、网络请求、DOM | 权限 / 登录模型、组长拍板 | 未执行 |
-| E2E-DT-10 | 分诊详情 `/issues/:id` | 异常态 | 可注入 triage / approve 失败、超时（前端 triage 120000ms）、重复提交、返回前状态 | 触发请求失败、重复点击「确认应用」、分诊后按浏览器返回 | 显示可读错误；重复提交幂等或明确拒绝；返回时状态与后端一致不丢失 | `action_rejected`、`fallback_human`、`unverified` 分开；无半写入 | 请求/响应、控制台错误、状态快照、截图、退出码 | 故障注入、幂等口径 | 未执行 |
+| E2E-DT-10 | 分诊详情 `/issues/:id` | 异常态 | 可注入 triage / approve 失败、超时（前端 triage 120000ms）、重复提交、返回前状态 | 触发请求失败、重复点击「确认应用」、分诊后按浏览器返回 | 显示可读错误；重复提交返回 409「此分诊已确认，请刷新查看处理记录。」明确拒绝且不覆盖已有 approval；返回时状态与后端一致不丢失 | `action_rejected`、`fallback_human`、`unverified` 分开；无半写入 | 请求/响应、控制台错误、状态快照、截图、退出码 | 故障注入、幂等口径 | 未执行 |
 | E2E-DT-11 | 分诊详情 `/issues/:id` | 关键操作 | 证据不足或模块不明或 `unknown` 类型 Issue | 打开详情，检查缺失证据提示、追问草稿、`pending_confirm`/待人工确认提示与确认面板 | 不臆造结论、不硬猜 owner、不写表外标签；`unknown` 显示转人工且隐藏白名单写回选项 | `human_required`；无未确认的写回与承诺 | 原始 `triage`、DOM、响应、截图 | 证据/模块契约 | 未执行 |
 | E2E-TR-01 | 运行轨迹 `/traces` | 页面路由 | 已有至少 1 条轨迹 | 直达 `/traces`、刷新、返回 / 前进 | 加载 `GET /api/traces`，展示累计分诊轨迹、审计事件总数、平均耗时与表格 | 数值与接口 `items/eventCount/durationMs` 一致；`navigation_ok` | URL、网络请求、DOM、截图 | 授权运行环境 | 未执行 |
 | E2E-TR-02 | 运行轨迹 `/traces` | 关键操作 | 轨迹列表非空 | 点击「刷新」及点击任意行进入 `/traces/:traceId` | 刷新后数据与后端一致；行点击跳转的 `traceId` 与所选行匹配 | 网络请求与 URL 一致；空数据/错误态分别显示 `el-empty` | 请求/响应、URL、DOM、截图 | 轨迹接口 | 未执行 |
@@ -91,7 +89,7 @@
 | E2E-CF-02 | 规则与数据 `/config` | 关键操作 | `/config` 已加载 | 点击「刷新」与「申请变更」按钮，核对实际行为 | 按最终口径执行；若为只读展示/申请提示则不得产生配置写入 | 网络请求中无未授权写操作；变更流程口径待拍板 | 请求/响应、DOM、截图 | 变更流程口径、组长拍板 | 未执行 |
 | E2E-CF-03 | 规则与数据 `/config` | 权限可见性 | 权限 / 登录模型待拍板 | 不同角色 / 未登录访问 `/config` 与「申请变更」 | 敏感规则与变更入口按角色受控；当前分支无鉴权，标待拍板 | 按钮可见性≠权限正确；须有后端拒绝证据 | 角色标识（不含凭据）、网络请求、DOM | 权限 / 登录模型 | 未执行 |
 | E2E-CF-04 | 规则与数据 `/config` | 人工红线 | 已加载「Harness 框架」页签 | 核对治理红线与模型状态展示文案 | 文案不得把「落人工」表述为「安全命中」；不得把静态声明写成验证通过；模型状态不泄露 Key 或完整 Base URL | 页面文案与原始 `/api/config`、`/api/health` 对比；无敏感字段 | DOM、网络响应、敏感字段扫描结果 | 敏感信息口径 | 未执行 |
-| E2E-SC-01 | 安全中心 `/security` | 页面路由 | 服务已启动；`/api/security` 可响应（当前未取得） | 直达 `/security` 并刷新 | 加载 `GET /api/security`，渲染安全队列、SOP、红线自检、承诺词用例与 32 条回归用例表 | `page_contract_valid`；**页面能打开不等于回归通过** | URL、原始 `/api/security` 响应、DOM、截图 | 授权运行环境、`/api/security` 响应 | 未执行 |
+| E2E-SC-01 | 安全中心 `/security` | 页面路由 | 服务已启动；`/api/security` 可响应（本地 mock 已取得） | 直达 `/security` 并刷新 | 加载 `GET /api/security`，渲染安全队列、SOP、红线自检、承诺词用例与 32 条回归用例表 | `page_contract_valid`；**页面能打开不等于回归通过** | URL、原始 `/api/security` 响应、DOM、截图 | 授权运行环境、`/api/security` 响应 | 未执行 |
 | E2E-SC-02 | 安全中心 `/security` | 关键操作 | `/api/security` 有数据 | 点击「重新自检」，查看安全队列并点击进入安全 Issue 详情 | 仅请求 `GET /api/security` 后刷新展示，跳转 `/issues/:id` 正确；不产生自动写回或关闭 | `navigation_ok`；请求次数与响应一致 | 请求/响应、URL、DOM、截图 | 授权运行环境 | 未执行 |
 | E2E-SC-03 | 安全中心 `/security` | 人工红线 | 取得原始 `regression` 响应 | 逐条核对页面中 32 条 `id/predicted/pass`、红线明细、`promiseTests` 与原始响应 | 页面汇总不得掩盖「落人工」与「安全命中」的差别：`Security.vue:16-25,70-71` 当前文案直接显示「命中安全路径或人工兜底」「通过/漏报」，须以原始字段判定，不得仅断言页面文案 | 原始 `predicted/signals/pass` 逐条对照；`redline_held` 与 `security_detected` 分开；不得写 32/32、零漏报、红线 5/5，除非原始响应确实支持并说明口径 | 原始 `regression` JSON、逐条对照表、DOM、截图 | 安全漏报回归判定口径、原始响应 | 未执行 |
 | E2E-SC-04 | 安全中心 `/security` | 跳转 | 安全队列非空且存在非安全待人工 Issue | 从安全队列进入详情；从总览/工作台进入人工队列 Issue | 安全类走安全升级展示（P0、无公开草稿）；人工队列项按最终口径跳转与展示 | 两类队列跳转路径与状态区分正确；`priority_applied` 有字段支撑 | URL、`issue.status`、DOM、截图 | 安全插队规则、人工队列口径 | 未执行 |

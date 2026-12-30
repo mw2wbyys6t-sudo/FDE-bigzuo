@@ -1,15 +1,14 @@
 # 契约测试用例草案（主 Agent / 4 个子 Agent / 委托单）
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 1. 草稿声明
 
 - **这是契约用例草案，不是契约通过、接口已联调或验收完成。** 所有用例实际结果与状态均为「未取得 / 未执行」。
-- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`go run .` 生成的临时 `backend.exe` 被系统阻止，后台任务 `Status: failed`、`Duration: 7s`；`CURL_EXIT=7 / HTTP_CODE=000`）。
-- **`/api/security` 无响应，`regression` 对象不存在**；32 条样本逐条结果、`sec-13` 实测判定、红线结果均未取得。
+- **2026-12-30 本地 mock 已取得部分实测结果（旧「无响应」描述作废）**：契约样例 18 条 17 pass / 1 fail（`CT-AUDIT_RECORD-bad_timestamp` 为校验器依赖限制，非业务缺陷）；`GET /api/security` 已取得完整响应（32/32、拆分 31 detected + 1 fallback）。以上仅对 `origin/main` mock 有效；契约自动化（`go test` / P4 `validate_p4_schemas.py`）与第 5 份契约的正式校验未执行，下表用例状态仍为设计原态「未执行」。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 - **不得把他人分支内容默认当成 `main` 已具备**：下文凡引用 `origin/p3/complete-delegation-contract` 等分支均明确标注「他人分支，未合并」。
 
 ## 2. 契约现状对照
