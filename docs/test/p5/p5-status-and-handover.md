@@ -4,7 +4,7 @@
 >
 > **定位**：状态总账与交接材料，**不是测试报告、不是验收或签字材料，不代表组长已拍板**。所有结论以真实证据为准；未取得证据的一律写「未取得 / 未执行」，不写「通过 / 全绿 / 零漏报 / 红线 5/5 / P5 验收」。
 >
-> **基线**：本分支基于远端 `p5-test-dev-wwn01`；最终测试基线提交哈希：`【待组长确认最终基线哈希后填充】`。
+> **基线**：本分支基于远端 `p5-test-dev-wwn01`；**当前 P5 行为基线已按指示对齐 `origin/main@cefdc35`（2026-12-30）；最终验收签字基线仍待组长确认**。
 >
 > **物证边界**：原始 HTTP 报文、单测日志、`run_check.py` 脚本与二进制物证保留在仓库外 `C:/Users/lenovo/WorkBuddy/2026-12-23-18-45-42/.tools/p5-utf8-fix/`（及 `.tools/p5-full-execution/`），**不进入 git 版本控制**；仓库内 `local-measured-records/` 只是实测记录的文本副本。
 
@@ -14,11 +14,11 @@
 | --- | --- | --- |
 | 纸面测试材料 | 原 25 份 `*-draft.md` 已移入 `docs/test/p5/`，其中 7 份重复状态文档合并为本文（留存 18 份 + 本文 + `test-coverage-gap.md` + `known-discrepancies.md` + `local-measured-records/` 3 份副本） | 已整理入库（本地提交，未 push） |
 | 离线夹具校验 | `python tests/validate_fixtures.py` 历史实测退出码 `0`、135 项检查（2026-12-23），仅限离线结构与静态约束 | 已执行 / 仅 offline 层 |
-| 本地 mock 执行 | 2026-12-30 在 `origin/main` mock 模式完整执行 164 条，逐条判定 142 pass / 22 fail，256 条原始证据存于仓库外 | 已执行（仅 mock、仅 main） |
-| DEF-P5-001 | 本地分支 `fix/p5-utf8-snippet @ 2bc32af` 已最小修复并在本地 mock 复测：中文乱码 U+FFFD 归零，32 条安全基线前后一致 | **本地复测绿灯；未 push、未建 PR、未合并、未关闭** |
+| 本地 mock 执行 | 2026-12-30 在 `origin/main` mock 模式先执行 164 条（142 pass / 22 fail，256 条证据，基线 f0dbd23）；18:07 起对 `origin/main@cefdc35` 二次复跑 289 条判定（226 pass / 24 fail / 22 unverified / 10 observed / 7 reproduced，365 条 HTTP 证据），四条缺陷均复现；`go test ./...` 在 cefdc35 快照与修复分支 18/18 PASS | 已执行（仅本地 mock；证据 `.tools/p5-rerun-cefdc35-output/`） |
+| DEF-P5-001 | 本地分支 `fix/p5-utf8-cefdc35 @ 988f9ef`（基于 `origin/main@cefdc35`，仅 `snippet()` rune 索引）已最小修复并在本地 mock 复测：中文乱码 U+FFFD 归零，32 条安全基线前后一致；配套证据 `.tools/p5-rerun-cefdc35-output/{remote-agent-state-check.md,reports/summary.json,reports/fixprobe_cefdc35.json}` | **本地复测绿灯；未 push、未建 PR、未合并、未关闭** |
 | DEF-P5-002 / 003 / 004 | 未写任何修复代码，仅文档记录现象与待确认口径 | **绿灯证据未取得** |
-| 未执行范围 | `go test`、Playwright E2E、CI / 密钥扫描、真并行与超时、登录鉴权、P2/P3/P4 分支测试 | 未执行 |
-| 最终基线 | 待组长拍板（main / 合入 P2/P3/P4 后的分支） | 待拍板 |
+| 未执行范围 | Playwright E2E、CI / 密钥扫描、真并行与超时、登录鉴权、真实 `api` 模式 | 未执行（`go test` 已在 cefdc35 快照与修复分支本地 18/18；仅本地） |
+| 最终基线 | P5 行为基线按指示对齐 `origin/main@cefdc35`；最终验收签字基线仍待组长确认 | 行为基线已对齐 / 签字基线待确认 |
 
 ## 2. 已完成且可核对的真实事项
 
@@ -105,7 +105,7 @@
 
 | 缺陷 | 归属模块 / 主责 | 状态 | 说明 |
 | --- | --- | --- | --- |
-| DEF-P5-001 中文 UTF-8 切片乱码 | `backend/agent.go` `snippet()`；主 P4 `yaolingyu0531`，P1 共审 | **本地复测绿灯，仅本地修复** | 分支 `fix/p5-utf8-snippet @ 2bc32af`，未 push、未建 PR、未合并、未关闭；详见 `local-measured-records/local-fix-readme.md` |
+| DEF-P5-001 中文 UTF-8 切片乱码 | `backend/agent.go` `snippet()`；主 P4 `yaolingyu0531`，P1 共审 | **本地复测绿灯，仅本地修复** | 分支 `fix/p5-utf8-cefdc35 @ 988f9ef`（基于 `origin/main@cefdc35`），未 push、未建 PR、未合并、未关闭；配套证据 `.tools/p5-rerun-cefdc35-output/{remote-agent-state-check.md,reports/summary.json,reports/fixprobe_cefdc35.json}`；历史 f0dbd23 记录见 `local-measured-records/local-fix-readme.md` |
 | DEF-P5-002 裸词「安全」误判 | `backend/seed.go:22`；P1 组长 + P4 | 未修改代码；**绿灯证据未取得** | 口径冲突，见 `local-measured-records/pending-external-confirmation.md` §1 |
 | DEF-P5-003 `sec-13` 人工兜底计 `pass` | `backend/agent.go runSecurityRegression` + `Security.vue`；P1 + P2 | 未修改代码；**绿灯证据未取得** | 同上 §2 |
 | DEF-P5-004 写回 `confirmed/operator` 缺失、`confirmedBy` 硬编码 | `backend/main.go` + `backend/store.go`；P2 + P1 | 未修改代码；**绿灯证据未取得** | 同上 §3 |
@@ -116,7 +116,7 @@
 P5 纸面材料与实测记录已整理：docs/test/p5/ 下 18 份整理文档 + 状态总账 + 覆盖缺口 + 差异备注 + 3 份实测记录副本（本地提交，未 push、未建 PR）。
 
 已做的真实执行：本地 mock 启动成功，执行 164 条（142 pass / 22 fail，256 条证据）；离线 135 项仅 offline 层。
-4 条缺陷：DEF-P5-001 已在本地分支 fix/p5-utf8-snippet @ 2bc32af 最小修复并本地复测（U+FFFD 清零、32 条安全基线前后一致），未 push、未建 PR、未关闭；DEF-P5-002/003/004 未改代码，仅登记，绿灯证据未取得。
+4 条缺陷：P5 行为基线已按指示对齐 origin/main@cefdc35 并完成本地 mock 复跑（289 条判定 / 365 条证据，四条缺陷均复现）；DEF-P5-001 已在本地分支 fix/p5-utf8-cefdc35 @ 988f9ef 最小修复并本地复测（U+FFFD 清零、32 条安全基线前后一致、go test 18/18），未 push、未建 PR、未关闭；DEF-P5-002/003/004 与契约口径问题搁置不处理，仅保留登记，绿灯证据未取得。
 
 请拍板：
 1. 最终基线哈希（__BASELINE_HASH__）——确认前本分支不 push、不建 PR；

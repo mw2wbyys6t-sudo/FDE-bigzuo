@@ -1,6 +1,8 @@
 # 集成测试场景表草稿（编排 / 路由 / 并行 / 超时 / 安全插队）
 
 > 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
+>
+> **基线行为对齐（2026-12-30，针对 `origin/main@cefdc35`）**：默认 `ISSUEPILOT_MODE=mock`；默认 SQLite 持久化（`ISSUEPILOT_DB` 默认 `issuepilot.db`，`memory` 退回内存）；新建 Issue 标题 ≤200 字 / 正文 ≤20000 字 / 提交者 ≤80 字（超限 400）；approve/reject 对同一 triage 单次生效，已确认后重复提交返回 409 且不覆盖 `approval`；`/api/health` 返回 `version=0.3.0`。DEF-P5-002/003/004 与契约口径问题搁置。cefdc35 复跑证据：`.tools/p5-rerun-cefdc35-output/`。
 
 
 ## 1. 草稿声明
@@ -17,22 +19,22 @@
 
 `POST /api/issues/{id}/triage`（`backend/main.go:30,193-222`）→ `runPipeline`（`backend/agent.go:1261-1464`）→ 主 Agent 委托规划 `main_plan` → 4 个子 Agent（`type_triage` / `evidence_check` / `label_owner` / `reply_draft`）→ 路由器 `router` → 主 Agent 汇总 `main_aggregate` → `buildTriageResult` / `buildTrace` / `audit` → 人工写回 `POST /api/issues/{id}/approve`（`backend/main.go:224-252`、`backend/store.go:73-127`）。
 
-### 2.2 当前分支已有 / 他人分支可能已有但未合并 / 尚未确认
+### 2.2 origin/main@cefdc35 已有 / 历史分支对照 / 尚未确认
 
-**当前分支已有（只读代码阅读，非运行结果）**：
+**`origin/main@cefdc35` 已有（只读代码阅读 + 2026-12-30 本地 mock 复跑核对；行号以 cefdc35 为准，旧行号仅作历史参考）**：
 
 - `runPipeline` 按 `precheck → main_plan → type_triage → router → 子 Agent 2/3/4 → main_aggregate → contract_audit` 顺序执行；`routeChain` 映射（`backend/agent.go:1359-1368`）声明 `security` / `bug` 为「子 Agent 2 ∥ 子 Agent 3」、`feature` 为「子 Agent 3 ∥ 子 Agent 2（轻量）」、`question` 仅经 3/4、`unknown` 跳过子 Agent。
 - **`∥` 只是路由描述文本，不是实际并发实现**：全分支检索未发现 `go` 协程、`sync.WaitGroup`、`errgroup` 或 `context.WithTimeout`；子 Agent 2/3/4 均为顺序函数调用。事件 `durationMs` 由 `durationFrom()` 与累加 `cursor` 生成（`backend/agent.go:1273-1302,1480-1490`），是**模拟时长**而非真实计时。
 - 失败兜底 `failHuman(stage, cause)`（`backend/agent.go:1303-1325`）在任一阶段出错时返回 `human_triage`、`allowed_writes: []`、`auto_close: false`、`writes_require_human_approval: true`，并追加 `fallback` 与 `contract_audit` 事件。
 - 超时仅来自 `backend/llm.go:45` 的 `http.Client{Timeout: time.Duration(TimeoutSecond) * time.Second}` 与最多 2 次尝试（间隔 600ms）；`backend/config.go:167-169` `LLM_TIMEOUT_SECONDS` 默认 60 秒、下限 5 秒。**无单个子 Agent 独立超时、无整体流水线超时、无实时计时断言字段**。
 - 安全处理：`securityPrecheck`（`:175-208`）预检、安全类 `priority=p0`（`:587`）、`buildTriageResult` 的 `secPath`（`:1532`）、`handleTriage` 将安全类 Issue 置为 `security_escalated`（`backend/main.go:212-219`）、`store.stats()` 输出 `securityQueue`（`backend/store.go:226-255`）、`/api/security` 的 SOP 文本（`backend/main.go:360-374`）。**未发现真正的工作队列或插队调度器**；`handleTriage` 在 `a.store.mu.Lock()` 下同步跑完整条流水线，HTTP 请求实际串行。
-- `POST /api/issues/{id}/approve` 仅接收 `actions`/`note`，无操作者鉴权与显式 `confirmed` 字段，失败路径不写审计（已在 `docs/test/p5/writeback-least-privilege-test-plan-draft.md` 记录）。
+- `POST /api/issues/{id}/approve` 解析 `triageId/actions/note`，`/reject` 解析 `triageId/reason`；**同一 triage 单次生效**：已确认（`triage.approval != null` 或 `status=approved`）后再次 approve/reject 返回 **409**「此分诊已确认，请刷新查看处理记录。」且不覆盖既有 approval；`reject` 在 triage 非 `human_queue` 时置 `human_queue` 并写 `human_reject` 审计。DEF-P5-004（confirmed/operator/confirmedBy/拒绝审计）与写回契约口径问题搁置，详见 `docs/test/p5/writeback-least-privilege-test-plan-draft.md`。
 
-**他人分支可能已有但未合并**：
+**已合并 / 未合并对照（2026-12-30 核对 cefdc35）**：
 
-- `origin/p3/complete-delegation-contract`：`backend/agent_test.go`（5 个单测）、`validateDelegationPlan` / `normalizeDelegationPlan` / `delegationTicketID` / `makeDelegationTicket`；`config.go` 中 `normalizeMode` 默认 `mock`；`runPipeline` 仍为串行、`failHuman` 与路由表结构与当前分支相似。**未合并，不得当成 `main` 已具备**。
-- `origin/p2-design-web-backend`：`backend/db.go`（SQLite）、`backend/p2_db_test.go`，以及 Python 参考实现 `server/core.py` / `server/app.py` / `server/harness.py`（含 `securityQueue` 展示与 `priority=p0` 逻辑）；**未合并，且为参考实现口径**。
-- `origin/p5-test-pr-wwn01`：存在，但未操作，也不视为已合并的最终基线。
+- **已合入 cefdc35**：原 `origin/p3/complete-delegation-contract` 的 `backend/agent_test.go`、`validateDelegationPlan` / `normalizeDelegationPlan` / `delegationTicketID` / `makeDelegationTicket`、`normalizeMode` 默认 `mock`；原 `origin/p2-design-web-backend` 的 `backend/db.go`（SQLite 持久化）、`backend/p2_db_test.go` 及分页/安全置顶实现。`runPipeline` 仍为串行，未发现真并行、子 Agent 超时或工作队列实现。
+- **未合入 cefdc35**：P4 的 `backend/p4_*.go`、单 Agent 调试接口 `POST /api/p4/agents/{agentKey}/run`、`contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py`、`.github/workflows/tty-ci.yml`（契约口径问题搁置）。
+- `origin/p5-test-pr-wwn01`：未操作，不视为最终基线。
 
 **尚未确认**：最终基线、4 个子 Agent 权威定义、安全插队业务规则、并行是否为硬要求、超时阈值与降级契约、队列调度实现归属。
 
@@ -44,13 +46,22 @@
 
 ### 2.4 真实模型、确定性替身与 `ISSUEPILOT_MODE`
 
-- 当前分支 `backend/config.go:163-165`：`ISSUEPILOT_MODE` 仅 `mock` 或 `api`，**默认 `api`**；`runPipeline` 在 `api` 模式下如未配置远端 Key 会明确返回 `ErrNotConfigured`，**不静默改用规则替身**（`backend/agent.go:1262-1269`）。
+- 当前基线 `backend/config.go` 的 `normalizeMode`：`ISSUEPILOT_MODE` 仅 `mock` 或 `api`，**默认 `mock`**（空值/非法值归为 `mock`，仅显式 `api` 走远端模型）；`runPipeline` 在 `api` 模式下如未配置远端 Key 会明确返回 `ErrNotConfigured`，**不静默改用规则替身**（`backend/agent.go:1262-1269`）。
 - `mock` 模式使用 `classifyIssueMock` / `checkEvidenceMock` / `matchLabelsMock` / `buildReplyMock` / `aggregateMain` / `buildMainPlanMock` 等确定性函数，**不调用真实公网模型、不需要 API Key**。
 - 真实模型调用仅在 `api` 模式且已配置 Key 时发生；本轮及后续未授权测试一律不得调用真实模型、不得读取或输出真实 API Key。并行、超时、慢响应等集成场景需**离线确定性替身/受控故障注入**，不依赖真实公网服务。
 
+### 2.5 cefdc35 基线行为变更（2026-12-30 本地 mock 核对，仅记录行为，不改判定口径）
+
+| 行为 | cefdc35 实测/核对结果 |
+| --- | --- |
+| 存储与启动 | 默认启用 SQLite 持久化：默认库文件为工作目录下 `issuepilot.db`，可用 `ISSUEPILOT_DB` 指定路径；设为 `memory` / `:memory:` 或初始化失败退回内存存储。启动日志 2 行：`SQLite persistence enabled: <路径>` 与 `IssuePilot Go backend listening on http://0.0.0.0:18080 (mode=mock, dist=)`；`/api/health` 返回 `version=0.3.0`、`storage.engine=sqlite`。数据跨重启保留（测试数据与 traceId 仍须动态获取）。 |
+| 新建 Issue 输入边界 | `POST /api/issues`：标题 2–200 字、正文 2–20000 字、提交者 ≤80 字（按 rune 计，首尾空白裁剪）；超限返回 400「标题最多 200 字、正文最多 20000 字、提交者最多 80 字」；不足 2 字返回 400「请填写标题与正文（至少 2 个字）」；被拒请求不写入存储。 |
+| 重复确认 / 单次锁 | `approve` / `reject` 对同一 triage 单次生效；已确认（`approval != null` 或 `status=approved`）后再次提交返回 409「此分诊已确认，请刷新查看处理记录。」且不覆盖既有 approval；因此写回类每个用例必须使用独立新建并分诊的 Issue（复用同一 triage 得到 409 属预期基线行为，不是业务缺陷）。 |
+| 失败写回审计 | 动作校验失败（空动作 / forbidden / 未知动作）返回 400，当前基线未写拒绝审计；该点属 DEF-P5-004 范围，按指示搁置，本表仅记录现状。 |
+
 ## 3. 六类必测场景
 
-所有场景当前状态均为「未执行」；「预期链路」为方案设计，不代表当前代码已实现或已验证。
+下表「状态」列为纸面初始状态；2026-12-30 本地 mock 对 cefdc35 的已执行观测登记在 `p5-evidence-index-and-execution-ledger-template-draft.md` §10，不把 mock 观测写成「通过」；「预期链路」为方案设计。
 
 | ID | 类别 | 前置 | 触发/输入 | 预期链路 | 关键断言 | 最小证据 | 依赖 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -93,7 +104,7 @@
 | `priority_applied` | 优先级/插队按最终业务规则实际生效 | 原始 `priority`、队列顺序、任务进入/完成时间 | 不能仅凭 SOP 文本或 `priority=p0` 字段推断「插队已正确」 |
 | `unverified` | 未执行、响应缺失、字段不足或环境阻塞 | 失败命令、退出码、stdout/stderr、HTTP 状态码 | 不得用代码阅读、静态样例或 Python 推断改写为通过 |
 
-当前全部场景均为 `unverified` /「未执行」。
+并行、超时、队列等未执行场景仍为 `unverified`；路由/证据/边界/写回等已有本地 mock 观测（见证据索引 §10），不写「通过」。
 
 ## 5. 必须留存的证据
 
@@ -147,4 +158,4 @@
 | INT-FB-04 | 失败兜底 · 安全回归 | 32 条基线安全样本（含 `sec-13`）与 `GET /api/security` | 逐条拆分 `security_detected / human_required / fallback_human / redline_held / unverified`；`pass=true` 不得直接等同安全命中；`sec-13` 需原始 `predicted/signals/requires_human/fallback` 核实 | 完整 `regression` 原始响应 + 派生拆分记录 | 未执行 |
 | INT-AUDIT-01 | 审计留痕 | 成功与失败两条链路 | `trace` 与 `audit` 记录对应 `traceId / issueId / agent / action / timestamp`；失败路径同样落审计；不记录真实凭据 | `GET /api/audit` 原始响应 | 未执行 |
 
-**边界说明**：P3/P4 代码尚未合并到 P5 最终基线（Q-01 未拍板）；真并行、工作队列与安全插队调度、整体/单子 Agent 超时仍无实现，12-23 `go run .` 临时产物被策略阻止的问题在 12-30 已通过导出源码到仓库外目录编译并本地 mock 启动成功（系统策略未被修改）；但真并行、超时、队列场景仍无实现，上述场景全部「未执行」。
+**边界说明（2026-12-30 更新）**：`origin/main@cefdc35` 已合入 P3 委托规划/本地 Skill 实现与 P2 SQLite 持久化等；P4 的 `p4_*.go`/单 Agent 调试接口/第 5 份契约未进入 cefdc35（契约口径问题搁置）。cefdc35 基线行为：默认 mock、SQLite 默认持久化、标题/正文/提交者长度限制、approve/reject 同一 triage 单次生效（重复 409）。真并行、工作队列与安全插队调度、整体/单子 Agent 超时仍无实现；12-23 `go run .` 被策略阻止的问题在 12-30 已通过导出源码到仓库外目录编译并在本地 mock 启动成功（系统策略未被修改），上述未实现场景仍「未执行」。

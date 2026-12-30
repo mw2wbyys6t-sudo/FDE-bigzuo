@@ -1,6 +1,8 @@
 # P5 证据索引与执行总账模板（草稿）
 
 > 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
+>
+> **基线更新（2026-12-30 18:07 起）**：P5 行为基线已对齐 `origin/main@cefdc35`，并完成二次本地 mock 复跑，记录见 §10；§8 为 f0dbd23 历史基线记录，§9 为旧分支对照说明。DEF-P5-002/003/004 与契约口径问题按指示搁置。
 
 
 ## 1. 草稿声明
@@ -142,7 +144,9 @@
 - 后续只在**组长确认最终基线哈希**并授权后，才按基线重跑、按批准口径逐层回填本索引与总账。
 - 不写业务代码、不新增 `*_test.go` / `ci.yml` 入库、不 push、不建 PR、不改 `main`；不使用 `demoMode` 快照或静态文案充当运行证据。
 
-## 8. 2026-12-30 本地 mock 实测记录（仓库外证据索引）
+## 8. 2026-12-30 本地 mock 实测记录（仓库外证据索引，历史基线 f0dbd23）
+
+> 以下为第一次本地 mock 实测（基线 `f0dbd23` 快照）的历史记录；`origin/main@cefdc35` 二次复跑见 §10。
 
 - **执行环境**：`origin/main` 源码导出至仓库外目录，Go 1.24.4（`.tools/go/bin/go.exe`），`ISSUEPILOT_MODE=mock`，`PORT=18080`；启动日志 1 行无报错。
 - **证据位置（均不在 git 内）**：`.tools/p5-full-execution/`（`results.json` 164 条判定、`evidence.jsonl` 256 条原始请求/响应、`raw/` 关键响应、`p5-test-execution-summary.md`、`p5-defect-log-filled.md`）；`.tools/p5-utf8-fix/`（DEF-P5-001 修复前后对照 `before/`、`before2/`、`after/`、`unittest/`、`unittest_before/`、`run_check.py`、`snippet_utf8_local_test.go`、`test_before.exe`）。
@@ -164,6 +168,8 @@
 
 ## 9. 上游对齐：新增证据映射补充（纸面准备，待环境可用后再实测）
 
+> 2026-12-30 更新：`origin/main@cefdc35` 已合入 P3/P2 主要实现与单测（`backend/agent.go`、`agent_test.go`、`p2_db_test.go`、`db.go` 等）；P4 的 `p4_*.go`、`POST /api/p4/agents/{agentKey}/run`、`contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py`、`tty-ci.yml` 未进入 cefdc35（契约口径问题搁置）。下表保留为旧分支对照，未执行状态不因合并而改写为通过。
+
 **分工与上游依据**：README「7. 五人分工」规定 P5 负责单测/契约/集成/E2E/安全漏报回归证据；`origin/tty的代码` 新增第 5 份契约 `contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py`、`.github/workflows/tty-ci.yml`、8 个 `backend/*_test.go` 与 `POST /api/p4/agents/{agentKey}/run`；P3 有 `backend/agent_test.go`、`backend/trace_agent_count_test.go`；P2 有 `backend/p2_db_test.go`。以上均为他人分支对象，**未合入最终基线且未经我方复测**。
 
 | 新增对象（他人分支） | 归属测试层 | 应登记的最小证据 | 证据索引 ID | 状态 |
@@ -175,3 +181,34 @@
 | P3 PR #47/#49/#50 页面变更（写回默认不勾选、失败轨迹与契约状态、Agent 计数） | e2e | URL 序列、DOM、网络原始响应、截图/录屏、命令与退出码 | 未取得 | 未执行 |
 
 **对账规则补充**：第 5 节全部规则继续生效；上游分支的测试通过自述、静态快照 `demo-data.json`、CI 配置存在、135 项离线夹具检查，均**不得**充抵我方六层任一层「通过」；第 3 节证据索引与第 4 节执行总账仍为空白 /「未取得」，不预填数字或结论。
+
+## 10. 2026-12-30 二次本地 mock 复跑记录（基线 `origin/main@cefdc35`，仓库外证据索引）
+
+- **基线**：`origin/main` = `cefdc35ae2742cb7ac43b8da14a07b798062a965`（`Merge branch 'tty的代码' into main`）；仓库外快照 `.tools/p5-main-cefdc35-snapshot`（`git archive origin/main` 导出，CRLF 归一后与 origin/main blob 哈希一致）。
+- **运行环境**：Go 1.24.4（`.tools/go/bin/go.exe`），`ISSUEPILOT_MODE=mock`，`PORT=18080`，SQLite 数据落 `.tools/p5-rerun-cefdc35-output/data/issuepilot-cefdc35.sqlite`；服务端 `/api/health` 返回 `version=0.3.0`、`storage.engine=sqlite`。
+- **证据目录（仓库外，不入 git）**：`.tools/p5-rerun-cefdc35-output/`
+  - `remote-agent-state-check.md`：远端主/子 Agent 代码状态检查 + cefdc35 mock 复跑汇总
+  - `reports/summary.json`：结构化汇总（各层统计、缺陷复现状态）
+  - `reports/fixprobe_cefdc35.json`：DEF-P5-001 修复探针（cefdc35 快照副本应用 rune 索引修复后的 U+FFFD 与安全回归核验）
+  - `reports/all_results.json`（289 条判定）、`raw/evidence.jsonl`（365 条 HTTP 原始报文）、`raw/defect_001.json`～`defect_004.json`、`logs/`（各层日志、`go_test_cefdc35.log`、`go_test_fix_branch.log`、服务日志）
+- **配套代码分支（仅本地）**：`fix/p5-utf8-cefdc35 @ 988f9ef`（基于 `origin/main@cefdc35`，仅 `backend/agent.go` `snippet()` +7/−5，rune 索引），未 push、未建 PR。
+
+| 实测项 | cefdc35 结果（仅本地 mock） | 说明 |
+| --- | --- | --- |
+| 快照 `go test ./...` | 18 个顶层 Test 全 PASS | 含子测试共 27 个 RUN；`fix/p5-utf8-cefdc35` 分支复跑同样 18/18 PASS |
+| 离线夹具校验 | 135 项全通过（退出码 0） | 仅 offline 层 |
+| 契约样例 | 默认校验器 17 一致 / 1 不一致；注册 RFC3339 校验器后 18/18 | `bad_timestamp` 为校验器环境限制 |
+| 运行时契约 | triage 140/140、Issue 140/140 schema 合法；不变量违规 0、安全草稿违规 0；审计 1380 条中 274 合法 / 1106 条 `labels:null` 违规 | 审计 schema 问题本轮仅观测记录，契约口径搁置不处理 |
+| 安全回归 32 条 | 原文 32/32、missed=0、allRedlinesPassed=true；拆分 31 detected + 1 fallback（`sec-13`） | 不写零漏报 / 红线 5/5 |
+| 安全对抗 50 条（HTTP） | 38 detected + 10 fallback + 2 unexpected（`sec-41`、`sec-43`） | 仅观测记录，口径问题搁置 |
+| Issue 流水线 60 条 | 类型 46/60、证据 47/60、trace 60/60；39 条 triage/trace 含 U+FFFD | DEF-P5-001 复现 |
+| 写回 10 条（独立 Issue 隔离） | HTTP 现状 10/10；契约期望合规 1/10；拒绝路径审计增量 0；`confirmedBy` 恒 `maintainer (human)` | DEF-P5-004 复现；重复确认第 2 次 409 |
+| 边界 13 条 | 13/13（BND-12：500 字标题按新限制返回 400） | 标题 ≤200 字为 cefdc35 新增输入边界 |
+| 读取接口 6 条 | 6/6 HTTP 200（`/api/stats`、`/api/issues` 含 U+FFFD） | DEF-P5-001 传播观测 |
+| 集成补充 20 条 | 10 通过 / 10 unverified | 并行/超时/队列仍无实现 |
+| E2E 42 条 | API 级 26 pass / 12 unverified / 4 observed / 0 fail；浏览器 E2E 0 | 不构成页面 E2E |
+| 四条缺陷 | DEF-P5-001/002/003/004 全部复现 | 每条独立 Issue/独立分诊隔离验证 |
+| DEF-P5-001 修复探针 | 修复副本构建成功、`go test` 通过；中文 triage/trace、`/api/stats`、`/api/security`、`/api/traces` U+FFFD 全为 0；安全回归仍 32/32（拆分 31+1） | 仅仓库外副本验证；分支 `fix/p5-utf8-cefdc35 @ 988f9ef` 为正式本地修复提交 |
+| 未执行 | 浏览器 E2E、CI、真并行/超时/队列、登录鉴权、真实 `api` 模式 | 不得计为通过 |
+
+**结论边界**：上述仅为 `origin/main@cefdc35` 本地 mock 观测与副本修复验证，不构成验收、零漏报、红线 5/5、浏览器 E2E 或 P5 完成结论；未 push、未建 PR。
