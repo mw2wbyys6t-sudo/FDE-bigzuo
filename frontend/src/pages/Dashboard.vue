@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Overview · 分诊工作台</div>
         <h1 class="page-title font-display">分诊总览</h1>
-        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；主 Agent 与 4 个子 Agent 协作给出建议，所有结论都等待人工确认。</p>
+        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；Yuyi 与 4 个 dak 协作给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -43,8 +43,8 @@
       <div class="card" style="padding: 18px; margin-bottom: 16px">
         <div class="section-head">
           <div>
-            <h2 class="section-title">主 Agent × 子 Agent 编排流程</h2>
-            <p class="section-sub">主 Agent 负责规划与汇总，4 个子 Agent 按阶段并行协作，最终给出可人工确认的分诊建议</p>
+            <h2 class="section-title">Yuyi × dak 协作流程</h2>
+            <p class="section-sub">Yuyi 负责规划与汇总，4 个 dak 按阶段并行协作，最终给出可人工确认的分诊建议</p>
           </div>
           <span class="badge badge-teal">智能编排 · 并行协作</span>
         </div>
@@ -125,22 +125,25 @@
         <div class="card" style="padding: 18px">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Agent 运行状态</h2>
-              <p class="section-sub">各 Agent 最近运行情况与平均处理耗时</p>
+              <h2 class="section-title">智能体运行状态</h2>
+              <p class="section-sub">Yuyi 与 dak 的最近运行情况与平均处理耗时</p>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 4px">
-            <div v-for="a in stats.agentHealth" :key="a.key" style="display: flex; gap: 8px; align-items: center; padding: 8px 4px">
-              <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; flex: none" />
+            <div v-for="a in stats.agentHealth" :key="a.key" style="display: flex; gap: 9px; align-items: center; padding: 7px 4px">
+              <img v-if="showAgentIcon(a.key)" :src="agentIcon(a.key)" class="agent-row-icon" :alt="isMainAgent(a.key) ? 'Yuyi' : 'dak'" />
+              <span v-else style="width: 28px; height: 28px; border-radius: 9px; flex: none; display: grid; place-items: center; background: var(--green-soft); color: var(--green); font-size: 12px">
+                <el-icon :size="15"><Connection /></el-icon>
+              </span>
               <div style="min-width: 0; flex: 1">
-                <div style="font-size: 12.5px; font-weight: 500">{{ a.name }}</div>
+                <div style="font-size: 12.5px; font-weight: 500">{{ displayAgentText(a.name) }}</div>
                 <div style="font-size: 11px; color: var(--muted)">{{ a.runs > 0 ? `${a.runs} 次运行 · 平均 ${a.avgMs} ms` : '尚未运行' }}</div>
               </div>
             </div>
           </div>
           <div v-if="stats.agentHealth.some(a => a.avgMs > 0)" style="margin-top: 10px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-2); padding: 8px">
             <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px 2px">
-              <span>各 Agent 平均处理耗时（ms）</span><span>最近运行统计</span>
+              <span>各智能体平均处理耗时（ms）</span><span>最近运行统计</span>
             </div>
             <div ref="barRef" class="chart-box small"></div>
           </div>
@@ -173,7 +176,7 @@
           >
             <div class="kpi-icon" style="width: 28px; height: 28px; background: var(--surface-2); color: var(--muted); font-size: 10px">#{{ String(item.issueNumber).slice(-2) }}</div>
             <div style="min-width: 0; flex: 1">
-              <div style="font-size: 12.5px; truncate">#{{ item.issueNumber }} · {{ item.agentTitle }}</div>
+              <div style="font-size: 12.5px; truncate">#{{ item.issueNumber }} · {{ displayAgentText(item.agentTitle) }}</div>
               <div style="font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-top: 2px">
                 <span>{{ formatDateTime(item.timestamp) }}</span>
               </div>
@@ -189,6 +192,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { api } from '../api'
+import { agentIcon, displayAgentText, isMainAgent } from '../agentIdentity'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
 import RepoConnect from '../components/RepoConnect.vue'
 import { ORCHESTRATION_OVERVIEW_STAGES, ORCHESTRATION_ROUTE_NOTES } from '../orchestration'
@@ -283,6 +287,11 @@ async function load() {
 
 async function onRepoChanged() {
   await load()
+}
+
+const REAL_AGENT_KEYS = new Set(['main_plan', 'main_aggregate', 'type_triage', 'evidence_check', 'label_owner', 'reply_draft'])
+function showAgentIcon(key: string) {
+  return REAL_AGENT_KEYS.has(key)
 }
 
 onMounted(() => {

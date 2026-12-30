@@ -12,7 +12,18 @@
 
         <div class="hero-copy">
           <h1 class="font-display">让每一条 Issue<br />都被认真分诊</h1>
-          <p>主 Agent 负责委托与汇总裁决，4 个子 Agent 按阶段并行协作，安全类问题优先升级、绝不静默关闭。</p>
+          <p>Yuyi 负责委托与汇总裁决，4 个 dak 按阶段并行协作，安全类问题优先升级、绝不静默关闭。</p>
+        </div>
+
+        <div class="hero-team">
+          <div class="hero-agent main">
+            <img src="/agents/yuyi.svg" alt="Yuyi" />
+            <div><b>Yuyi</b><span>主智能体 · 规划与裁决</span></div>
+          </div>
+          <div class="hero-agent">
+            <img src="/agents/dak.svg" alt="dak" />
+            <div><b>dak</b><span>子智能体 × 4 · 并行分析</span></div>
+          </div>
         </div>
 
         <div class="hero-flow" aria-label="分诊编排流程">
@@ -21,7 +32,7 @@
             <span class="hero-node">类型识别</span><span class="hero-arrow">→</span>
             <span class="hero-node parallel">证据核查 ∥ 标签负责人</span><span class="hero-arrow">→</span>
             <span class="hero-node">回复草稿</span><span class="hero-arrow">→</span>
-            <span class="hero-node">主 Agent 汇总</span>
+            <span class="hero-node">Yuyi 汇总</span>
           </div>
         </div>
 
@@ -160,7 +171,18 @@ async function submit() {
 .hero-copy { margin-top: 64px; }
 .hero-copy h1 { margin: 0; font-size: clamp(34px, 4.4vw, 52px); line-height: 1.16; font-weight: 700; letter-spacing: 1px; }
 .hero-copy p { margin: 20px 0 0; max-width: 500px; font-size: 14px; line-height: 1.85; color: rgba(231, 244, 238, 0.78); }
-.hero-flow { margin-top: 42px; }
+.hero-team { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-agent {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px 9px 9px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+}
+.hero-agent img { width: 38px; height: 38px; border-radius: 11px; display: block; flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+.hero-agent b { display: block; font-size: 13px; color: #f4fbf7; line-height: 1.3; }
+.hero-agent span { display: block; font-size: 10.5px; color: rgba(215, 242, 227, 0.62); margin-top: 2px; }
+.hero-agent.main { border-color: rgba(230, 194, 106, 0.38); background: rgba(230, 194, 106, 0.1); }
+.hero-flow { margin-top: 26px; }
 .hero-flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hero-node {
   padding: 7px 11px; border-radius: 10px; font-size: 11.5px;

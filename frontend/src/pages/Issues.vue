@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Issue Workbench</div>
         <h1 class="page-title font-display">Issue 工作台</h1>
-        <p class="page-sub">安全类始终置顶；每条结论都只是建议，写回由维护者人工确认。点击任意 Issue 查看分诊依据与 4 个子 Agent 结果。</p>
+        <p class="page-sub">安全类始终置顶；每条结论都只是建议，写回由维护者人工确认。点击任意 Issue 查看分诊依据与 4 个 dak 结果。</p>
       </div>
       <div class="page-actions">
         <el-button v-if="repoState.status?.connected" type="primary" :loading="repoState.syncing" @click="syncFromGitHub">

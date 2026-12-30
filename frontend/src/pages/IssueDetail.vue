@@ -45,16 +45,19 @@
 
           <div v-if="!triage" class="card" style="padding: 34px; text-align: center">
             <h2 class="section-title">这条 Issue 还没有分诊</h2>
-            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，主 Agent 会规划 4 个子 Agent 的任务，子 Agent 协作分析后由主 Agent 汇总裁决；所有写回都需要你确认。</p>
+            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，Yuyi 会规划 4 个 dak 的任务，dak 协作分析后由 Yuyi 汇总裁决；所有写回都需要你确认。</p>
             <el-button type="primary" :loading="busy === 'triage'" @click="runTriage">运行分诊</el-button>
           </div>
 
           <template v-else>
             <div class="card" style="padding: 18px; border-color: #dacdf6">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px">
-                <div>
-                  <h2 class="section-title" style="font-size: 17px">主 Agent · 汇总与裁决</h2>
-                  <p class="section-sub">负责入口理解、任务分工、汇总裁决与最终建议</p>
+                <div style="display: flex; gap: 10px; align-items: center">
+                  <img :src="MAIN_AGENT_ICON" class="agent-avatar-lg" alt="Yuyi" />
+                  <div>
+                    <h2 class="section-title" style="font-size: 17px">Yuyi · 汇总与裁决</h2>
+                    <p class="section-sub">负责入口理解、任务分工、汇总裁决与最终建议</p>
+                  </div>
                 </div>
                 <span class="badge badge-violet">{{ nextStepLabel(triage.mainAgent?.nextStep || triage.status) }}</span>
               </div>
@@ -63,7 +66,7 @@
                 <div class="tag-row" style="align-items: center; margin-bottom: 8px">
                   <span class="badge badge-teal">编排 · {{ triage.orchestration.mode }}</span>
                   <span class="badge badge-gray">route: {{ triage.orchestration.route }}</span>
-                  <span style="font-size: 11.5px; color: var(--muted)">{{ triage.orchestration.summary }}</span>
+                  <span style="font-size: 11.5px; color: var(--muted)">{{ displayAgentText(triage.orchestration.summary) }}</span>
                 </div>
                 <OrchestrationFlow
                   :stages="triage.orchestration.stages"
@@ -82,12 +85,12 @@
                 </div>
               </div>
               <el-collapse v-if="planSteps.length" style="margin-top: 12px">
-                <el-collapse-item :title="`查看子 Agent 分工（${planSteps.length} 步，每个 Agent 负责一项能力）`" name="plan">
+                <el-collapse-item :title="`查看 Yuyi 的任务分工（${planSteps.length} 步，每个 dak 负责一项能力）`" name="plan">
                   <div v-for="p in planSteps" :key="p.ticket_id || p.step" class="card-soft" style="padding: 12px; margin: 8px 0; font-size: 12px">
                     <div style="display: flex; align-items: flex-start; gap: 8px">
                       <span class="badge badge-violet">{{ p.step }}</span>
                       <div style="min-width: 0">
-                        <b>{{ p.agent_title || p.agent }}</b>
+                        <b>{{ displayAgentText(p.agent_title) || agentLabel(p.agent) }}</b>
                         <div style="color: var(--muted); margin-top: 3px">{{ p.goal }}</div>
                       </div>
                     </div>
@@ -95,7 +98,7 @@
                     <div v-if="p.stage || p.parallel_group || p.depends_on?.length" style="margin: 6px 0 0 28px; font-size: 11px; color: var(--muted)">
                       <span v-if="p.stage">阶段 {{ p.stage }}</span>
                       <span v-if="p.parallel_group"> · 并行组 {{ parallelGroupLabel(p.parallel_group) }}</span>
-                      <span v-if="p.depends_on?.length"> · 依赖 {{ p.depends_on.map(agentDisplayName).join('、') }}</span>
+                      <span v-if="p.depends_on?.length"> · 依赖 {{ p.depends_on.map(agentLabel).join('、') }}</span>
                     </div>
                   </div>
                 </el-collapse-item>
@@ -104,7 +107,7 @@
 
             <div>
               <div class="section-head">
-                <div><h2 class="section-title">4 个子 Agent 结果</h2><p class="section-sub">每个子 Agent 独立负责一类分析，输出结构化结论，互不越权</p></div>
+                <div><h2 class="section-title">4 个 dak 结果</h2><p class="section-sub">每个 dak 独立负责一类分析，输出结构化结论，互不越权</p></div>
                 <el-button link type="primary" @click="$router.push(`/traces/${triage.traceId}`)">查看完整轨迹 →</el-button>
               </div>
               <div class="agent-grid">
@@ -112,13 +115,11 @@
                   <template v-if="agentOf(key)">
                     <div class="agent-head">
                       <div style="display: flex; gap: 10px; align-items: center">
-                        <div class="agent-icon" :class="{ violet: key === 'type_triage' || key === 'reply_draft' }">
-                          <el-icon><component :is="subMeta[key].icon" /></el-icon>
-                        </div>
+                        <img :src="SUB_AGENT_ICON" class="agent-avatar-lg" alt="dak" />
                         <div>
                           <div style="display: flex; gap: 6px; align-items: center">
                             <span style="font-size: 10px; font-weight: 700; color: var(--muted)">{{ subMeta[key].index }}</span>
-                            <b style="font-size: 13.5px">{{ agentOf(key)!.title }}</b>
+                            <b style="font-size: 13.5px">{{ displayAgentText(agentOf(key)!.title) }}</b>
                           </div>
                           <div style="font-size: 11px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center">
                             <span>{{ agentOf(key)!.durationMs }} ms</span>
@@ -294,6 +295,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
+import { MAIN_AGENT_ICON, SUB_AGENT_ICON, agentLabel, displayAgentText } from '../agentIdentity'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
 import { loadRepoStatus, repoState } from '../repo'
 import type { DelegationTicket, Issue, TriageFull } from '../types'
@@ -349,10 +351,6 @@ const SKILL_LABELS: Record<string, string> = {
 function skillLabel(skill: string) { return SKILL_LABELS[skill] || skill }
 const PARALLEL_LABELS: Record<string, string> = { classify: '类型识别', analyze: '分析阶段', respond: '回复阶段' }
 function parallelGroupLabel(group: string) { return PARALLEL_LABELS[group] || group }
-const AGENT_NAMES: Record<string, string> = {
-  type_triage: '类型识别', evidence_check: '证据核查', label_owner: '标签负责人', reply_draft: '回复草稿', main_plan: '主 Agent 规划', main_aggregate: '主 Agent 汇总',
-}
-function agentDisplayName(key: string) { return AGENT_NAMES[key] || key }
 const NEXT_STEPS: Record<string, string> = {
   human_confirm: '待人工确认', security_escalation: '安全升级 P0', human_triage: '转人工分诊', approved: '已确认', triaged: '待人工确认', human_queue: '待人工',
 }
@@ -394,7 +392,7 @@ async function runTriage() {
     issue.value = data.issue
     triage.value = data.triage
     selected.value = []
-    notice.value = { type: 'success', text: '已完成分诊：主 Agent 与 4 个子 Agent 的结果已更新，等待人工确认。' }
+    notice.value = { type: 'success', text: '已完成分诊：Yuyi 与 4 个 dak 的结果已更新，等待人工确认。' }
   } catch (e) {
     notice.value = { type: 'error', text: e instanceof Error ? e.message : '分诊失败' }
   } finally {

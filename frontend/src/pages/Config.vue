@@ -21,7 +21,7 @@
       <div class="kpi-grid" style="margin-bottom: 16px">
         <div class="card kpi-card"><div class="kpi-label">标签规范表</div><div class="kpi-value">{{ config.labels.length }}</div><div class="kpi-hint">类型 / 优先级 / 状态 / 模块</div></div>
         <div class="card kpi-card"><div class="kpi-label">模块与负责人映射</div><div class="kpi-value">{{ config.modules.length }}</div><div class="kpi-hint">模块不明 → 标待确认</div></div>
-        <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR 子 Agent 判定</div></div>
+        <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR dak 判定</div></div>
         <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 可追溯</div></div>
       </div>
 
@@ -33,10 +33,10 @@
                 <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start">
                   <div>
                     <div class="tag-row"><span class="badge badge-green">统一编排</span><b class="font-display" style="font-size: 18px">IssuePilot 编排运行时</b></div>
-                    <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">主 Agent 负责规划与汇总裁决，4 个子 Agent 按阶段协作分析；所有结论都经过规则校验、安全护栏与人工确认。</p>
+                    <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">Yuyi 负责规划与汇总裁决，4 个 dak 按阶段协作分析；所有结论都经过规则校验、安全护栏与人工确认。</p>
                   </div>
                   <div class="tag-row">
-                    <span class="badge badge-violet">5 个 Agent · 7 项能力</span>
+                    <span class="badge badge-violet">Yuyi + 4 个 dak · 7 项能力</span>
                   </div>
                 </div>
                 <div class="loop-steps">
@@ -52,26 +52,28 @@
                   <div class="card-soft" style="padding: 10px"><b>失败处理：</b>异常、规则不命中或类型不明时统一转人工处理。</div>
                   <div class="card-soft" style="padding: 10px"><b>运行方式：</b>内置规则与确定性能力即可运行，支持后续接入远端大模型。</div>
                 </div>
-                <div class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>主 Agent 负责规划与汇总，4 个子 Agent 按阶段协作，自动按类型路由并支持人工确认。</div>
+                <div class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>Yuyi 负责规划与汇总，4 个 dak 按阶段协作，自动按类型路由并支持人工确认。</div>
                 <div class="card-soft" style="margin-top: 12px; padding: 12px">
-                  <div class="tag-row" style="margin-bottom: 8px"><b style="font-size: 12.5px">主 Agent × 子 Agent 编排流程</b><span class="badge badge-teal">并行协作</span></div>
+                  <div class="tag-row" style="margin-bottom: 8px"><b style="font-size: 12.5px">Yuyi × dak 协作流程</b><span class="badge badge-teal">并行协作</span></div>
                   <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" compact />
                 </div>
               </div>
 
               <div v-if="config.framework">
-                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 分工（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">主 Agent 统一分派任务，4 个子 Agent 分别负责一项能力并输出结构化结论；异常自动转人工</p></div></div>
+                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">智能体分工（Yuyi + 4 个 dak）</h3><p class="section-sub">Yuyi 统一分派任务，4 个 dak 分别负责一项能力并输出结构化结论；异常自动转人工</p></div></div>
                 <div class="grid-2">
                   <div v-for="a in config.framework.agents" :key="a.key" class="card-soft" style="padding: 14px">
-                    <div style="display: flex; justify-content: space-between; gap: 8px">
-                      <div class="tag-row"><b style="font-size: 13.5px">{{ a.name }}</b><span class="badge" :class="ownerBadge(a.owner)">{{ a.owner }}</span></div>
-                      <span class="harness-chip mono">{{ a.phases.join(' + ') }}</span>
+                    <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center">
+                      <div class="tag-row">
+                        <img :src="agentIcon(a.key)" class="agent-inline-icon" :alt="isMainAgent(a.key) ? 'Yuyi' : 'dak'" />
+                        <b style="font-size: 13.5px">{{ displayAgentText(a.name) }}</b>
+                      </div>
+                      <span class="harness-chip mono">{{ displayAgentText(a.phases.join(' + ')) }}</span>
                     </div>
                     <div style="font-size: 12px; color: var(--muted); margin: 6px 0 8px">{{ a.role }}</div>
                     <div style="font-size: 11.5px; line-height: 1.7; display: flex; flex-direction: column; gap: 3px">
                       <div><b style="color: var(--muted)">输入：</b>{{ a.input }}</div>
                       <div><b style="color: var(--muted)">输出：</b>{{ a.output }}</div>
-                      <div><b style="color: var(--muted)">模型：</b>{{ a.model }}</div>
                       <div><b style="color: var(--muted)">失败：</b><span style="color: var(--amber)">{{ a.fallback }}</span></div>
                     </div>
                   </div>
@@ -79,7 +81,7 @@
               </div>
 
               <div v-if="config.framework">
-                <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">能力清单（3 项编排能力 + 4 项子 Agent 能力）</h3>
+                <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">能力清单（3 项编排能力 + 4 项 dak 能力）</h3>
                 <el-table :data="config.framework.skills" size="small">
                   <el-table-column prop="name" label="能力" min-width="130" />
                   <el-table-column label="Owner" width="80"><template #default="{ row }"><span class="badge" :class="ownerBadge(row.owner)">{{ row.owner }}</span></template></el-table-column>
@@ -170,7 +172,7 @@
       </div>
 
       <div class="card" style="padding: 14px; margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.7">
-        <b style="color: var(--ink)">数据所有权：</b>安全信号词与白名单、主 Agent 汇总模板、分类与证据规则、标签 / 模块 / 负责人表及回复模板分别由对应维护者管理；页面只读，任何修改都需要走变更申请与评审。
+        <b style="color: var(--ink)">数据所有权：</b>安全信号词与白名单、Yuyi 汇总模板、分类与证据规则、标签 / 模块 / 负责人表及回复模板分别由对应维护者管理；页面只读，任何修改都需要走变更申请与评审。
       </div>
 
       <div v-if="requests.length" class="card" style="padding: 16px; margin-top: 16px">
@@ -232,6 +234,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
+import { agentIcon, displayAgentText, isMainAgent } from '../agentIdentity'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
 import RepoConnect from '../components/RepoConnect.vue'
 import { ORCHESTRATION_OVERVIEW_STAGES } from '../orchestration'
@@ -253,13 +256,13 @@ interface ChangeRequest {
 
 const CHANGE_STORAGE_KEY = 'issuepilot.changeRequests.v1'
 const changeTargets: ChangeTarget[] = [
-  { value: 'labels', label: '标签规范表', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '标签名称、分组与使用规范变更。' },
-  { value: 'modules', label: '模块与负责人映射', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '模块关键词、负责人与备份调整。' },
-  { value: 'typeRules', label: '类型识别规则', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '分类规则与兜底策略调整。' },
-  { value: 'replyTemplates', label: '回复与追问模板', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '回复 / 追问模板文案调整（不得包含承诺词）。' },
+  { value: 'labels', label: '标签规范表', owner: 'P4', ownerRole: 'dak / 数据', hint: '标签名称、分组与使用规范变更。' },
+  { value: 'modules', label: '模块与负责人映射', owner: 'P4', ownerRole: 'dak / 数据', hint: '模块关键词、负责人与备份调整。' },
+  { value: 'typeRules', label: '类型识别规则', owner: 'P4', ownerRole: 'dak / 数据', hint: '分类规则与兜底策略调整。' },
+  { value: 'replyTemplates', label: '回复与追问模板', owner: 'P4', ownerRole: 'dak / 数据', hint: '回复 / 追问模板文案调整（不得包含承诺词）。' },
   { value: 'routeTable', label: '路由表 / 安全信号词', owner: 'P1', ownerRole: '编排 / 安全', hint: '路由链路、优先级与安全预检规则变更，需安全复核。' },
   { value: 'harness', label: '编排框架 / 组件', owner: 'P1', ownerRole: '编排 / 安全', hint: '编排流程、核心组件与能力白名单变更。' },
-  { value: 'mainAgent', label: '主 Agent 模板 / 裁决规则', owner: 'P3', ownerRole: '主 Agent', hint: '主 Agent 汇总模板与冲突裁决规则变更。' },
+  { value: 'mainAgent', label: 'Yuyi 模板 / 裁决规则', owner: 'P3', ownerRole: 'Yuyi', hint: 'Yuyi 汇总模板与冲突裁决规则变更。' },
 ]
 
 const config = ref<ConfigResponse | null>(null)

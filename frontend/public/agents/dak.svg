@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="dak 子智能体图标">
+  <defs>
+    <linearGradient id="dak-bg" x1="16" y1="12" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1497b4"/>
+      <stop offset="0.58" stop-color="#0e7490"/>
+      <stop offset="1" stop-color="#0a4d61"/>
+    </linearGradient>
+    <radialGradient id="dak-glow" cx="0" cy="0" r="1" gradientTransform="translate(38 24) rotate(50) scale(86 72)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b8f1f5" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#b8f1f5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="dak-shell" x1="34" y1="40" x2="94" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffdf6"/>
+      <stop offset="1" stop-color="#e9e1ca"/>
+    </linearGradient>
+    <linearGradient id="dak-visor" x1="40" y1="54" x2="88" y2="84" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#123c47"/>
+      <stop offset="1" stop-color="#08252d"/>
+    </linearGradient>
+    <linearGradient id="dak-gold" x1="56" y1="24" x2="72" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe6a8"/>
+      <stop offset="1" stop-color="#d5a94e"/>
+    </linearGradient>
+    <filter id="dak-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#04222b" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+  <rect width="128" height="128" rx="32" fill="url(#dak-bg)"/>
+  <rect width="128" height="128" rx="32" fill="url(#dak-glow)"/>
+  <circle cx="64" cy="64" r="48" fill="none" stroke="#b8f1f5" stroke-opacity="0.18" stroke-width="1.5"/>
+  <path d="M20 92H108" stroke="#b8f1f5" stroke-opacity="0.10" stroke-width="1"/>
+  <g filter="url(#dak-shadow)">
+    <path d="M64 22V38" stroke="#c7eff3" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="64" cy="21" r="5.2" fill="url(#dak-gold)"/>
+    <rect x="24" y="45" width="10" height="19" rx="5" fill="#0b4e60"/>
+    <rect x="94" y="45" width="10" height="19" rx="5" fill="#0b4e60"/>
+    <rect x="33" y="40" width="62" height="54" rx="20" fill="url(#dak-shell)"/>
+    <rect x="32" y="41" width="64" height="52" rx="20" fill="none" stroke="#0b4e60" stroke-opacity="0.25" stroke-width="1.2"/>
+    <rect x="41" y="54" width="46" height="25" rx="12" fill="url(#dak-visor)"/>
+    <circle cx="54" cy="66" r="4.5" fill="#8fd3b6"/>
+    <circle cx="74" cy="66" r="4.5" fill="#8fd3b6"/>
+    <circle cx="54" cy="66" r="2" fill="#fffdf6"/>
+    <circle cx="74" cy="66" r="2" fill="#fffdf6"/>
+    <path d="M56 85C60 88.2 68 88.2 72 85" fill="none" stroke="#0b4e60" stroke-width="2.4" stroke-linecap="round"/>
+    <circle cx="38" cy="79" r="3.5" fill="#f4b6a8" fill-opacity="0.7"/>
+    <circle cx="90" cy="79" r="3.5" fill="#f4b6a8" fill-opacity="0.7"/>
+  </g>
+  <g>
+    <path d="M100 24L102.6 31.4L110 34L102.6 36.6L100 44L97.4 36.6L90 34L97.4 31.4L100 24Z" fill="#ffe6a8"/>
+    <path d="M25 33L27 38L32 40L27 42L25 47L23 42L18 40L23 38L25 33Z" fill="#b8f1f5" fill-opacity="0.85"/>
+  </g>
+</svg>

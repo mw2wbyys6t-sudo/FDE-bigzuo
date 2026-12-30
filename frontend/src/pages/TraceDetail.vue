@@ -41,7 +41,7 @@
         <div class="section-head" style="margin-bottom: 10px">
           <div>
             <h2 class="section-title" style="font-size: 16px">编排执行 · {{ routeLabel(trace.orchestration.route) }}流程</h2>
-            <p class="section-sub">{{ trace.orchestration.summary }}</p>
+            <p class="section-sub">{{ displayAgentText(trace.orchestration.summary) }}</p>
           </div>
           <span class="badge badge-teal">{{ modeLabel(trace.orchestration.mode) }}</span>
         </div>
@@ -66,7 +66,8 @@
               <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'failed' ? 'var(--red)' : 'var(--line)' }">
                 <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap">
                   <div class="tag-row">
-                    <b style="font-size: 13.5px">{{ ev.title }}</b>
+                    <img v-if="showAgentIcon(ev.agent)" :src="agentIcon(ev.agent)" class="agent-inline-icon" :alt="isMainAgent(ev.agent) ? 'Yuyi' : 'dak'" />
+                    <b style="font-size: 13.5px">{{ displayAgentText(ev.title) }}</b>
                     <span class="badge" :class="ownerBadge(ev.owner)">{{ ownerLabel(ev.owner) }}</span>
                     <span class="badge" :class="eventStatusBadge(ev.status)">{{ eventStatusLabel(ev.status) }}</span>
                     <span v-if="ev.status !== 'skipped'" class="badge" :class="ev.contractValid === false ? 'badge-red' : 'badge-green'">{{ ev.contractValid === false ? '契约未通过' : '契约通过' }}</span>
@@ -108,7 +109,7 @@
             <h2 class="section-title" style="font-size: 16px; margin-bottom: 12px">分诊与人工审核记录</h2>
             <div style="max-height: 460px; overflow: auto; display: flex; flex-direction: column; gap: 8px">
               <div v-for="a in trace.audit" :key="a.id" class="card-soft" style="padding: 10px; font-size: 11.5px">
-                <div style="display: flex; justify-content: space-between; gap: 6px"><b>{{ a.agentTitle }}</b><span class="badge" :class="ownerBadge(a.owner)">{{ ownerLabel(a.owner) }}</span></div>
+                <div style="display: flex; justify-content: space-between; gap: 6px"><b>{{ displayAgentText(a.agentTitle) }}</b><span class="badge" :class="ownerBadge(a.owner)">{{ ownerLabel(a.owner) }}</span></div>
                 <template v-if="a.owner === 'human'">
                   <div style="color: var(--muted); margin-top: 3px">{{ formatDateTime(a.timestamp) }}</div>
                   <div v-if="a.actions?.length" style="margin-top: 4px">模拟写回 · {{ a.actions.map(reviewActionLabel).join('、') }}</div>
@@ -130,6 +131,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
+import { agentIcon, displayAgentText, isMainAgent } from '../agentIdentity'
 import OrchestrationFlow from '../components/OrchestrationFlow.vue'
 import type { Issue, TraceFull } from '../types'
 import { formatDateTime, prettyJson, statusLabel, TYPE_META } from '../utils'
@@ -149,7 +151,11 @@ function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange', human: 'badge-gray' }[owner] || 'badge-gray'
 }
 function ownerLabel(owner: string) {
-  return { P1: '编排调度', P3: '主 Agent', P4: '子 Agent', P5: '测试', human: '人工', precheck: '预检', router: '编排调度' }[owner] || owner
+  return { P1: '编排调度', P3: 'Yuyi', P4: 'dak', P5: '测试', human: '人工', precheck: '预检', router: '编排调度' }[owner] || owner
+}
+const REAL_AGENT_KEYS = new Set(['main_plan', 'main_aggregate', 'type_triage', 'evidence_check', 'label_owner', 'reply_draft'])
+function showAgentIcon(key: string) {
+  return REAL_AGENT_KEYS.has(key)
 }
 function routeLabel(route?: string) {
   return { bug: '缺陷分诊', feature: '需求分诊', question: '提问处理', security: '安全升级', unknown: '人工分诊' }[route || ''] || route || ''

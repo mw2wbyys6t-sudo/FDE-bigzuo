@@ -55,7 +55,7 @@ const steps = ref([
   { key: 'config', label: '加载工作台配置与编排规则', done: false },
   { key: 'data', label: '同步 Issue、运行轨迹与统计', done: false },
 ])
-const flow = ['输入预检', '类型识别', '证据 ∥ 标签', '回复草稿', '主 Agent 汇总']
+const flow = ['输入预检', '类型识别', '证据 ∥ 标签', '回复草稿', 'Yuyi 汇总']
 
 const currentText = computed(() => {
   if (steps.value[0].done && !steps.value[1].done) return '正在加载工作台配置与编排规则…'

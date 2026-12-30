@@ -10,7 +10,7 @@ export const ORCHESTRATION_OVERVIEW_STAGES: OrchestrationStage[] = [
 ]
 
 export const ORCHESTRATION_ROUTE_NOTES: { route: string; label: string; desc: string }[] = [
-  { route: '缺陷 / 安全 / 需求', label: '完整路径', desc: '主 Agent 规划 → 类型识别 →（证据核查 ∥ 标签负责人）→ 回复草稿 → 主 Agent 汇总' },
-  { route: '提问', label: '跳过证据', desc: '证据核查按路由标记跳过，标签负责人 → 回复草稿 → 主 Agent 汇总' },
+  { route: '缺陷 / 安全 / 需求', label: '完整路径', desc: 'Yuyi 规划 → 类型识别 →（证据核查 ∥ 标签负责人）→ 回复草稿 → Yuyi 汇总' },
+  { route: '提问', label: '跳过证据', desc: '证据核查按路由标记跳过，标签负责人 → 回复草稿 → Yuyi 汇总' },
   { route: '类型不明', label: '直接人工', desc: '直接转人工分诊，不生成猜测结论' },
 ]

@@ -443,7 +443,7 @@ body {
   padding: 3px 7px; font-size: 10.5px; color: var(--ink); cursor: pointer;
 }
 
-/* 编排流程（主 Agent 委托 → 子 Agent 阶段 → 主 Agent 汇总） */
+/* 编排流程（Yuyi 规划 → dak 阶段 → Yuyi 汇总） */
 .orch-flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
 .orch-stage { flex: 1 1 160px; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; }
 .orch-stage.parallel { border-color: #bfe3d6; background: linear-gradient(120deg, #f4fbf8, #fffdf8); }
@@ -452,7 +452,11 @@ body {
 .orch-stage-head b { font-size: 12.5px; }
 .orch-duration { margin-left: auto; font-size: 10.5px; color: var(--muted); }
 .orch-agents { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
-.orch-agent { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--surface-2); font-size: 10.5px; line-height: 1.4; }
+.orch-agent { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 7px; border: 1px solid var(--line-soft); background: var(--surface-2); font-size: 10.5px; line-height: 1.4; }
+.orch-agent-icon { width: 16px; height: 16px; border-radius: 5px; flex: none; display: block; }
+.agent-row-icon { width: 30px; height: 30px; border-radius: 9px; flex: none; display: block; box-shadow: 0 2px 6px rgba(23, 36, 30, 0.12); }
+.agent-inline-icon { width: 22px; height: 22px; border-radius: 7px; flex: none; display: block; }
+.agent-avatar-lg { width: 34px; height: 34px; border-radius: 11px; flex: none; display: block; box-shadow: 0 3px 10px rgba(23, 36, 30, 0.14); }
 .orch-agent em { font-style: normal; color: var(--muted); font-size: 10px; }
 .orch-agent.completed { border-color: #c4e2d3; background: var(--green-soft); color: #0b4f3a; }
 .orch-agent.skipped { border-style: dashed; color: var(--muted); background: transparent; }
