@@ -45,7 +45,7 @@
 
           <div v-if="!triage" class="card" style="padding: 34px; text-align: center">
             <h2 class="section-title">这条 Issue 还没有分诊</h2>
-            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，主 Agent 会生成委托规划，P1 编排器调用 4 个子 Agent，最后由主 Agent 汇总为建议；所有写回都需要你确认。</p>
+            <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，主 Agent 会规划 4 个子 Agent 的任务，子 Agent 协作分析后由主 Agent 汇总裁决；所有写回都需要你确认。</p>
             <el-button type="primary" :loading="busy === 'triage'" @click="runTriage">运行分诊</el-button>
           </div>
 
@@ -54,9 +54,9 @@
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px">
                 <div>
                   <h2 class="section-title" style="font-size: 17px">主 Agent · 汇总与裁决</h2>
-                  <p class="section-sub">P3 · 入口理解 / 委托规划 / 汇总裁决 / 最终建议</p>
+                  <p class="section-sub">负责入口理解、任务分工、汇总裁决与最终建议</p>
                 </div>
-                <span class="badge badge-violet">next: {{ triage.mainAgent?.nextStep || triage.status }}</span>
+                <span class="badge badge-violet">{{ nextStepLabel(triage.mainAgent?.nextStep || triage.status) }}</span>
               </div>
               <div style="border-radius: 12px; padding: 14px; background: linear-gradient(110deg, #f6f2fd, #fffdf8); font-size: 13.5px; line-height: 1.75; color: #2d2440">{{ triage.summary }}</div>
               <div v-if="triage.orchestration" class="card-soft" style="padding: 12px; margin-top: 10px">
@@ -82,7 +82,7 @@
                 </div>
               </div>
               <el-collapse v-if="planSteps.length" style="margin-top: 12px">
-                <el-collapse-item :title="`查看子 Agent 分工（${planSteps.length} 步，每个 Agent 对应一个 Skill）`" name="plan">
+                <el-collapse-item :title="`查看子 Agent 分工（${planSteps.length} 步，每个 Agent 负责一项能力）`" name="plan">
                   <div v-for="p in planSteps" :key="p.ticket_id || p.step" class="card-soft" style="padding: 12px; margin: 8px 0; font-size: 12px">
                     <div style="display: flex; align-items: flex-start; gap: 8px">
                       <span class="badge badge-violet">{{ p.step }}</span>
@@ -91,11 +91,11 @@
                         <div style="color: var(--muted); margin-top: 3px">{{ p.goal }}</div>
                       </div>
                     </div>
-                    <div v-if="p.skill" style="margin: 9px 0 0 28px; color: var(--muted)"><b>Skill</b> · <span class="mono">{{ p.skill }}</span></div>
+                    <div v-if="p.skill" style="margin: 9px 0 0 28px; color: var(--muted)"><b>能力</b> · {{ skillLabel(p.skill) }}</div>
                     <div v-if="p.stage || p.parallel_group || p.depends_on?.length" style="margin: 6px 0 0 28px; font-size: 11px; color: var(--muted)">
                       <span v-if="p.stage">阶段 {{ p.stage }}</span>
-                      <span v-if="p.parallel_group"> · 并行组 {{ p.parallel_group }}</span>
-                      <span v-if="p.depends_on?.length"> · 依赖 {{ p.depends_on.join('、') }}</span>
+                      <span v-if="p.parallel_group"> · 并行组 {{ parallelGroupLabel(p.parallel_group) }}</span>
+                      <span v-if="p.depends_on?.length"> · 依赖 {{ p.depends_on.map(agentDisplayName).join('、') }}</span>
                     </div>
                   </div>
                 </el-collapse-item>
@@ -104,7 +104,7 @@
 
             <div>
               <div class="section-head">
-                <div><h2 class="section-title">4 个子 Agent 结果</h2><p class="section-sub">P4 设计与实现 · 每个子 Agent 只读自己的边界，各自输出结构化结论</p></div>
+                <div><h2 class="section-title">4 个子 Agent 结果</h2><p class="section-sub">每个子 Agent 独立负责一类分析，输出结构化结论，互不越权</p></div>
                 <el-button link type="primary" @click="$router.push(`/traces/${triage.traceId}`)">查看完整轨迹 →</el-button>
               </div>
               <div class="agent-grid">
@@ -121,7 +121,7 @@
                             <b style="font-size: 13.5px">{{ agentOf(key)!.title }}</b>
                           </div>
                           <div style="font-size: 11px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center">
-                            <span class="badge badge-teal">P4</span>{{ agentOf(key)!.durationMs }} ms
+                            <span>{{ agentOf(key)!.durationMs }} ms</span>
                           </div>
                         </div>
                       </div>
@@ -339,6 +339,24 @@ function typeLabel(t: string) { return (TYPE_META as any)[t]?.label ?? t }
 function typeBadge(t: string) { return (TYPE_META as any)[t]?.badge ?? 'badge-gray' }
 function priorityClass(p: string) { return p === 'p0' ? 'badge-red' : p === 'p1' ? 'badge-orange' : 'badge-gray' }
 function statusTagType(s: string) { return s === 'security_escalated' ? 'danger' : s === 'approved' ? 'success' : s === 'human_queue' ? 'warning' : 'primary' }
+
+const SKILL_LABELS: Record<string, string> = {
+  classify_issue: '类型识别',
+  check_evidence: '证据核查',
+  match_labels_and_owner: '标签与负责人匹配',
+  draft_reply: '回复草稿',
+}
+function skillLabel(skill: string) { return SKILL_LABELS[skill] || skill }
+const PARALLEL_LABELS: Record<string, string> = { classify: '类型识别', analyze: '分析阶段', respond: '回复阶段' }
+function parallelGroupLabel(group: string) { return PARALLEL_LABELS[group] || group }
+const AGENT_NAMES: Record<string, string> = {
+  type_triage: '类型识别', evidence_check: '证据核查', label_owner: '标签负责人', reply_draft: '回复草稿', main_plan: '主 Agent 规划', main_aggregate: '主 Agent 汇总',
+}
+function agentDisplayName(key: string) { return AGENT_NAMES[key] || key }
+const NEXT_STEPS: Record<string, string> = {
+  human_confirm: '待人工确认', security_escalation: '安全升级 P0', human_triage: '转人工分诊', approved: '已确认', triaged: '待人工确认', human_queue: '待人工',
+}
+function nextStepLabel(step: string) { return NEXT_STEPS[step] || step }
 
 let loadVersion = 0
 async function load() {

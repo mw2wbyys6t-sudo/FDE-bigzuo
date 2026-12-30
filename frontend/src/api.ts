@@ -91,7 +91,7 @@ async function detectMode(): Promise<void> {
 }
 
 function errDemo(action: string): never {
-  throw new Error(`当前为公开站点演示模式（内置快照），${action}请在本地启动 Go 后端后操作（当前默认为本地 Skill 模式，无需 API Key）。`)
+  throw new Error(`当前处于离线演示模式，${action}请连接动态服务后操作。`)
 }
 
 export const api = {

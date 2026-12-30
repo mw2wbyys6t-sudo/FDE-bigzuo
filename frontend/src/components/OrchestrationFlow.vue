@@ -51,7 +51,7 @@ withDefaults(
 
 const AGENT_LABELS: Record<string, string> = {
   precheck: '输入预检',
-  main_plan: '主 Agent 委托',
+  main_plan: '主 Agent 规划',
   type_triage: '子 Agent 1 · 类型识别',
   evidence_check: '子 Agent 2 · 证据核查',
   label_owner: '子 Agent 3 · 标签负责人',
@@ -59,6 +59,10 @@ const AGENT_LABELS: Record<string, string> = {
   main_aggregate: '主 Agent 汇总',
   router: '编排调度器',
   contract_audit: '契约审计',
+  classify: '类型识别阶段',
+  analyze: '分析阶段',
+  respond: '回复阶段',
+  aggregate: '汇总阶段',
 }
 
 function agentLabel(key: string) {

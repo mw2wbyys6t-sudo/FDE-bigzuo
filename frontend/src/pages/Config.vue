@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Rules & Data</div>
         <h1 class="page-title font-display">规则与数据</h1>
-        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型与证据规则、回复 / 追问模板的只读展示；变更走 Owner 评审。</p>
+        <p class="page-sub">编排框架、标签表、模块与负责人映射、路由表、类型与证据规则、回复 / 追问模板的只读展示；变更走统一评审流程。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -22,46 +22,45 @@
         <div class="card kpi-card"><div class="kpi-label">标签规范表</div><div class="kpi-value">{{ config.labels.length }}</div><div class="kpi-hint">类型 / 优先级 / 状态 / 模块</div></div>
         <div class="card kpi-card"><div class="kpi-label">模块与负责人映射</div><div class="kpi-value">{{ config.modules.length }}</div><div class="kpi-hint">模块不明 → 标待确认</div></div>
         <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR 子 Agent 判定</div></div>
-        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 当前本地 Skill</div></div>
+        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 可追溯</div></div>
       </div>
 
       <div class="card" style="overflow: hidden">
         <el-tabs v-model="tab" style="padding: 0 16px">
-          <el-tab-pane label="Harness 框架" name="framework">
+          <el-tab-pane label="编排框架" name="framework">
             <div style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 12px">
               <div v-if="config.harness" class="framework-banner">
                 <div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start">
                   <div>
-                    <div class="tag-row"><span class="badge badge-green">Harness 运行时</span><b class="font-display" style="font-size: 18px">{{ config.harness.name }}</b></div>
-                    <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">{{ config.harness.description }}</p>
+                    <div class="tag-row"><span class="badge badge-green">统一编排</span><b class="font-display" style="font-size: 18px">IssuePilot 编排运行时</b></div>
+                    <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">主 Agent 负责规划与汇总裁决，4 个子 Agent 按阶段协作分析；所有结论都经过规则校验、安全护栏与人工确认。</p>
                   </div>
                   <div class="tag-row">
-                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-amber'">{{ config.llm.mode === 'mock' ? '本地 Skill 模式' : config.llm.configured ? `远端模型已配置（待接入）` : '本地 Skill 模式' }}</span>
-                    <span class="badge badge-violet">5 个 Agent · 7 个 Skill</span>
+                    <span class="badge badge-violet">5 个 Agent · 7 项能力</span>
                   </div>
                 </div>
                 <div class="loop-steps">
                   <template v-for="(s, i) in config.harness.loop" :key="s">
-                    <span class="loop-step">{{ s }}</span><span v-if="i < config.harness.loop.length - 1" style="color: var(--muted); font-size: 11px">→</span>
+                    <span class="loop-step">{{ loopLabel(s) }}</span><span v-if="i < config.harness.loop.length - 1" style="color: var(--muted); font-size: 11px">→</span>
                   </template>
                 </div>
                 <div class="component-grid">
-                  <div v-for="c in config.harness.components" :key="c.name" class="component-item"><b>{{ c.name }}</b><span>{{ c.desc }}</span></div>
+                  <div v-for="c in config.harness.components" :key="c.name" class="component-item"><b>{{ componentLabel(c.name) }}</b><span>{{ c.desc }}</span></div>
                 </div>
                 <div class="grid-3" style="margin-top: 12px; font-size: 11.5px; line-height: 1.65">
-                  <div class="card-soft" style="padding: 10px"><b>Skill 策略：</b>{{ config.harness.skillsPolicy }}</div>
-                  <div class="card-soft" style="padding: 10px"><b>失败升级：</b>{{ config.harness.failure }}</div>
-                  <div class="card-soft" style="padding: 10px"><b>模型层：</b>{{ config.harness.modelLayer }}</div>
+                  <div class="card-soft" style="padding: 10px"><b>能力边界：</b>每个 Agent 只使用被授权的只读能力，不自动写回或关闭 Issue。</div>
+                  <div class="card-soft" style="padding: 10px"><b>失败处理：</b>异常、规则不命中或类型不明时统一转人工处理。</div>
+                  <div class="card-soft" style="padding: 10px"><b>运行方式：</b>内置规则与确定性能力即可运行，支持后续接入远端大模型。</div>
                 </div>
-                <div v-if="config.framework?.orchestration" class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>{{ config.framework.orchestration }}</div>
+                <div class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>主 Agent 负责规划与汇总，4 个子 Agent 按阶段协作，自动按类型路由并支持人工确认。</div>
                 <div class="card-soft" style="margin-top: 12px; padding: 12px">
-                  <div class="tag-row" style="margin-bottom: 8px"><b style="font-size: 12.5px">主 Agent × 子 Agent 编排流程</b><span class="badge badge-teal">DAG 并行</span></div>
+                  <div class="tag-row" style="margin-bottom: 8px"><b style="font-size: 12.5px">主 Agent × 子 Agent 编排流程</b><span class="badge badge-teal">并行协作</span></div>
                   <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" compact />
                 </div>
               </div>
 
               <div v-if="config.framework">
-                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化输入 → 确定性 Skill / 可选 LLM brain → 契约校验 → 失败转人工</p></div></div>
+                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 分工（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">主 Agent 统一分派任务，4 个子 Agent 分别负责一项能力并输出结构化结论；异常自动转人工</p></div></div>
                 <div class="grid-2">
                   <div v-for="a in config.framework.agents" :key="a.key" class="card-soft" style="padding: 14px">
                     <div style="display: flex; justify-content: space-between; gap: 8px">
@@ -80,9 +79,9 @@
               </div>
 
               <div v-if="config.framework">
-                <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">Skill 清单（3 个底座 + 4 个工具包）</h3>
+                <h3 class="section-title" style="font-size: 15px; margin-bottom: 8px">能力清单（3 项编排能力 + 4 项子 Agent 能力）</h3>
                 <el-table :data="config.framework.skills" size="small">
-                  <el-table-column prop="name" label="Skill" min-width="130" />
+                  <el-table-column prop="name" label="能力" min-width="130" />
                   <el-table-column label="Owner" width="80"><template #default="{ row }"><span class="badge" :class="ownerBadge(row.owner)">{{ row.owner }}</span></template></el-table-column>
                   <el-table-column prop="type" label="类型" width="110" />
                   <el-table-column label="数据表" min-width="190"><template #default="{ row }"><span v-if="row.data_assets?.length" class="mono" style="font-size: 11px">{{ row.data_assets.join('、') }}</span><span v-else style="color: var(--muted)">—</span></template></el-table-column>
@@ -152,7 +151,7 @@
               <div class="section-head">
                 <div>
                   <h3 class="section-title" style="font-size: 15px">证据核查规则与追问模板</h3>
-                  <p class="section-sub">P4 · check_evidence 数据表：字段缺失项、追问模板与匹配正则（只读）</p>
+                  <p class="section-sub">证据核查数据表：字段缺失项、追问模板与匹配正则（只读）</p>
                 </div>
                 <span class="badge badge-amber">{{ evidenceRows.length }} 个证据字段</span>
               </div>
@@ -171,7 +170,7 @@
       </div>
 
       <div class="card" style="padding: 14px; margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.7">
-        <b style="color: var(--ink)">数据所有权：</b>P1 维护安全信号词与白名单；P3 维护主 Agent 汇总模板与裁决规则；P4 维护分类规则、证据规则、标签 / 模块 / 负责人表与回复模板；P2 负责前端展示与后端接口完善。页面只读，任何修改都需要走变更申请与 Owner 评审。
+        <b style="color: var(--ink)">数据所有权：</b>安全信号词与白名单、主 Agent 汇总模板、分类与证据规则、标签 / 模块 / 负责人表及回复模板分别由对应维护者管理；页面只读，任何修改都需要走变更申请与评审。
       </div>
 
       <div v-if="requests.length" class="card" style="padding: 16px; margin-top: 16px">
@@ -259,7 +258,7 @@ const changeTargets: ChangeTarget[] = [
   { value: 'typeRules', label: '类型识别规则', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '分类规则与兜底策略调整。' },
   { value: 'replyTemplates', label: '回复与追问模板', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '回复 / 追问模板文案调整（不得包含承诺词）。' },
   { value: 'routeTable', label: '路由表 / 安全信号词', owner: 'P1', ownerRole: '编排 / 安全', hint: '路由链路、优先级与安全预检规则变更，需安全复核。' },
-  { value: 'harness', label: 'Harness 框架 / 组件', owner: 'P1', ownerRole: '编排 / 安全', hint: 'IAH v1 Loop、核心组件与 Skill 白名单变更。' },
+  { value: 'harness', label: '编排框架 / 组件', owner: 'P1', ownerRole: '编排 / 安全', hint: '编排流程、核心组件与能力白名单变更。' },
   { value: 'mainAgent', label: '主 Agent 模板 / 裁决规则', owner: 'P3', ownerRole: '主 Agent', hint: '主 Agent 汇总模板与冲突裁决规则变更。' },
 ]
 
@@ -286,6 +285,34 @@ const evidenceRows = computed(() => {
   }))
 })
 const evidencePatternJson = computed(() => JSON.stringify(config.value?.evidenceRules?.patterns || {}, null, 2))
+
+const LOOP_LABELS: Record<string, string> = {
+  context_isolation: '上下文隔离',
+  pre_skill: '前置规则',
+  skill_or_brain_call: '能力调用',
+  post_guardrail: '输出护栏',
+  contract_validation: '契约校验',
+  audit: '审计记录',
+}
+function loopLabel(step: string) {
+  return LOOP_LABELS[step] || step
+}
+
+const COMPONENT_LABELS: Record<string, string> = {
+  'Context Manager': '上下文管理',
+  'Model Gateway': '模型接入',
+  'Skill Registry': '能力注册',
+  'Loop Controller': '流程控制',
+  'Guardrails': '安全护栏',
+  'Contract Validator': '契约校验',
+  'State & Memory': '状态存储',
+  'Observability': '运行观测',
+  'Human-in-the-loop': '人工确认',
+  'Evaluator': '评测回归',
+}
+function componentLabel(name: string) {
+  return COMPONENT_LABELS[name] || name
+}
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange' }[owner] || 'badge-gray'

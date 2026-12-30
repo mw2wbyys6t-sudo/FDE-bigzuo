@@ -2,9 +2,9 @@
   <div>
     <div class="page-head">
       <div>
-        <div class="eyebrow">Overview · GitHub Repo · Orchestrator</div>
+        <div class="eyebrow">Overview · 分诊工作台</div>
         <h1 class="page-title font-display">分诊总览</h1>
-        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；主 Agent 与 4 个子 Agent 按编排流程给出建议，所有结论都等待人工确认。</p>
+        <p class="page-sub">接入真实 GitHub 仓库，同步真实 Issue；主 Agent 与 4 个子 Agent 协作给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -14,14 +14,6 @@
 
     <RepoConnect @changed="onRepoChanged" />
 
-    <el-alert v-if="stats?.llm?.mode === 'api' && !stats.llm.configured" type="info" :closable="false" show-icon style="margin-bottom: 16px">
-      <template #title>远端模型参数未配置（当前仍为本地 Skill）</template>
-      <div style="font-size: 12px; line-height: 1.7">
-        当前 tty 阶段运行路径为本地确定性 Skill，<b>无需 API Key 即可分诊</b>。远端模型参数留待最终 LLM 接入后使用：本地 <code>.env</code> 可设置 <code>LLM_BASE_URL</code>、<code>LLM_API_KEY</code>、<code>LLM_MODEL</code>。
-      </div>
-    </el-alert>
-    <el-alert v-if="stats?.llm?.mode === 'mock'" type="info" :closable="false" show-icon style="margin-bottom: 16px"
-      title="当前为本地 Skill 模式（确定性 Skill / 规则，无需 API Key）；最终 LLM 由负责人接入后切换为远端模型。" />
     <el-alert v-if="(stats?.counts.security || 0) > 0" type="error" :closable="false" show-icon style="margin-bottom: 16px">
       <template #title>有 {{ stats!.counts.security }} 个安全 Issue 已优先升级至 P0</template>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
@@ -52,9 +44,9 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">主 Agent × 子 Agent 编排流程</h2>
-            <p class="section-sub">主 Agent 委托规划 → 编排调度器按路由 DAG 调度子 Agent → 主 Agent 汇总裁决；每个子 Agent 只调用 1 个确定性 Skill</p>
+            <p class="section-sub">主 Agent 负责规划与汇总，4 个子 Agent 按阶段并行协作，最终给出可人工确认的分诊建议</p>
           </div>
-          <span class="badge badge-teal">Orchestrator v1 · DAG 并行</span>
+          <span class="badge badge-teal">智能编排 · 并行协作</span>
         </div>
         <OrchestrationFlow :stages="ORCHESTRATION_OVERVIEW_STAGES" />
         <div class="tag-row" style="margin-top: 12px; gap: 8px; align-items: stretch">
@@ -64,7 +56,7 @@
           </div>
         </div>
         <div style="margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.65">
-          编排元数据（阶段、并行分组、已执行 / 跳过 Agent、串行 / 关键路径耗时）在分诊详情与运行轨迹详情中逐条展示；治理红线不变：不自动关闭 Issue、不替维护者承诺、写回必须人工确认、安全类不生成公开回复草稿。
+          每次分诊的编排阶段都会在分诊详情与运行轨迹中完整记录，便于追溯；治理红线不变：不自动关闭 Issue、不替维护者承诺、写回必须人工确认、安全类不生成公开回复草稿。
         </div>
       </div>
 
@@ -133,8 +125,8 @@
         <div class="card" style="padding: 18px">
           <div class="section-head">
             <div>
-              <h2 class="section-title">Agent 健康状态</h2>
-              <p class="section-sub">{{ stats.llm?.mode === 'mock' ? '本地 Skill 模式' : stats.llm?.configured ? '远端模型已配置（待接入）' : '本地 Skill 模式（API 尚未配置）' }}</p>
+              <h2 class="section-title">Agent 运行状态</h2>
+              <p class="section-sub">各 Agent 最近运行情况与平均处理耗时</p>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 4px">
@@ -144,12 +136,11 @@
                 <div style="font-size: 12.5px; font-weight: 500">{{ a.name }}</div>
                 <div style="font-size: 11px; color: var(--muted)">{{ a.runs > 0 ? `${a.runs} 次运行 · 平均 ${a.avgMs} ms` : '尚未运行' }}</div>
               </div>
-              <span class="badge" :class="ownerBadge(a.owner)">{{ a.owner }}</span>
             </div>
           </div>
           <div v-if="stats.agentHealth.some(a => a.avgMs > 0)" style="margin-top: 10px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-2); padding: 8px">
             <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px 2px">
-              <span>各 Agent 平均耗时（ms）</span><span>当前为本地 Skill 耗时；最终 LLM 接入后计入模型耗时</span>
+              <span>各 Agent 平均处理耗时（ms）</span><span>最近运行统计</span>
             </div>
             <div ref="barRef" class="chart-box small"></div>
           </div>
@@ -184,7 +175,7 @@
             <div style="min-width: 0; flex: 1">
               <div style="font-size: 12.5px; truncate">#{{ item.issueNumber }} · {{ item.agentTitle }}</div>
               <div style="font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-top: 2px">
-                <span class="badge" :class="ownerBadge(item.owner)">{{ item.owner }}</span>{{ formatDateTime(item.timestamp) }}
+                <span>{{ formatDateTime(item.timestamp) }}</span>
               </div>
             </div>
           </div>
@@ -231,10 +222,6 @@ const metrics = computed(() => {
     { label: '平均分诊耗时', value: `${stats.value.avgTriageMs} ms`, hint: `已确认 ${c.approved} 条 · 累计 ${c.total} 条`, icon: 'Timer', bg: 'var(--green-soft)', color: 'var(--green)', border: '#c4e2d3' },
   ]
 })
-
-function ownerBadge(owner: string) {
-  return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange' }[owner] || 'badge-gray'
-}
 
 function renderCharts() {
   if (!stats.value) return
