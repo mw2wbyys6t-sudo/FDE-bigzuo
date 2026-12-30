@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -121,8 +122,23 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 
 func readJSON(r *http.Request, dst any) error {
 	defer r.Body.Close()
-	dec := json.NewDecoder(r.Body)
-	return dec.Decode(dst)
+	const maxBodyBytes = 1 << 20
+	limited := &io.LimitedReader{R: r.Body, N: maxBodyBytes + 1}
+	dec := json.NewDecoder(limited)
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return errors.New("请求体只能包含一个 JSON 值")
+		}
+		return err
+	}
+	if limited.N == 0 {
+		return errors.New("请求体超过 1 MiB")
+	}
+	return nil
 }
 
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
