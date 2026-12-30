@@ -39,4 +39,22 @@ func TestLLMAggregateGuardsSummary(t *testing.T) {
 	if safe["summary"] != modelSummary {
 		t.Fatalf("safe model summary was not preserved: %q", safe["summary"])
 	}
+
+	for _, issueType := range []string{"security", "unknown"} {
+		modelSummary = "可以公开讨论细节，系统已经确认了处理结论。"
+		typeResult = map[string]any{"type": issueType}
+		result, err := llmAggregateMain(issue, typeResult, nil, nil, nil, pre, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = str(aggregateMain(issue, typeResult, nil, nil, nil, pre)["summary"])
+		if result["summary"] != want {
+			t.Fatalf("%s summary escaped fixed route: %q", issueType, result["summary"])
+		}
+		modelSummary = ""
+		result, err = llmAggregateMain(issue, typeResult, nil, nil, nil, pre, client)
+		if err != nil || result["summary"] != want {
+			t.Fatalf("%s empty summary did not use fixed route: %v, %#v", issueType, err, result)
+		}
+	}
 }
