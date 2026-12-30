@@ -27,10 +27,6 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 	if !c.settings.Configured() {
 		return nil, nil, fmt.Errorf("%w: 未配置远端大模型 API：请在本地 .env 中填写任一厂商 Key（LLM_DEEPSEEK_API_KEY / LLM_QWEN_API_KEY / LLM_ARK_API_KEY / LLM_OPENAI_API_KEY / LLM_CUSTOM_API_KEY），或设置通用 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL；系统不会在本地加载模型，也不会静默改用规则替身", ErrNotConfigured)
 	}
-	url := c.settings.BaseURL
-	if !strings.HasSuffix(url, "/chat/completions") {
-		url += "/chat/completions"
-	}
 	payload := map[string]any{
 		"model":       c.settings.Model,
 		"temperature": c.settings.Temperature,
@@ -43,12 +39,22 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 		},
 	}
 	client := &http.Client{Timeout: time.Duration(c.settings.TimeoutSecond) * time.Second}
-	jsonMode := true
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
 		started := time.Now()
-		bodyBytes, _ := json.Marshal(payload)
-		req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(bodyBytes))
+		bodyBytes, err := json.Marshal(payload)
+		if err != nil {
+			return nil, nil, errors.New("无法构造模型请求，请检查生成参数")
+		}
+		req, err := http.NewRequest(http.MethodPost, c.settings.BaseURL, bytes.NewReader(bodyBytes))
+		if err != nil || req.URL.Hostname() == "" || (req.URL.Scheme != "https" && req.URL.Scheme != "http") {
+			return nil, nil, errors.New("模型服务地址无效，请检查后端配置的 Base URL")
+		}
+		path := strings.TrimRight(req.URL.Path, "/")
+		if !strings.HasSuffix(path, "/chat/completions") {
+			path += "/chat/completions"
+		}
+		req.URL.Path = path
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Authorization", "Bearer "+c.settings.APIKey)
 		resp, err := client.Do(req)
@@ -60,15 +66,14 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 			}
 			return nil, nil, lastErr
 		}
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody, readErr := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
-		if resp.StatusCode == http.StatusBadRequest && jsonMode && strings.Contains(strings.ToLower(string(respBody)), "response_format") {
-			jsonMode = false
+		if resp.StatusCode == http.StatusBadRequest && attempt == 0 && strings.Contains(strings.ToLower(string(respBody)), "response_format") {
 			delete(payload, "response_format")
 			continue
 		}
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-			return nil, nil, errors.New("远端大模型鉴权失败，请检查 .env 中的 LLM_API_KEY")
+			return nil, nil, errors.New("远端大模型鉴权失败，请检查后端为当前服务商配置的 API Key")
 		}
 		if resp.StatusCode == http.StatusNotFound {
 			return nil, nil, errors.New("远端大模型端点不存在，请检查 LLM_BASE_URL 与 LLM_MODEL")
@@ -81,12 +86,12 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 			}
 			return nil, nil, lastErr
 		}
-		if resp.StatusCode >= 400 {
-			detail := string(respBody)
-			if len(detail) > 200 {
-				detail = detail[:200]
-			}
-			return nil, nil, fmt.Errorf("远端大模型返回错误（HTTP %d）：%s", resp.StatusCode, detail)
+		// 调用错误会进入分诊结果和运行轨迹。网关响应正文可能回显请求内容。
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, nil, fmt.Errorf("远端大模型请求失败（HTTP %d），请检查模型及请求参数", resp.StatusCode)
+		}
+		if readErr != nil {
+			return nil, nil, errors.New("未能完整读取远端大模型响应")
 		}
 		var parsed map[string]any
 		if err := json.Unmarshal(respBody, &parsed); err != nil {
