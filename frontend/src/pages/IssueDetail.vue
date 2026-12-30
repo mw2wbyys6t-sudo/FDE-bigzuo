@@ -20,6 +20,16 @@
         </div>
         <div class="page-actions">
           <el-button v-if="issue.github?.htmlUrl || issue.githubUrl" @click="openGithub"><el-icon><Link /></el-icon>在 {{ providerName }} 查看</el-button>
+          <el-dropdown v-if="triage" trigger="click" @command="handleReport">
+            <el-button :loading="exporting"><el-icon><Download /></el-icon>导出报告</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="pdf"><el-icon><Document /></el-icon>下载 PDF 报告</el-dropdown-item>
+                <el-dropdown-item command="md"><el-icon><Document /></el-icon>下载 Markdown 报告</el-dropdown-item>
+                <el-dropdown-item command="json"><el-icon><Document /></el-icon>下载 JSON 数据</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-button :disabled="!!busy" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
           <el-button :disabled="!!busy" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
           <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
@@ -265,12 +275,37 @@
                   </div>
                 </template>
                 <div class="card-soft" style="padding: 10px; font-size: 11px; line-height: 1.65; color: var(--muted)">
-                  <b style="color: var(--ink)">治理红线：</b>未确认前不会写回；不自动关闭 Issue；不替维护者承诺；回复草稿默认需人工复核。
+                  <b style="color: var(--ink)">治理红线：</b>未确认前不会写回；分诊流程不自动关闭 Issue（仅人工维护操作可关闭）；不替维护者承诺；回复草稿默认需人工复核。
                 </div>
               </template>
 
               <el-button v-if="issue.traceId" style="width: 100%" @click="$router.push(`/traces/${issue.traceId}`)">查看完整审计轨迹 →</el-button>
             </div>
+          </div>
+
+          <div class="card" style="padding: 16px; margin-top: 14px">
+            <div class="section-head" style="margin-bottom: 10px">
+              <div>
+                <h2 class="section-title" style="font-size: 15px">仓库维护操作</h2>
+                <p class="section-sub">直接处理真实 Issue：追加评论、关闭或重新打开</p>
+              </div>
+            </div>
+            <div v-if="!repoState.status?.connected" class="notice warn" style="font-size: 11.5px">
+              请先接入真实代码托管仓库后再执行 Issue 操作。
+            </div>
+            <div v-else class="repo-ops">
+              <el-button :loading="repoActionBusy === 'comment'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="commentIssue">
+                <el-icon><ChatDotRound /></el-icon>追加评论
+              </el-button>
+              <el-button v-if="issue.github?.state !== 'closed'" type="danger" plain :loading="repoActionBusy === 'close'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="closeIssue">
+                <el-icon><CircleClose /></el-icon>关闭 Issue
+              </el-button>
+              <el-button v-else :loading="repoActionBusy === 'reopen'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="reopenIssue">
+                <el-icon><RefreshLeft /></el-icon>重新打开 Issue
+              </el-button>
+            </div>
+            <div v-if="repoState.status?.connected && !repoState.status?.hasToken" class="repo-op-hint">当前令牌为只读，请重新授权或填写可写令牌后再执行维护操作。</div>
+            <div v-if="repoState.status?.connected" class="repo-op-hint">所有操作会真实调用 {{ providerName }} API 并写入审计记录；安全类 Issue 请通过私有通道谨慎处置。</div>
           </div>
         </aside>
       </div>
@@ -287,12 +322,16 @@ import { MAIN_AGENT_ICON, SUB_AGENT_ICON, agentLabel, displayAgentText } from '.
 import AgentLiveStage from '../components/AgentLiveStage.vue'
 import { buildLiveRun } from '../agentRuns'
 import { loadRepoStatus, repoState } from '../repo'
-import type { DelegationTicket, Issue, TriageFull } from '../types'
+import { downloadJsonReport, downloadMarkdownReport, downloadPdfReport } from '../report'
+import type { DelegationTicket, Issue, TraceFull, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
 
 const route = useRoute()
 const issue = ref<Issue | null>(null)
 const triage = ref<TriageFull | null>(null)
+const trace = ref<TraceFull | null>(null)
+const exporting = ref(false)
+const repoActionBusy = ref<'' | 'comment' | 'close' | 'reopen'>('')
 const loading = ref(true)
 const error = ref('')
 const busy = ref<'' | 'triage' | 'approve' | 'reject'>('')
@@ -361,6 +400,7 @@ async function load() {
     notice.value = null
     issue.value = data.issue
     triage.value = data.triage
+    trace.value = (data as { trace?: TraceFull | null }).trace || null
     selected.value = []
   } catch (e) {
     if (version !== loadVersion) return
@@ -369,6 +409,78 @@ async function load() {
     if (version === loadVersion) loading.value = false
   }
 }
+
+async function handleReport(command: string) {
+  if (!issue.value || !triage.value || exporting.value) return
+  exporting.value = true
+  notice.value = null
+  try {
+    if (command === 'md') downloadMarkdownReport(issue.value, triage.value, trace.value)
+    else if (command === 'json') downloadJsonReport(issue.value, triage.value, trace.value)
+    else await downloadPdfReport(issue.value, triage.value, trace.value)
+    notice.value = { type: 'success', text: command === 'pdf' ? 'PDF 报告已开始下载。' : command === 'md' ? 'Markdown 报告已开始下载。' : 'JSON 数据已开始下载。' }
+  } catch (e) {
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '报告导出失败' }
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function commentIssue() {
+  if (!issue.value || repoActionBusy.value) return
+  try {
+    const { value } = await ElMessageBox.prompt(`在 ${providerName.value} #${issue.value.number} 上追加评论`, '人工确认：追加评论', {
+      confirmButtonText: '发布评论',
+      cancelButtonText: '取消',
+      inputType: 'textarea',
+      inputPlaceholder: '输入评论内容（1–4000 字）',
+      inputValidator: (v: string) => {
+        const text = String(v || '').trim()
+        if (text.length < 1) return '请输入评论内容'
+        if (text.length > 4000) return '评论最多 4000 字'
+        return true
+      },
+    })
+    repoActionBusy.value = 'comment'
+    notice.value = null
+    const res = await api.issueAction(issue.value.id, { action: 'comment', body: value })
+    notice.value = { type: 'success', text: res.message }
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '追加评论失败' }
+  } finally {
+    repoActionBusy.value = ''
+  }
+}
+
+async function setIssueState(action: 'close' | 'reopen') {
+  if (!issue.value || repoActionBusy.value) return
+  const isClose = action === 'close'
+  const securityTip = isClose && triage.value?.security?.is_security ? '当前为安全类 Issue：请确认已按私有漏洞报告 / 安全负责人流程处理，再人工关闭。' : ''
+  try {
+    await ElMessageBox.confirm(
+      `即将以维护者身份${isClose ? '关闭' : '重新打开'} ${providerName.value} 仓库 ${repoState.status?.fullName || ''} 的 Issue #${issue.value.number}「${issue.value.title}」。${securityTip}`,
+      `人工确认：${isClose ? '关闭' : '重新打开'} Issue`,
+      { confirmButtonText: isClose ? '确认关闭' : '确认重新打开', cancelButtonText: '取消', type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  repoActionBusy.value = action
+  notice.value = null
+  try {
+    const res = await api.issueAction(issue.value.id, { action })
+    issue.value = res.issue
+    notice.value = { type: 'success', text: res.message }
+  } catch (e) {
+    notice.value = { type: 'error', text: e instanceof Error ? e.message : '操作失败' }
+  } finally {
+    repoActionBusy.value = ''
+  }
+}
+
+function closeIssue() { void setIssueState('close') }
+function reopenIssue() { void setIssueState('reopen') }
 
 function toggleAction(action: string) {
   selected.value = selected.value.includes(action) ? selected.value.filter((a) => a !== action) : [...selected.value, action]
@@ -383,6 +495,7 @@ async function runTriage() {
     note.value = ''
     issue.value = data.issue
     triage.value = data.triage
+    trace.value = data.trace || null
     selected.value = []
     notice.value = { type: 'success', text: '已完成分诊：Yuyi 与 4 个 dak 的结果已更新，等待人工确认。' }
   } catch (e) {

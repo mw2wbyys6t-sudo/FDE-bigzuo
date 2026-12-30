@@ -177,6 +177,7 @@ export interface TriageSummary {
   approval: ApprovalInfo | null
   agentResults?: AgentResult[]
   labelResult?: LabelResult
+  llm?: { enabled?: boolean; provider?: string; provider_name?: string; model?: string; calls?: number; failures?: string[] }
 }
 
 export interface TriageFull extends TriageSummary {
@@ -241,7 +242,28 @@ export interface RepoStatus {
   labelCount: number
   assigneeCount: number
   issueCount: number
+  pullCount?: number
   imported?: number
+}
+
+export interface RepoPull {
+  id: string
+  provider: string
+  providerName: string
+  number: number
+  externalNumber?: string
+  title: string
+  body: string
+  author: string
+  repo: string
+  state: string
+  draft: boolean
+  labels: string[]
+  htmlUrl: string
+  sourceBranch: string
+  targetBranch: string
+  updatedAt: string
+  createdAt: string
 }
 
 export interface PlatformAccount {
@@ -374,6 +396,7 @@ export interface TraceFull {
   eventCount: number
   mode?: string
   model?: string
+  llm?: { enabled?: boolean; provider?: string; provider_name?: string; model?: string; calls?: number; failures?: string[] }
   events: TraceEvent[]
   audit: AuditItem[]
   orchestration?: OrchestrationInfo

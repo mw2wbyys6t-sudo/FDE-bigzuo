@@ -599,3 +599,188 @@ export function publicPlatform(session) {
     },
   }
 }
+
+function repoProjectRef(repoConfig) {
+  const providerKey = repoConfig.provider || 'github'
+  if (providerKey === 'gitlab') {
+    return repoConfig.repoId || encodeURIComponent(repoConfig.fullName || `${repoConfig.owner}/${repoConfig.repo}`)
+  }
+  return `${encodeURIComponent(repoConfig.owner)}/${encodeURIComponent(repoConfig.repo)}`
+}
+
+export async function fetchRepoPulls(providerKey, target, token) {
+  const provider = getProvider(providerKey)
+  const owner = target.owner || ''
+  const repo = target.repo || ''
+  const fullName = target.fullName || (owner && repo ? `${owner}/${repo}` : '')
+  const repoId = target.repoId ? String(target.repoId) : ''
+  const pulls = []
+  if (providerKey === 'github') {
+    for (let page = 1; page <= 3; page++) {
+      const items = await platformRequest(providerKey, `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=open&per_page=100&page=${page}&sort=updated&direction=desc`, token)
+      if (!Array.isArray(items) || items.length === 0) break
+      for (const item of items) {
+        pulls.push({
+          id: `PR-${item.number}`,
+          provider: providerKey,
+          providerName: provider.name,
+          number: item.number,
+          externalNumber: String(item.number),
+          title: item.title || '',
+          body: item.body || '',
+          author: item.user?.login || 'unknown',
+          repo: fullName,
+          state: item.state === 'closed' ? 'closed' : 'open',
+          draft: Boolean(item.draft),
+          labels: namesOf(item.labels),
+          htmlUrl: item.html_url || `https://github.com/${fullName}/pull/${item.number}`,
+          sourceBranch: item.head?.ref || '',
+          targetBranch: item.base?.ref || '',
+          updatedAt: item.updated_at || item.created_at || '',
+          createdAt: item.created_at || '',
+        })
+      }
+      if (items.length < 100) break
+    }
+  } else if (providerKey === 'gitlab') {
+    const ref = repoId || encodeURIComponent(fullName)
+    for (let page = 1; page <= 3; page++) {
+      const items = await platformRequest(providerKey, `/projects/${ref}/merge_requests?state=opened&per_page=100&page=${page}&order_by=updated_at&sort=desc`, token)
+      if (!Array.isArray(items) || items.length === 0) break
+      for (const item of items) {
+        pulls.push({
+          id: `PR-${item.iid ?? item.id}`,
+          provider: providerKey,
+          providerName: provider.name,
+          number: item.iid ?? item.id,
+          externalNumber: String(item.iid ?? item.id),
+          title: item.title || '',
+          body: item.description || '',
+          author: item.author?.username || 'unknown',
+          repo: fullName,
+          state: item.state === 'closed' ? 'closed' : item.state === 'merged' ? 'merged' : 'open',
+          draft: Boolean(item.draft || item.work_in_progress),
+          labels: namesOf(item.labels),
+          htmlUrl: item.web_url || `https://gitlab.com/${fullName}/-/merge_requests/${item.iid}`,
+          sourceBranch: item.source_branch || '',
+          targetBranch: item.target_branch || '',
+          updatedAt: item.updated_at || item.created_at || '',
+          createdAt: item.created_at || '',
+        })
+      }
+      if (items.length < 100) break
+    }
+  } else if (providerKey === 'gitee') {
+    for (let page = 1; page <= 3; page++) {
+      const items = await platformRequest(providerKey, `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pulls?state=open&per_page=100&page=${page}&sort=updated&direction=desc`, token)
+      if (!Array.isArray(items) || items.length === 0) break
+      items.forEach((item) => {
+        const ext = String(item.number ?? item.id ?? pulls.length + 1)
+        const numeric = typeof item.number === 'number' && Number.isFinite(item.number) ? item.number : pulls.length + 1
+        pulls.push({
+          id: `PR-${numeric}`,
+          provider: providerKey,
+          providerName: provider.name,
+          number: numeric,
+          externalNumber: ext,
+          title: item.title || '',
+          body: item.body || '',
+          author: item.user?.login || 'unknown',
+          repo: fullName,
+          state: item.state === 'closed' ? 'closed' : item.state === 'merged' ? 'merged' : 'open',
+          draft: Boolean(item.draft),
+          labels: namesOf(item.labels),
+          htmlUrl: item.html_url || `https://gitee.com/${fullName}/pulls/${ext}`,
+          sourceBranch: item.head?.ref || item.head?.label || '',
+          targetBranch: item.base?.ref || item.base?.label || '',
+          updatedAt: item.updated_at || item.created_at || '',
+          createdAt: item.created_at || '',
+        })
+      })
+      if (items.length < 100) break
+    }
+  }
+  return pulls
+}
+
+export async function performIssueAction(providerKey, repoConfig, issue, action, payload = {}) {
+  const provider = getProvider(providerKey)
+  const token = repoConfig.token
+  if (!token) throw new Error(`未配置 ${provider.name} 令牌，无法执行仓库操作`)
+  const number = encodeURIComponent(String(issue.externalNumber || issue.number))
+  let htmlUrl = issue.github?.htmlUrl || ''
+  if (providerKey === 'github') {
+    const base = `/repos/${repoProjectRef(repoConfig)}/issues/${number}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${base}/comments`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, base, token, { method: 'PATCH', body: { state: action === 'close' ? 'closed' : 'open' } })
+    } else throw new Error('不支持的 Issue 操作')
+  } else if (providerKey === 'gitlab') {
+    const base = `/projects/${repoProjectRef(repoConfig)}/issues/${number}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${base}/notes`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, base, token, { method: 'PUT', body: { state_event: action === 'close' ? 'close' : 'reopen' } })
+    } else throw new Error('不支持的 Issue 操作')
+  } else {
+    const base = `/repos/${repoProjectRef(repoConfig)}/issues/${number}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${base}/comments`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, base, token, { method: 'PATCH', body: { state: action === 'close' ? 'closed' : 'open' } })
+    } else throw new Error('不支持的 Issue 操作')
+  }
+  try {
+    if (providerKey === 'gitlab') {
+      const latest = await platformRequest(providerKey, `/projects/${repoProjectRef(repoConfig)}/issues/${number}`, token)
+      htmlUrl = latest?.web_url || htmlUrl
+    } else {
+      const latest = await platformRequest(providerKey, `/repos/${repoProjectRef(repoConfig)}/issues/${number}`, token)
+      htmlUrl = latest?.html_url || htmlUrl
+    }
+  } catch { /* 读取最新链接失败不阻断操作 */ }
+  return { action, htmlUrl, state: action === 'close' ? 'closed' : action === 'reopen' ? 'open' : (issue.github?.state || 'open') }
+}
+
+export async function performPullAction(providerKey, repoConfig, pull, action, payload = {}) {
+  const provider = getProvider(providerKey)
+  const token = repoConfig.token
+  if (!token) throw new Error(`未配置 ${provider.name} 令牌，无法执行 PR 操作`)
+  const number = encodeURIComponent(String(pull.externalNumber || pull.number))
+  let htmlUrl = pull.htmlUrl || ''
+  if (providerKey === 'github') {
+    const repoPath = `/repos/${repoProjectRef(repoConfig)}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${repoPath}/issues/${number}/comments`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, `${repoPath}/pulls/${number}`, token, { method: 'PATCH', body: { state: action === 'close' ? 'closed' : 'open' } })
+    } else if (action === 'merge') {
+      await platformRequest(providerKey, `${repoPath}/pulls/${number}/merge`, token, { method: 'PUT', body: { merge_method: payload.mergeMethod || 'merge' } })
+    } else throw new Error('不支持的 PR 操作')
+    try {
+      const latest = await platformRequest(providerKey, `${repoPath}/pulls/${number}`, token)
+      htmlUrl = latest?.html_url || htmlUrl
+    } catch { /* ignore */ }
+  } else if (providerKey === 'gitlab') {
+    const ref = repoProjectRef(repoConfig)
+    const base = `/projects/${ref}/merge_requests/${number}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${base}/notes`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, base, token, { method: 'PUT', body: { state_event: action === 'close' ? 'close' : 'reopen' } })
+    } else if (action === 'merge') {
+      await platformRequest(providerKey, `${base}/merge`, token, { method: 'PUT', body: {} })
+    } else throw new Error('不支持的 PR 操作')
+  } else {
+    const base = `/repos/${repoProjectRef(repoConfig)}/pulls/${number}`
+    if (action === 'comment') {
+      await platformRequest(providerKey, `${base}/comments`, token, { method: 'POST', body: { body: payload.body } })
+    } else if (action === 'close' || action === 'reopen') {
+      await platformRequest(providerKey, base, token, { method: 'PATCH', body: { state: action === 'close' ? 'closed' : 'open' } })
+    } else if (action === 'merge') {
+      await platformRequest(providerKey, `${base}/merge`, token, { method: 'PUT', body: {} })
+    } else throw new Error('不支持的 PR 操作')
+  }
+  return { action, htmlUrl, state: action === 'close' ? 'closed' : action === 'reopen' ? 'open' : action === 'merge' ? 'merged' : pull.state }
+}

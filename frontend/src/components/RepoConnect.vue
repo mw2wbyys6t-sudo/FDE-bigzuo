@@ -24,6 +24,7 @@
             <div class="repo-meta">
               <span>已同步 Issue <b>{{ repoState.status.issueCount }}</b></span>
               <span>开放 Issue / PR <b>{{ repoState.status.openIssues }}</b></span>
+              <span v-if="(repoState.status.pullCount ?? 0) > 0">已读取 PR <b>{{ repoState.status.pullCount }}</b></span>
               <span>Star <b>{{ repoState.status.stars }}</b></span>
               <span v-if="repoState.status.labelCount">仓库标签 <b>{{ repoState.status.labelCount }}</b></span>
               <span v-if="repoState.status.assigneeCount">可指派协作者 <b>{{ repoState.status.assigneeCount }}</b></span>

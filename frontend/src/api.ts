@@ -4,6 +4,7 @@ import type {
   LlmInfo,
   PlatformLink,
   PlatformRepo,
+  RepoPull,
   RepoStatus,
   SecurityResponse,
   StatsResponse,
@@ -247,6 +248,21 @@ export const api = {
     await detectMode()
     if (demoMode) return errDemo('断开仓库连接')
     return request<RepoStatus>('/repo/disconnect', { method: 'POST' })
+  },
+  async repoPulls() {
+    await detectMode()
+    if (demoMode) return { items: [] as RepoPull[], total: 0 }
+    return request<{ items: RepoPull[]; total: number }>('/repo/pulls')
+  },
+  async issueAction(id: string, payload: { action: 'comment' | 'close' | 'reopen'; body?: string }) {
+    await detectMode()
+    if (demoMode) return errDemo('执行仓库 Issue 操作')
+    return request<{ issue: Issue; message: string }>(`/repo/issues/${id}/action`, { method: 'POST', body: JSON.stringify(payload) }, 60000)
+  },
+  async pullAction(id: string, payload: { action: 'comment' | 'close' | 'reopen' | 'merge'; body?: string; mergeMethod?: string }) {
+    await detectMode()
+    if (demoMode) return errDemo('执行仓库 PR 操作')
+    return request<{ pull: RepoPull; message: string }>(`/repo/pulls/${id}/action`, { method: 'POST', body: JSON.stringify(payload) }, 60000)
   },
   async platformSession() {
     await detectMode()

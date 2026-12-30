@@ -3,11 +3,12 @@
 // 线上可作为 FunctionWeb 运行；本地可直接 `node server-node/server.mjs`。
 
 import http from 'node:http'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runTriage } from './triage.mjs'
-import { providerList, getProvider, fetchAccount, fetchUserRepos, fetchRepoSnapshot, writeBackIssue, publicPlatform } from './platforms.mjs'
+import { providerList, getProvider, fetchAccount, fetchUserRepos, fetchRepoSnapshot, fetchRepoPulls, writeBackIssue, performIssueAction, performPullAction, publicPlatform } from './platforms.mjs'
 import { llmInfo } from './llm.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -54,6 +55,7 @@ const state = {
   issues: new Map(),
   triages: new Map(),
   traces: new Map(),
+  pulls: new Map(),
   audit: [],
   config: seed.config || {},
   security: seed.security || {},
@@ -117,6 +119,10 @@ function shortId(prefix) {
   return `${prefix}_${Math.random().toString(16).slice(2, 10)}`
 }
 
+function randomToken() {
+  return crypto.randomBytes(32).toString('hex')
+}
+
 
 function repoStatusPayload() {
   return {
@@ -139,6 +145,7 @@ function repoStatusPayload() {
     labelCount: repoConfig.labels.length,
     assigneeCount: repoConfig.assignees.length,
     issueCount: state.issues.size,
+    pullCount: state.pulls.size,
   }
 }
 
@@ -229,7 +236,12 @@ async function syncRepository(target, options = {}) {
   repoConfig.assigneeIds = info.assigneeIds || {}
   repoConfig.lastSyncedAt = nowISO()
   if (options.token !== undefined) repoConfig.token = options.token
-  return { imported: fetched.length, total: nextIssues.size, status: repoStatusPayload() }
+  let pulls = []
+  try {
+    pulls = await fetchRepoPulls(providerKey, { owner: info.owner, repo: info.repo, fullName: info.fullName, repoId: info.repoId }, token)
+  } catch { /* PR 读取失败不阻断 Issue 同步 */ }
+  state.pulls = new Map(pulls.map((p) => [p.id, p]))
+  return { imported: fetched.length, total: nextIssues.size, pulls: pulls.length, status: repoStatusPayload() }
 }
 
 function mapLabelsForRepo(labels) {
@@ -491,6 +503,9 @@ function sendJson(res, status, payload) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
     'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
@@ -579,7 +594,7 @@ async function handleApi(req, res, url) {
     if (!username || !password) return sendJson(res, 400, { detail: '请输入用户名和密码' })
     const account = ACCOUNTS[username.toLowerCase()]
     if (!account || account.password !== password) return sendJson(res, 401, { detail: '用户名或密码不正确' })
-    const token = shortId('tok') + shortId('')
+    const token = randomToken()
     sessions.set(token, { user: account.user, expires: Date.now() + 24 * 3600 * 1000 })
     return sendJson(res, 200, { token, user: account.user, expiresIn: 86400 })
   }
@@ -591,7 +606,7 @@ async function handleApi(req, res, url) {
     if (!providerKey || !accessToken) return sendJson(res, 400, { detail: '请选择代码托管平台并填写访问令牌' })
     try {
       const account = await fetchAccount(providerKey, accessToken)
-      const sessionToken = shortId('tok') + shortId('')
+      const sessionToken = randomToken()
       const user = {
         username: `${account.provider}:${account.login}`,
         name: account.name || account.login,
@@ -747,10 +762,75 @@ async function handleApi(req, res, url) {
     repoConfig.assignees = []
     repoConfig.assigneeIds = {}
     state.issues = new Map()
+    state.pulls = new Map()
     state.triages.clear()
     state.traces.clear()
     state.audit = []
     return sendJson(res, 200, repoStatusPayload())
+  }
+  if (method === 'GET' && pathname === '/api/repo/pulls') {
+    const items = [...state.pulls.values()].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))
+    return sendJson(res, 200, { items, total: items.length })
+  }
+  const issueActionMatch = pathname.match(/^\/api\/repo\/issues\/([^/]+)\/action$/)
+  if (method === 'POST' && issueActionMatch) {
+    const issue = state.issues.get(decodeURIComponent(issueActionMatch[1]))
+    if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
+    if (issue.provider && repoConfig.provider && issue.provider !== repoConfig.provider) return sendJson(res, 400, { detail: '只能操作当前已连接仓库的 Issue' })
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const action = String(payload.action || '')
+    if (!['comment', 'close', 'reopen'].includes(action)) return sendJson(res, 400, { detail: '不支持的 Issue 操作' })
+    const body = String(payload.body || '').trim()
+    if (action === 'comment' && (body.length < 1 || body.length > 4000)) return sendJson(res, 400, { detail: '评论内容需为 1–4000 字' })
+    try {
+      const result = await performIssueAction(repoConfig.provider || 'github', repoConfig, issue, action, { body })
+      if (action === 'close' || action === 'reopen') {
+        issue.github = { ...(issue.github || {}), state: result.state, htmlUrl: result.htmlUrl || issue.github?.htmlUrl }
+      }
+      issue.updatedAt = nowISO()
+      saveAudit([{
+        id: shortId('aud'), traceId: issue.traceId || 'repo', triageId: issue.triageId || 'repo', issueId: issue.id, issueNumber: issue.number,
+        agent: 'human_repo_action', agentTitle: '人工仓库操作', owner: 'human', action, status: 'completed',
+        matchedRules: ['human_confirm=true', 'repo_action=true'], type: issue.triageId ? (state.triages.get(issue.triageId)?.type || '—') : '—',
+        evidence: '—', labels: [], ownerCandidate: user.username, timestamp: nowISO(), note: body || '', actions: [action],
+      }])
+      const labels = { close: '已关闭 Issue', reopen: '已重新打开 Issue', comment: '已追加评论' }
+      return sendJson(res, 200, { issue: serializeIssue(issue), message: `${repoConfig.providerName || '仓库'} #${issue.externalNumber || issue.number} ${labels[action]}` })
+    } catch (e) {
+      return sendJson(res, 502, { detail: `${repoConfig.providerName || '仓库'} 操作失败：${e instanceof Error ? e.message : '未知错误'}` })
+    }
+  }
+  const pullActionMatch = pathname.match(/^\/api\/repo\/pulls\/([^/]+)\/action$/)
+  if (method === 'POST' && pullActionMatch) {
+    const pull = state.pulls.get(decodeURIComponent(pullActionMatch[1]))
+    if (!pull) return sendJson(res, 404, { detail: 'PR 不存在或已刷新，请重新同步' })
+    if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
+    if (pull.provider !== repoConfig.provider) return sendJson(res, 400, { detail: '只能操作当前已连接仓库的 PR' })
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const action = String(payload.action || '')
+    if (!['comment', 'close', 'reopen', 'merge'].includes(action)) return sendJson(res, 400, { detail: '不支持的 PR 操作' })
+    const body = String(payload.body || '').trim()
+    if (action === 'comment' && (body.length < 1 || body.length > 4000)) return sendJson(res, 400, { detail: '评论内容需为 1–4000 字' })
+    const mergeMethod = String(payload.mergeMethod || 'merge')
+    if (action === 'merge' && !['merge', 'squash', 'rebase'].includes(mergeMethod)) return sendJson(res, 400, { detail: '不支持的合并方式' })
+    try {
+      const result = await performPullAction(repoConfig.provider || 'github', repoConfig, pull, action, { body, mergeMethod })
+      if (action === 'close' || action === 'reopen' || action === 'merge') pull.state = result.state
+      pull.updatedAt = nowISO()
+      saveAudit([{
+        id: shortId('aud'), traceId: 'pull', triageId: 'pull', issueId: pull.id, issueNumber: pull.number,
+        agent: 'human_repo_action', agentTitle: '人工 PR 操作', owner: 'human', action: `pr_${action}`, status: 'completed',
+        matchedRules: ['human_confirm=true', 'repo_action=true'], type: 'PR', evidence: '—', labels: [], ownerCandidate: user.username,
+        timestamp: nowISO(), note: body || '', actions: [action],
+      }])
+      const labels = { close: '已关闭 PR', reopen: '已重新打开 PR', comment: '已评论 PR', merge: '已合并 PR' }
+      return sendJson(res, 200, { pull, message: `${repoConfig.providerName || '仓库'} PR #${pull.externalNumber || pull.number} ${labels[action]}` })
+    } catch (e) {
+      return sendJson(res, 502, { detail: `${repoConfig.providerName || '仓库'} PR 操作失败：${e instanceof Error ? e.message : '未知错误'}` })
+    }
   }
   if (method === 'GET' && pathname === '/api/stats') return sendJson(res, 200, computeStats())
   if (method === 'GET' && pathname === '/api/issues') {
@@ -943,8 +1023,13 @@ const MIME = {
 function serveStatic(req, res, url) {
   const dir = publicDir()
   if (!dir) return sendJson(res, 200, { service: 'IssuePilot Node API', hint: '前端尚未构建：请在 frontend 运行 npm run build' })
-  let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
-  if (rel.includes('..')) return sendJson(res, 400, { detail: '非法路径' })
+  let rel = ''
+  try {
+    rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
+  } catch {
+    return sendJson(res, 400, { detail: '非法路径' })
+  }
+  if (rel.includes('..') || rel.startsWith('.')) return sendJson(res, 400, { detail: '非法路径' })
   let filePath = path.join(dir, path.normalize(rel || 'index.html'))
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) filePath = path.join(dir, 'index.html')
   if (path.relative(dir, filePath).startsWith('..')) filePath = path.join(dir, 'index.html')
@@ -952,6 +1037,8 @@ function serveStatic(req, res, url) {
   const content = fs.readFileSync(filePath)
   const headers = {
     'Content-Type': MIME[ext] || 'application/octet-stream',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
     'Access-Control-Allow-Origin': '*',
   }
   if (ext === '.html') headers['Cache-Control'] = 'no-cache'
@@ -977,7 +1064,8 @@ const server = http.createServer(async (req, res) => {
       serveStatic(req, res, url)
     }
   } catch (err) {
-    sendJson(res, 500, { detail: err?.message || '服务端异常' })
+    console.error('[issuepilot] request failed:', err instanceof Error ? err.message : String(err))
+    if (!res.headersSent) sendJson(res, 500, { detail: '服务端异常，请稍后重试' })
   }
 })
 

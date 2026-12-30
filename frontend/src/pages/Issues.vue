@@ -16,9 +16,19 @@
     </div>
 
     <el-alert v-if="actionError" type="error" show-icon :closable="true" style="margin-bottom: 14px" @close="actionError = ''">
-      <template #title>分诊未完成</template>{{ actionError }}
+      <template #title>操作未完成</template>{{ actionError }}
     </el-alert>
 
+    <div v-if="repoState.status?.connected" class="repo-view-tabs" role="tablist" aria-label="Issue 与 PR 视图">
+      <button type="button" class="repo-view-tab" :class="{ active: view === 'issues' }" role="tab" :aria-selected="view === 'issues'" @click="view = 'issues'">
+        <el-icon :size="14"><Tickets /></el-icon>Issues<span class="repo-view-count">{{ total }}</span>
+      </button>
+      <button type="button" class="repo-view-tab" :class="{ active: view === 'pulls' }" role="tab" :aria-selected="view === 'pulls'" @click="switchView('pulls')">
+        <el-icon :size="14"><Share /></el-icon>Pull Requests<span class="repo-view-count">{{ pulls.length }}</span>
+      </button>
+    </div>
+
+    <template v-if="view === 'issues'">
     <div class="card filter-bar-card">
       <div class="filter-row">
         <el-input v-model="q" size="large" placeholder="搜索标题、正文、编号或提交者…" clearable style="flex: 1; min-width: 240px" aria-label="搜索 Issue">
@@ -143,6 +153,60 @@
         />
       </div>
     </div>
+    </template>
+
+    <template v-else>
+      <div class="card" style="padding: 18px">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" style="font-size: 17px">Pull Requests</h2>
+            <p class="section-sub">来自当前仓库的 PR；评论、合并、关闭均需二次确认后真实调用 {{ repoState.status?.providerName || '平台' }} API</p>
+          </div>
+          <el-button :loading="pullsLoading" @click="loadPulls(true)"><el-icon><Refresh /></el-icon>刷新 PR</el-button>
+        </div>
+        <el-alert v-if="pullsError" :title="pullsError" type="error" show-icon :closable="false" style="margin-bottom: 12px" />
+        <div v-if="pullsLoading && pulls.length === 0" class="skeleton-list" aria-busy="true">
+          <div v-for="n in 3" :key="n" class="card skeleton-row" style="box-shadow: none">
+            <div class="sk sk-tile" />
+            <div class="sk-lines"><div class="sk sk-line w48" /><div class="sk sk-line w64" /></div>
+          </div>
+        </div>
+        <EmptyState
+          v-else-if="pulls.length === 0"
+          variant="issues"
+          title="当前没有开放的 Pull Request"
+          description="PR 会在同步仓库时一并读取；仓库有新 PR 时可点击右上角“刷新 PR”。"
+        >
+          <el-button type="primary" @click="loadPulls(true)"><el-icon><Refresh /></el-icon>刷新 PR</el-button>
+        </EmptyState>
+        <div v-else class="pr-list">
+          <div v-for="pr in pulls" :key="pr.id" class="pr-row">
+            <div class="pr-icon"><el-icon :size="17"><Share /></el-icon></div>
+            <div class="pr-main">
+              <div class="pr-title-row">
+                <a :href="pr.htmlUrl" target="_blank" rel="noopener noreferrer" class="pr-title">{{ pr.title }}</a>
+                <span class="badge" :class="pr.state === 'open' ? 'badge-green' : pr.state === 'merged' ? 'badge-violet' : 'badge-gray'">{{ pr.state === 'open' ? '开放中' : pr.state === 'merged' ? '已合并' : '已关闭' }}</span>
+                <span v-if="pr.draft" class="badge badge-gray">草稿</span>
+                <span class="mono" style="font-size: 11px; color: var(--muted)">#{{ pr.externalNumber || pr.number }}</span>
+              </div>
+              <div class="pr-meta">
+                <span>{{ pr.author }}</span><span>·</span>
+                <span class="mono">{{ pr.sourceBranch || '—' }} → {{ pr.targetBranch || '—' }}</span><span>·</span>
+                <span>{{ timeAgo(pr.updatedAt) }}</span>
+                <span v-for="lb in (pr.labels || []).slice(0, 3)" :key="lb" class="badge" :class="labelBadgeClass(lb)">{{ lb }}</span>
+              </div>
+            </div>
+            <div class="pr-actions">
+              <el-button size="small" :loading="prBusy === `${pr.id}:comment`" :disabled="!!prBusy" @click="commentPull(pr)">评论</el-button>
+              <el-button v-if="pr.state === 'open'" size="small" type="primary" :loading="prBusy === `${pr.id}:merge`" :disabled="!!prBusy || pr.draft" @click="actPull(pr, 'merge')">合并</el-button>
+              <el-button v-if="pr.state === 'open'" size="small" type="danger" plain :loading="prBusy === `${pr.id}:close`" :disabled="!!prBusy" @click="actPull(pr, 'close')">关闭</el-button>
+              <el-button v-else size="small" :loading="prBusy === `${pr.id}:reopen`" :disabled="!!prBusy" @click="actPull(pr, 'reopen')">重新打开</el-button>
+              <a :href="pr.htmlUrl" target="_blank" rel="noopener noreferrer" class="pr-link" title="在代码托管平台查看"><el-icon :size="14"><TopRight /></el-icon></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
 
     <el-dialog v-model="showNew" title="新建本地 Issue" width="560px">
       <p style="margin: 0 0 12px; font-size: 12px; color: var(--muted)">用于本地补充记录或验证分诊流程，不会写入真实代码托管仓库</p>
@@ -163,10 +227,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import EmptyState from '../components/EmptyState.vue'
 import { loadRepoStatus, repoState, syncRepo } from '../repo'
-import type { Issue } from '../types'
+import type { Issue, RepoPull } from '../types'
 import { labelBadgeClass, priorityBadge, statusLabel, timeAgo, TYPE_META } from '../utils'
 
 const router = useRouter()
@@ -189,6 +254,11 @@ const newBody = ref('')
 const newAuthor = ref('demo-user')
 const creating = ref(false)
 const formError = ref('')
+const view = ref<'issues' | 'pulls'>('issues')
+const pulls = ref<RepoPull[]>([])
+const pullsLoading = ref(false)
+const pullsError = ref('')
+const prBusy = ref('')
 
 const typeFilters = [
   { value: 'all', label: '全部' }, { value: 'security', label: '安全' }, { value: 'bug', label: '缺陷' },
@@ -301,9 +371,87 @@ async function syncFromGitHub() {
   actionError.value = ''
   try {
     await syncRepo()
-    await load()
+    await Promise.all([load(), loadPulls()])
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : '同步 Issues 失败'
+  }
+}
+
+function switchView(next: 'issues' | 'pulls') {
+  view.value = next
+  if (next === 'pulls' && pulls.value.length === 0) void loadPulls()
+}
+
+async function loadPulls(_refresh = false) {
+  if (!repoState.status?.connected) {
+    pulls.value = []
+    return
+  }
+  pullsLoading.value = true
+  pullsError.value = ''
+  try {
+    const data = await api.repoPulls()
+    pulls.value = data.items
+  } catch (e) {
+    pullsError.value = e instanceof Error ? e.message : '读取 PR 失败'
+  } finally {
+    pullsLoading.value = false
+  }
+}
+
+async function commentPull(pr: RepoPull) {
+  if (prBusy.value) return
+  try {
+    const { value } = await ElMessageBox.prompt(`在 ${pr.providerName} PR #${pr.externalNumber || pr.number} 上发布评论`, '评论 PR', {
+      confirmButtonText: '发布评论',
+      cancelButtonText: '取消',
+      inputType: 'textarea',
+      inputPlaceholder: '输入评论内容（1–4000 字）',
+      inputValidator: (v: string) => {
+        const text = String(v || '').trim()
+        if (text.length < 1) return '请输入评论内容'
+        if (text.length > 4000) return '评论最多 4000 字'
+        return true
+      },
+    })
+    prBusy.value = `${pr.id}:comment`
+    const res = await api.pullAction(pr.id, { action: 'comment', body: value })
+    ElMessage.success(res.message)
+  } catch (e) {
+    if (e === 'cancel' || e === 'close') return
+    actionError.value = e instanceof Error ? e.message : '评论 PR 失败'
+  } finally {
+    prBusy.value = ''
+  }
+}
+
+async function actPull(pr: RepoPull, action: 'close' | 'reopen' | 'merge') {
+  if (prBusy.value) return
+  const labels = { close: '关闭', reopen: '重新打开', merge: '合并' }
+  const tip = action === 'merge'
+    ? `确认合并 ${pr.providerName} PR #${pr.externalNumber || pr.number}「${pr.title}」吗？请确认 CI 与评审已通过。`
+    : action === 'close'
+      ? `确认关闭 ${pr.providerName} PR #${pr.externalNumber || pr.number}「${pr.title}」吗？`
+      : `确认重新打开 ${pr.providerName} PR #${pr.externalNumber || pr.number} 吗？`
+  try {
+    await ElMessageBox.confirm(tip, `人工确认：${labels[action]} PR`, {
+      confirmButtonText: `确认${labels[action]}`,
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  prBusy.value = `${pr.id}:${action}`
+  try {
+    const res = await api.pullAction(pr.id, { action })
+    const idx = pulls.value.findIndex((p) => p.id === pr.id)
+    if (idx >= 0) pulls.value[idx] = res.pull
+    ElMessage.success(res.message)
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'PR 操作失败'
+  } finally {
+    prBusy.value = ''
   }
 }
 
@@ -314,5 +462,34 @@ watch([q, type, status], () => {
 })
 onMounted(async () => {
   await Promise.all([loadRepoStatus().catch(() => null), load()])
+  if (repoState.status?.connected) void loadPulls()
 })
 </script>
+
+<style scoped>
+.repo-view-tabs { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface-2); }
+.repo-view-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; cursor: pointer; font-family: inherit;
+  font-size: 12.5px; font-weight: 600; color: var(--muted); transition: all .16s ease;
+}
+.repo-view-tab:hover { color: var(--ink); }
+.repo-view-tab.active { background: #fffefb; color: var(--green-deep); border-color: var(--line); box-shadow: 0 4px 10px -6px rgba(23, 36, 30, 0.28); }
+.repo-view-count { padding: 0 6px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 10px; font-weight: 700; line-height: 1.7; }
+.pr-list { display: flex; flex-direction: column; gap: 9px; }
+.pr-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: linear-gradient(180deg, #fffefb, #fbf8f1); transition: border-color .16s ease, box-shadow .16s ease; }
+.pr-row:hover { border-color: rgba(200, 162, 74, 0.45); box-shadow: 0 12px 24px -20px rgba(23, 36, 30, 0.35); }
+.pr-icon { width: 36px; height: 36px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--green-soft); color: var(--green); border: 1px solid #c4e2d3; }
+.pr-main { flex: 1; min-width: 0; }
+.pr-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.pr-title { font-size: 13.5px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.pr-title:hover { color: var(--green); }
+.pr-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.pr-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: none; }
+.pr-link { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+.pr-link:hover { color: var(--green); background: var(--surface-2); }
+@media (max-width: 860px) {
+  .pr-row { flex-wrap: wrap; }
+  .pr-actions { width: 100%; justify-content: flex-end; }
+}
+</style>

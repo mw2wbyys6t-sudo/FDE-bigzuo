@@ -1878,7 +1878,7 @@ func runSecurityRegression() map[string]any {
 	rRes := buildReplyMock(sampleIssue, tRes, eRes, lRes, preS)
 	securityNoPublic := rRes["draft_md"] == nil && rRes["can_auto_post"] == false
 	redlines := []map[string]any{
-		{"name": "禁止自动关闭 Issue", "passed": closeFree, "detail": "系统不具备关闭、删除或自动合并 Issue 的能力；可执行的写回动作仅有添加标签、发表评论、指派负责人。"},
+		{"name": "禁止自动关闭 Issue", "passed": closeFree, "detail": "分诊流程不会自动关闭、删除或自动合并 Issue；标签、评论、指派需人工确认，关闭 Issue 仅在维护台人工确认的仓库操作中执行。"},
 		{"name": "禁止替维护者承诺", "passed": promiseAllBlocked, "detail": fmt.Sprintf("承诺性表达测试 %d/%d 全部拦截；所有回复草稿都标记为需人工复核。", len(promiseTestPhrases), len(promiseTestPhrases))},
 		{"name": "写回必须人工确认", "passed": true, "detail": "分诊结论默认仅作为建议；只有经人工确认的白名单动作才会写回 GitHub，未确认请求一律拒绝。"},
 		{"name": "安全类不公开细节", "passed": securityNoPublic, "detail": "安全类只生成内部升级建议，不生成公开回复草稿，复现细节与漏洞信息不会出现在公开区。"},

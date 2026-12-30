@@ -73,10 +73,34 @@
           </div>
         </div>
 
-        <div v-if="phase === 'dispatch'" class="dispatch-banner">
-          <span class="dispatch-pulse" />
-          <span>{{ activeRun.dispatchNote || `正在向 ${activeRun.tasks.length} 个 dak 发布任务单…` }}</span>
-          <span class="dispatch-dots"><i /><i /><i /></span>
+        <div v-if="phase === 'dispatch'" class="dispatch-lane">
+          <div class="dispatch-lane-head">
+            <span class="dispatch-pulse" />
+            <span>{{ activeRun.dispatchNote || `正在向 ${activeRun.tasks.length} 个 dak 发布任务单…` }}</span>
+            <span class="dispatch-dots"><i /><i /><i /></span>
+          </div>
+          <div class="dispatch-track">
+            <div class="dispatch-origin">
+              <img :src="MAIN_AGENT_ICON" alt="Yuyi" />
+              <span>Yuyi 发布口</span>
+            </div>
+            <div class="dispatch-wire" aria-hidden="true"><i /></div>
+            <div class="dispatch-packets">
+              <span
+                v-for="(task, idx) in activeRun.tasks"
+                :key="`packet-${task.key}`"
+                class="dispatch-packet"
+                :class="{ skipped: task.skipped, parallel: task.parallel && !task.skipped }"
+                :style="{ animationDelay: `${idx * 130}ms` }"
+              >
+                <span class="mono">{{ task.ticket || `DELEG-0${idx + 1}` }}</span>
+                <i>→</i>
+                <span>dak · {{ task.title }}</span>
+                <em v-if="task.skipped">跳过</em>
+                <em v-else-if="task.parallel">并行</em>
+              </span>
+            </div>
+          </div>
         </div>
 
         <!-- 4 个 dak 工作卡 -->
@@ -148,6 +172,13 @@
               </div>
             </Transition>
           </div>
+        </div>
+
+        <div v-if="phase === 'aggregate' || phase === 'done'" class="collect-lane">
+          <span class="collect-pulse" />
+          <span>dak 产出物正在汇聚至 Yuyi 汇总</span>
+          <span class="collect-track" aria-hidden="true"><i /><i /><i /><i /></span>
+          <span class="collect-count">{{ completedCount }}/{{ activeTasksCount }} 已交付</span>
         </div>
 
         <!-- Yuyi 最终产出物 -->
@@ -462,6 +493,8 @@ const allEvents = computed<TimelineEvent[]>(() => {
 })
 
 const visibleEvents = computed(() => allEvents.value.filter((ev) => ev.time <= elapsed.value))
+const activeTasksCount = computed(() => activeRun.value.tasks.filter((t) => !t.skipped).length)
+const completedCount = computed(() => activeRun.value.tasks.filter((t, idx) => !t.skipped && taskState(t, idx) === 'completed').length)
 
 const railHint = computed(() => {
   const map: Record<Phase, string> = {
@@ -582,18 +615,56 @@ onBeforeUnmount(() => {
 .yuyi-route { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 600; color: #f6e7c4; background: rgba(230, 194, 106, 0.16); border: 1px solid rgba(230, 194, 106, 0.32); }
 .yuyi-phase { padding: 3px 9px; border-radius: 999px; font-size: 10.5px; color: #cfe9dd; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1); }
 
-.dispatch-banner {
-  display: flex; align-items: center; gap: 7px; margin: -4px 0 12px;
-  padding: 7px 11px; border-radius: 10px; font-size: 11px; font-weight: 500; color: #7a5a16;
-  background: linear-gradient(90deg, rgba(246, 237, 216, 0.9), rgba(255, 254, 251, 0.6));
-  border: 1px dashed rgba(200, 162, 74, 0.45);
-  animation: bannerIn .28s ease both;
+.dispatch-lane {
+  margin: -2px 0 13px; padding: 10px 12px; border-radius: 13px;
+  border: 1px dashed rgba(200, 162, 74, 0.5);
+  background: linear-gradient(120deg, rgba(246, 237, 216, 0.82), rgba(255, 254, 251, 0.72));
+  animation: bannerIn .26s ease both;
 }
+.dispatch-lane-head { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 600; color: #7a5a16; }
 .dispatch-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.18); animation: pulseSoft 1.1s ease-in-out infinite; flex: none; }
 .dispatch-dots { display: inline-flex; gap: 3px; margin-left: auto; }
 .dispatch-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); animation: dotBounce 1s infinite ease-in-out; }
 .dispatch-dots i:nth-child(2) { animation-delay: .15s; }
 .dispatch-dots i:nth-child(3) { animation-delay: .3s; }
+.dispatch-track { display: flex; align-items: center; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.dispatch-origin {
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  padding: 4px 9px 4px 5px; border-radius: 999px; background: #0c3529; color: #f0d795;
+  font-size: 10px; font-weight: 600; box-shadow: 0 6px 14px -8px rgba(7, 35, 27, 0.6);
+}
+.dispatch-origin img { width: 21px; height: 21px; border-radius: 7px; display: block; }
+.dispatch-wire { position: relative; width: 46px; height: 2px; flex: none; background: linear-gradient(90deg, rgba(200, 162, 74, 0.2), rgba(200, 162, 74, 0.65)); border-radius: 999px; overflow: hidden; }
+.dispatch-wire i { position: absolute; top: 50%; left: 0; width: 12px; height: 2px; margin-top: -1px; border-radius: 999px; background: linear-gradient(90deg, transparent, #fff6dc, #e6c26a); animation: wireFlow 1s linear infinite; }
+.dispatch-packets { display: flex; flex-wrap: wrap; gap: 5px; }
+.dispatch-packet {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px;
+  border: 1px solid rgba(200, 162, 74, 0.42); background: #fffefb; color: #6b4a0d;
+  font-size: 9.5px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 5px 10px -8px rgba(120, 86, 18, 0.5);
+  animation: packetFly .5s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+.dispatch-packet i { font-style: normal; color: var(--gold-deep); }
+.dispatch-packet em { font-style: normal; margin-left: 1px; padding: 0 4px; border-radius: 999px; font-size: 8.5px; background: var(--teal-soft); color: var(--teal); }
+.dispatch-packet.parallel { border-color: rgba(14, 116, 144, 0.28); }
+.dispatch-packet.skipped { border-style: dashed; color: var(--muted); background: #f8f4ea; box-shadow: none; }
+.dispatch-packet.skipped em { background: #ece7db; color: var(--muted); }
+
+.collect-lane {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 12px; padding: 8px 11px; border-radius: 11px;
+  border: 1px solid rgba(200, 162, 74, 0.34);
+  background: linear-gradient(90deg, rgba(246, 242, 253, 0.85), rgba(255, 253, 248, 0.85));
+  font-size: 11px; font-weight: 600; color: #5a4a1e;
+  animation: bannerIn .3s ease both;
+}
+.collect-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px rgba(200, 162, 74, 0.18); animation: pulseSoft 1.2s ease-in-out infinite; flex: none; }
+.collect-track { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; }
+.collect-track i { width: 16px; height: 3px; border-radius: 999px; background: linear-gradient(90deg, rgba(200, 162, 74, 0.18), #d9b25a, rgba(200, 162, 74, 0.18)); background-size: 200% 100%; animation: collectFlow 1.2s linear infinite; }
+.collect-track i:nth-child(2) { animation-delay: .15s; }
+.collect-track i:nth-child(3) { animation-delay: .3s; }
+.collect-track i:nth-child(4) { animation-delay: .45s; }
+.collect-count { margin-left: auto; font-size: 10px; font-weight: 600; color: var(--muted); }
 
 .dak-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 11px; }
 .dak-card {
@@ -644,9 +715,15 @@ onBeforeUnmount(() => {
 .dak-card.skipped .dak-progress > div { background: var(--line-strong); }
 
 .dak-artifact {
+  position: relative; overflow: hidden;
   margin-top: 9px; padding: 8px 9px; border-radius: 11px;
   border: 1px solid var(--line-soft); background: #fffefb;
   box-shadow: 0 8px 16px -14px rgba(23, 36, 30, 0.4);
+}
+.dak-artifact::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -70px; width: 60px;
+  background: linear-gradient(100deg, transparent, rgba(230, 194, 106, 0.28), transparent);
+  transform: skewX(-16deg); animation: deliverableShine 1.1s ease-out .1s 1; pointer-events: none;
 }
 .artifact-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .artifact-head b { font-size: 10.5px; color: var(--ink); }
@@ -722,6 +799,13 @@ onBeforeUnmount(() => {
 .deliverable-leave-active { transition: opacity .15s ease; }
 .deliverable-leave-to { opacity: 0; }
 
+@keyframes wireFlow { 0% { transform: translateX(-12px); } 100% { transform: translateX(56px); } }
+@keyframes packetFly {
+  0% { opacity: 0; transform: translate(-14px, -10px) scale(.78); }
+  65% { opacity: 1; transform: translate(2px, 1px) scale(1.04); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes collectFlow { 0% { background-position: 120% 0; opacity: .45; } 50% { opacity: 1; } 100% { background-position: -120% 0; opacity: .45; } }
 @keyframes ticketDrop {
   0% { opacity: 0; transform: translateY(-24px) scale(.72) rotate(-5deg); }
   62% { opacity: 1; transform: translateY(3px) scale(1.04) rotate(1.5deg); }
@@ -748,6 +832,6 @@ onBeforeUnmount(() => {
   .scenario-tab small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .task-ticket, .dispatch-banner, .log-item, .live-dot, .rail-dot, .typing-dot, .dispatch-pulse, .dispatch-dots i, .yuyi-bar.is-dispatch::after, .deliverable::after { animation: none !important; }
+  .task-ticket, .dispatch-lane, .dispatch-packet, .dispatch-wire i, .collect-lane, .collect-track i, .log-item, .live-dot, .rail-dot, .typing-dot, .dispatch-pulse, .dispatch-dots i, .yuyi-bar.is-dispatch::after, .deliverable::after, .dak-artifact::after { animation: none !important; }
 }
 </style>
