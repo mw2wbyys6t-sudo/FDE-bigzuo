@@ -249,6 +249,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import type { Issue, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
@@ -326,9 +327,24 @@ async function runTriage() {
 }
 
 async function approve() {
-  if (!issue.value) return
+  if (!issue.value || !triage.value) return
   if (selected.value.length === 0) {
     notice.value = { type: 'error', text: '至少选择一项白名单写回动作。' }
+    return
+  }
+  // 人工确认二次确认（报告 5.7 体验细节）：明确列出即将写回的动作与治理红线，避免误点。
+  const actionText = selected.value.map((a) => actionLabels[a]?.label || a).join('、')
+  const redline = triage.value.security?.is_security
+    ? '安全类仅走内部处置：不生成公开回复草稿、不自动关闭 Issue。'
+    : '系统只执行白名单动作（模拟写回）：不自动关闭 Issue，不替维护者承诺。'
+  const noteText = note.value.trim() ? `备注：${note.value.trim()}。` : '未填写备注。'
+  try {
+    await ElMessageBox.confirm(
+      `即将以维护者身份确认写回 #${issue.value.number}「${issue.value.title}」。动作：${actionText}。${noteText}${redline}`,
+      '二次确认：确认应用写回？',
+      { confirmButtonText: '确认应用', cancelButtonText: '再想想', type: 'warning', distinguishCancelAndClose: true },
+    )
+  } catch {
     return
   }
   busy.value = 'approve'
