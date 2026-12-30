@@ -219,6 +219,9 @@
                 <div v-if="triage.type === 'unknown'" class="notice info" style="font-size: 12px; line-height: 1.65">
                   类型不明，已转人工分诊。未自动打标签、未生成回复、未关闭 Issue；你可以打回人工处理，或补充规则后重新分诊。
                 </div>
+                <div v-else-if="triage.security?.is_security && !triage.actions?.allowed_writes?.length" class="notice info">
+                  分诊未完成，已暂停写回。请通过私有渠道联系安全负责人，并查看审计轨迹中的失败步骤。
+                </div>
                 <template v-else>
                   <div>
                     <div style="font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 8px">选择写回动作（白名单）</div>
