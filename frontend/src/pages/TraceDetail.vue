@@ -44,14 +44,14 @@
           </div>
           <div class="timeline">
             <div v-for="ev in trace.events" :key="ev.id" class="timeline-item">
-              <span class="timeline-dot" :class="ev.status === 'skipped' ? 'skip' : ev.owner === 'P3' ? 'p3' : ev.owner === 'P4' ? 'p4' : 'p1'" :style="ev.status === 'failed' ? { background: 'var(--red)' } : undefined" />
-              <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'failed' ? '#f0c9c4' : 'var(--line)' }">
+              <span class="timeline-dot" :class="ev.status === 'failed' ? 'failed' : ev.status === 'skipped' ? 'skip' : ev.owner === 'P3' ? 'p3' : ev.owner === 'P4' ? 'p4' : 'p1'" />
+              <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'failed' ? 'var(--red)' : 'var(--line)' }">
                 <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap">
                   <div class="tag-row">
                     <b style="font-size: 13.5px">{{ ev.title }}</b>
                     <span class="badge" :class="ownerBadge(ev.owner)">{{ ev.owner }}</span>
                     <span class="badge" :class="eventStatusBadge(ev.status)">{{ eventStatusLabel(ev.status) }}</span>
-                    <span class="badge" :class="ev.contractValid === false ? 'badge-red' : 'badge-green'">{{ ev.contractValid === false ? '契约未通过' : '契约通过' }}</span>
+                    <span v-if="ev.status !== 'skipped'" class="badge" :class="ev.contractValid === false ? 'badge-red' : 'badge-green'">{{ ev.contractValid === false ? '契约未通过' : '契约通过' }}</span>
                   </div>
                   <span style="font-size: 11px; color: var(--muted)">{{ ev.durationMs }} ms</span>
                 </div>
