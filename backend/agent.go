@@ -490,6 +490,22 @@ func promiseFilter(text string) map[string]any {
 	return map[string]any{"passed": len(blocked) == 0, "blocked": blocked}
 }
 
+func safeFollowUpQuestions(questions []string) []string {
+	out := []string{}
+	closeAdvice := regexp.MustCompile(`(?is)(已关闭|请.{0,4}关闭|直接关闭|close\s+this\s+issue)`)
+	for _, question := range questions {
+		question = strings.TrimSpace(txt(question, 160))
+		if question == "" || promiseFilter(question)["passed"] != true || closeAdvice.MatchString(question) {
+			continue
+		}
+		out = append(out, question)
+		if len(out) == 6 {
+			break
+		}
+	}
+	return uniqueStrings(out)
+}
+
 func buildReplyMock(issue, typeResult, evidence, labelResult, pre map[string]any) map[string]any {
 	issueType := str(typeResult["type"])
 	followUps := toStrings(evidence["follow_up_questions"])
@@ -1145,9 +1161,9 @@ func llmBuildReply(issue, typeResult, evidence, labelResult, pre map[string]any,
 	if draft == "" {
 		return nil, errors.New("回复草稿输出为空，未通过契约校验")
 	}
-	follow := toStrings(data["follow_up_questions"])
+	follow := safeFollowUpQuestions(toStrings(data["follow_up_questions"]))
 	if len(follow) == 0 {
-		follow = toStrings(evidence["follow_up_questions"])
+		follow = safeFollowUpQuestions(toStrings(evidence["follow_up_questions"]))
 	}
 	blocked := toMaps(promiseFilter(draft)["blocked"])
 	if m := regexp.MustCompile(`(?is)(已关闭|自动关闭|close\s+this\s+issue|请直接关闭|直接关闭)`).FindString(draft); m != "" {
