@@ -318,6 +318,8 @@ export interface LlmInfo {
   mode: string
   configured: boolean
   model: string
+  provider?: string
+  provider_name?: string
   base_url_configured: boolean
   api_key_configured: boolean
 }

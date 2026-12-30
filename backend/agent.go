@@ -1504,18 +1504,33 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 		map[string]any{"security_signals": pre["security_signals"], "injection_signals": pre["injection_signals"], "sanitized": true, "is_security": pre["is_security"]},
 		append([]string{}, signalRules(pre["security_signals"])...), 2, true, "")
 
+	var llmClient *LLMClient
+	var brain P4Brain
+	if settings.Mode == "api" && settings.Configured() {
+		llmClient = NewLLMClient(settings)
+		brain = llmP4Brain{client: llmClient}
+	}
+
 	var plan map[string]any
 	var err error
 	stage := "子 Agent 1 类型识别"
 	plan = buildMainPlanMock(issue, traceID)
+	if llmClient != nil {
+		if llmPlan, planErr := llmBuildMainPlan(issue, llmClient); planErr == nil {
+			plan = mergeLLMMainPlan(plan, llmPlan)
+		}
+	}
 	planMs := durationFrom(plan, 10)
-	addEvent("main_plan", "主 Agent · 入口理解与简单委托", "P3", "plan", "completed", "固定 4 路委托：每个子 Agent 只分配 1 个 Skill；具体调度由 P1 执行", plan, []string{"4 个子 Agent 各 1 个 Skill", "按路由表执行"}, planMs, true, "plan")
+	planInput := "固定 4 路委托：每个 dak 只分配 1 个 Skill；具体调度由 P1 执行"
+	if llmClient != nil {
+		planInput = "由远端大模型生成委托规划；每个 dak 只分配 1 个 Skill，由 P1 编排器执行"
+	}
+	addEvent("main_plan", "Yuyi · 入口理解与委托规划", "P3", "plan", "completed", planInput, plan, []string{"4 个 dak 各 1 个 Skill", "按路由表执行"}, planMs, true, "plan")
 
 	var typeResult map[string]any
 	var typeInv P4AgentInvocation
-	// P4: 每个子 Agent 只通过自己的一个确定性 Skill 产生结果。
-	// 最终 LLM 接入点由 P4Brain 预留；当前阶段显式传 nil，不调用任何模型。
-	typeResult, typeInv, err = runP4SubAgent("type_triage", P4SkillInput{Issue: issue, Precheck: pre}, nil)
+	// P4: 每个 dak 先执行自己的确定性 Skill；配置远端模型时由 brain 负责模型判断与润色。
+	typeResult, typeInv, err = runP4SubAgent("type_triage", P4SkillInput{Issue: issue, Precheck: pre}, brain)
 	if err != nil {
 		return failHuman(stage, err)
 	}
@@ -1539,7 +1554,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 		[]string{"route=" + issueType}, 3, true, "")
 
 	agentResults := []map[string]any{
-		{"agent": "main_plan", "title": "主 Agent · 简单委托", "owner": "P3", "status": "completed", "summary": "已生成 4 个子 Agent 的委托单（含依赖阶段与并行分组）；每个子 Agent 只调用 1 个 Skill；具体调度由 P1 编排执行。", "data": plan, "matchedRules": []string{"4 个子 Agent 各 1 个 Skill"}, "contractValid": true, "durationMs": planMs, "inputSummary": "Issue 文本 + 预检结果", "phase": "plan"},
+		{"agent": "main_plan", "title": "Yuyi · 入口理解与委托规划", "owner": "P3", "status": "completed", "summary": "已生成 4 个 dak 的委托单（含依赖阶段与并行分组）；每个 dak 只调用 1 个 Skill；具体调度由 P1 编排执行。", "data": plan, "matchedRules": []string{"4 个 dak 各 1 个 Skill"}, "contractValid": true, "durationMs": planMs, "inputSummary": "Issue 文本 + 预检结果", "phase": "plan"},
 		{"agent": "type_triage", "title": "子 Agent 1 · 类型识别", "owner": "P4", "status": "completed", "summary": fmt.Sprintf("判定为 %s，置信度 %v。", str(typeResult["type"]), typeResult["confidence"]), "data": typeResult, "matchedRules": typeResult["matched_rules"], "contractValid": true, "durationMs": typeMs, "inputSummary": "只读 Issue 文本", "phase": "subagent", "skill": typeInv.SkillKey, "skill_calls": typeInv.SkillCalls},
 	}
 
@@ -1585,7 +1600,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 				return P4SkillInput{Issue: issue, Precheck: pre, TypeResult: typeResult}
 			}
 			return P4SkillInput{Issue: issue, Precheck: pre, TypeResult: typeResult}
-		})
+		}, brain)
 		evOutcome := outcomes["evidence_check"]
 		labelOutcome := outcomes["label_owner"]
 		if evOutcome.Err != nil {
@@ -1641,7 +1656,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 		stage = "子 Agent 4 回复草稿"
 		replyOutcomes := runSubAgentStage(respondStage, func(agentKey string) P4SkillInput {
 			return P4SkillInput{Issue: issue, Precheck: pre, TypeResult: typeResult, Evidence: evidenceResult, LabelResult: labelResult}
-		})
+		}, brain)
 		replyOutcome := replyOutcomes["reply_draft"]
 		if replyOutcome.Err != nil {
 			return failHuman("子 Agent 4 回复草稿", replyOutcome.Err)
@@ -1666,9 +1681,14 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 
 	stage = "主 Agent 汇总与裁决"
 	aggregate := aggregateMain(issue, typeResult, evidenceResult, labelResult, replyResult, pre)
+	if llmClient != nil && issueType != "unknown" {
+		if llmAgg, aggErr := llmAggregateMain(issue, typeResult, evidenceResult, labelResult, replyResult, pre, llmClient); aggErr == nil {
+			aggregate = llmAgg
+		}
+	}
 	aggMs := durationFrom(aggregate, 12)
-	addEvent("main_aggregate", "主 Agent · 汇总与裁决", "P3", "aggregate", "completed", "汇总 4 路子 Agent 结果，处理冲突并输出最终分诊建议", aggregate, []string{"next_step=" + str(aggregate["next_step"])}, aggMs, true, "aggregate")
-	agentResults = append(agentResults, map[string]any{"agent": "main_aggregate", "title": "主 Agent · 汇总与裁决", "owner": "P3", "status": "completed", "summary": str(aggregate["summary"]), "data": aggregate, "matchedRules": []string{"next_step=" + str(aggregate["next_step"])}, "contractValid": true, "durationMs": aggMs, "inputSummary": "4 路子 Agent 结构化结果", "phase": "aggregate"})
+	addEvent("main_aggregate", "Yuyi · 汇总与裁决", "P3", "aggregate", "completed", "汇总 dak 结构化结果，处理冲突并输出最终分诊建议", aggregate, []string{"next_step=" + str(aggregate["next_step"])}, aggMs, true, "aggregate")
+	agentResults = append(agentResults, map[string]any{"agent": "main_aggregate", "title": "Yuyi · 汇总与裁决", "owner": "P3", "status": "completed", "summary": str(aggregate["summary"]), "data": aggregate, "matchedRules": []string{"next_step=" + str(aggregate["next_step"])}, "contractValid": true, "durationMs": aggMs, "inputSummary": "dak 结构化结果", "phase": "aggregate"})
 	serialMs += aggMs
 	criticalMs += aggMs
 	aggDependsOn := []string{"respond"}

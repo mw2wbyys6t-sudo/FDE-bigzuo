@@ -700,6 +700,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .sk { animation: none; }
 }
+.model-badge { gap: 6px; padding: 5px 11px; font-size: 11.5px; }
+.model-dot { width: 6px; height: 6px; border-radius: 50%; background: #b9a77b; flex: none; }
+.model-dot.on { background: var(--green); box-shadow: 0 0 0 3px rgba(15, 107, 79, 0.16); animation: pulseSoft 1.6s ease-in-out infinite; }
 .stage-governance-line {
   display: flex; align-items: flex-start; gap: 7px;
   margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line);

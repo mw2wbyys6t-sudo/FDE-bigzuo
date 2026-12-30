@@ -179,7 +179,7 @@ export const api = {
   async triage(id: string) {
     await detectMode()
     if (demoMode) return errDemo('运行分诊')
-    return request<{ issue: Issue; triage: TriageFull; trace: TraceFull }>(`/issues/${id}/triage`, { method: 'POST' }, 120000)
+    return request<{ issue: Issue; triage: TriageFull; trace: TraceFull }>(`/issues/${id}/triage`, { method: 'POST' }, 180000)
   },
   async approve(id: string, triageId: string, actions: string[], note = '') {
     await detectMode()

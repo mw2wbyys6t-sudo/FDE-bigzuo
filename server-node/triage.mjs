@@ -1,4 +1,10 @@
 // IssuePilot Node 动态服务端 · 确定性分诊逻辑（与 Go 后端的本地 Skill 流程保持一致的结构）。
+import { chatJSON, llmConfig } from './llm.mjs'
+import {
+  AGENT_PROMPTS, AGENT_MAX_TOKENS, safeText, blockUnsafeText,
+  normalizeLLMType, normalizeDeterministicType, requiredEvidenceFields,
+  normalizeLLMEvidence, normalizeLLMReply, sanitizeAggregateSummary,
+} from './agents-llm.mjs'
 
 const MODULES = [
   { id: 'cli', name: 'CLI / 命令行', owner: '@maintainer-chen', owner_name: '陈工', keywords: ['cli', '命令行', '终端', 'windows', 'npm', 'install', 'eacces', '安装', '依赖', '启动'] },
@@ -154,11 +160,20 @@ function matchLabels(issue, typeResult, evidence, options = {}) {
   }
   let best = null
   let bestHits = []
-  for (const m of MODULES) {
-    const hits = includesAny(combined, m.keywords)
-    if (hits.length > bestHits.length) {
-      best = m
+  if (options.preferredModule) {
+    const hits = includesAny(combined, options.preferredModule.keywords)
+    if (hits.length > 0) {
+      best = options.preferredModule
       bestHits = hits
+    }
+  }
+  if (!best) {
+    for (const m of MODULES) {
+      const hits = includesAny(combined, m.keywords)
+      if (hits.length > bestHits.length) {
+        best = m
+        bestHits = hits
+      }
     }
   }
   let priority = 'p2'
@@ -320,37 +335,94 @@ function aggregate(issue, typeResult, evidence, labelResult, replyResult) {
   }
 }
 
-export function runTriage(issue, options = {}) {
+export async function runTriage(issue, options = {}) {
   const traceId = shortId('tr')
   const triageId = shortId('tri')
   const started = new Date()
   const title = text(issue.title)
   const body = text(issue.body)
   const combined = `${title}\n${body}`
-  const preSecurity = SECURITY_PATTERN.test(combined)
-  const typeResult = classifyIssue(title, body)
-  if (preSecurity) {
-    typeResult.type = 'security'
-    typeResult.confidence = Math.max(typeResult.confidence, 0.99)
-    if (typeResult.security_signals.length === 0) typeResult.security_signals.push({ rule: '安全预检命中', keyword: combined.match(SECURITY_PATTERN)?.[0] || '安全', span: '' })
-  }
-  const issueType = typeResult.type
-  const evidence = checkEvidence(issue, typeResult)
-  const labelResult = matchLabels(issue, typeResult, evidence, options)
-  const replyResult = buildReply(issue, typeResult, evidence, labelResult)
-  const agg = aggregate(issue, typeResult, evidence, labelResult, replyResult)
+  const config = llmConfig()
+  const useLLM = config.enabled && !options.disableLLM
+  const llmErrors = []
+  let llmCalls = 0
 
-  const planTickets = [
-    { step: 1, agent: 'type_triage', agent_title: '子 Agent 1 · 类型识别', owner: 'P4', goal: '识别 Issue 类型和安全信号', skill: 'classify_issue', stage: 1, parallel_group: 'classify', depends_on: [], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-type_triage`, trace_id: traceId },
-    { step: 2, agent: 'evidence_check', agent_title: '子 Agent 2 · 证据核查', owner: 'P4', goal: '检查证据是否完整', skill: 'check_evidence', stage: 2, parallel_group: 'analyze', depends_on: ['type_triage'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-evidence_check`, trace_id: traceId },
-    { step: 3, agent: 'label_owner', agent_title: '子 Agent 3 · 标签负责人', owner: 'P4', goal: '匹配标签和负责人', skill: 'match_labels_and_owner', stage: 2, parallel_group: 'analyze', depends_on: ['type_triage'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-label_owner`, trace_id: traceId },
-    { step: 4, agent: 'reply_draft', agent_title: '子 Agent 4 · 回复草稿', owner: 'P4', goal: '生成安全的回复草稿', skill: 'draft_reply', stage: 3, parallel_group: 'respond', depends_on: ['type_triage', 'evidence_check', 'label_owner'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-reply_draft`, trace_id: traceId },
-  ]
-  const plan = {
-    plan: planTickets,
-    delegation_check: '固定 4 路委托：每个子 Agent 只调用 1 个 Skill',
-    note: '主 Agent 只做简单委托与汇总；执行顺序 / 并行 / 超时 / 降级由 P1 编排调度器按路由表执行。',
+  async function callModel(agentKey, payload, maxTokens) {
+    if (!useLLM) {
+      return { data: null, meta: { skipped: true, reason: 'llm_disabled_or_mock_mode', agent_key: agentKey }, used: false }
+    }
+    try {
+      const { data, meta } = await chatJSON(agentKey, AGENT_PROMPTS[agentKey], payload, maxTokens || AGENT_MAX_TOKENS[agentKey] || 800)
+      llmCalls += 1
+      return { data, meta, used: true }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e)
+      llmErrors.push(`${agentKey}: ${message}`)
+      return { data: null, meta: { error: message, agent_key: agentKey }, used: false }
+    }
   }
+
+  const prelim = classifyIssue(title, body)
+  const preSecurity = SECURITY_PATTERN.test(combined)
+
+  // ---------- Yuyi · 主 Agent 委托规划（调用模型，输出经确定性契约归一化） ----------
+  const basePlanTickets = [
+    { step: 1, agent: 'type_triage', agent_title: 'dak · 类型识别', owner: 'P4', goal: '识别 Issue 类型和安全信号', permission: '只读 Issue 文本与安全预检信号', expected: 'type / confidence / evidence_spans / security_signals', done: '通过输出契约校验并标注安全信号', skill: 'classify_issue', stage: 1, parallel_group: 'classify', depends_on: [], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-type_triage`, trace_id: traceId },
+    { step: 2, agent: 'evidence_check', agent_title: 'dak · 证据核查', owner: 'P4', goal: '检查证据是否完整', permission: '只读 Issue 正文与评论', expected: 'checklist / missing / follow_up_questions / status', done: '引用原文核对证据并列出缺失项', skill: 'check_evidence', stage: 2, parallel_group: 'analyze', depends_on: ['type_triage'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-evidence_check`, trace_id: traceId },
+    { step: 3, agent: 'label_owner', agent_title: 'dak · 标签负责人', owner: 'P4', goal: '匹配标签和负责人', permission: '只读类型、证据、标签表与模块负责人表', expected: 'labels / module / owner_candidates', done: '标签在白名单内并给出负责人候选', skill: 'match_labels_and_owner', stage: 2, parallel_group: 'analyze', depends_on: ['type_triage'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-label_owner`, trace_id: traceId },
+    { step: 4, agent: 'reply_draft', agent_title: 'dak · 回复草稿', owner: 'P4', goal: '生成安全的回复草稿', permission: '只读前序结论与回复模板，仅生成草稿', expected: 'draft_md / internal_note / promise_check', done: '通过承诺词与关闭表述护栏', skill: 'draft_reply', stage: 3, parallel_group: 'respond', depends_on: ['type_triage', 'evidence_check', 'label_owner'], ticket_id: `DELEG-${String(issue.number || 0)}-${traceId}-reply_draft`, trace_id: traceId },
+  ]
+  const planT0 = Date.now()
+  const planLLM = await callModel('main_plan', {
+    issue: { number: issue.number, title, body },
+    route_table: [
+      { type: 'bug / feature / security', chain: 'type_triage → evidence_check ∥ label_owner → reply_draft → main_aggregate' },
+      { type: 'question', chain: 'type_triage → label_owner → reply_draft → main_aggregate（evidence_check 按路由跳过）' },
+      { type: 'unknown', chain: 'type_triage → human_triage（其余 dak 跳过）' },
+    ],
+    required_agents: ['type_triage', 'evidence_check', 'label_owner', 'reply_draft'],
+    governance: { auto_close: false, writes_require_human_approval: true },
+  }, AGENT_MAX_TOKENS.main_plan)
+  let planTickets = basePlanTickets.map((t) => ({ ...t }))
+  let planNote = '主 Agent 只做简单委托与汇总；执行顺序 / 并行 / 超时 / 降级由确定性编排器按路由表执行。'
+  let planDelegationCheck = '固定 4 路委托：每个 dak 只调用 1 个 Skill'
+  if (planLLM.data && Array.isArray(planLLM.data.plan)) {
+    const byKey = new Map()
+    for (const item of planLLM.data.plan) {
+      const key = safeText(item?.agent, 40).toLowerCase()
+      if (['type_triage', 'evidence_check', 'label_owner', 'reply_draft'].includes(key)) byKey.set(key, item)
+    }
+    if (byKey.size > 0) {
+      planTickets = planTickets.map((t) => {
+        const m = byKey.get(t.agent)
+        if (!m) return t
+        return {
+          ...t,
+          goal: safeText(m.goal, 200) || t.goal,
+          permission: safeText(m.permission, 160) || t.permission,
+          expected: safeText(m.expected, 200) || t.expected,
+          done: safeText(m.done, 200) || t.done,
+        }
+      })
+      planDelegationCheck = '六项契约完整：目标 / 上下文 / 权限 / 预期输出 / 完成标准 / 失败行为'
+      planNote = '由远端大模型生成委托规划；执行顺序、并行、超时与降级由确定性编排器按路由表执行。'
+    }
+  }
+  const plan = { plan: planTickets, delegation_check: planDelegationCheck, note: planNote, _llm: planLLM.meta }
+  const planMs = Math.max(1, Date.now() - planT0)
+
+  // ---------- dak · 类型识别（调用模型 + 确定性安全预检护栏） ----------
+  const typeT0 = Date.now()
+  const classifyLLM = await callModel('type_triage', {
+    issue: { title, body },
+    type_candidates: ['bug', 'feature', 'question', 'security', 'unknown'],
+    security_precheck: { is_security: preSecurity, signals: prelim.security_signals, injection_signals: prelim.injection_signals },
+  }, AGENT_MAX_TOKENS.type_triage)
+  const typeResult = classifyLLM.data
+    ? normalizeLLMType(classifyLLM.data, title, body, prelim, preSecurity, classifyLLM.meta)
+    : normalizeDeterministicType(prelim, preSecurity, combined, SECURITY_PATTERN, classifyLLM.meta)
+  const typeMs = Math.max(1, Date.now() - typeT0)
+  const issueType = typeResult.type
 
   const events = []
   const audit = []
@@ -368,24 +440,38 @@ export function runTriage(issue, options = {}) {
   }
 
   addEvent('precheck', '输入预检与内容隔离', 'P1', 'precheck', 'completed', '安全信号词 + 提示注入特征扫描；Issue 文本按不可信数据处理', { security_signals: typeResult.security_signals, injection_signals: typeResult.injection_signals, sanitized: true, is_security: preSecurity }, [], 2, true, '')
-  addEvent('main_plan', '主 Agent · 入口理解与简单委托', 'P3', 'plan', 'completed', '固定 4 路委托：每个子 Agent 只分配 1 个 Skill；具体调度由 P1 执行', plan, ['4 个子 Agent 各 1 个 Skill'], 10, true, 'plan')
-  addEvent('type_triage', '子 Agent 1 · 类型识别', 'P4', 'classify', 'completed', '只读 Issue 文本；输出类型、置信度、证据片段与安全信号', typeResult, typeResult.matched_rules || [], 16, true, 'subagent')
-  addEvent('router', '路由器 · 编排调度器', 'P1', 'route', 'completed', '按类型与安全预检结果生成执行计划；超时 / 异常 / 契约不合法统一降级人工', { route: issueType, chain: issueType === 'unknown' ? '直接落人工分诊队列' : '子 Agent 1 → 子 Agent 2 ∥ 子 Agent 3 → 子 Agent 4 → 主 Agent 汇总', computed_by: 'P1 deterministic router', fallback: 'human_triage' }, [`route=${issueType}`], 3, true, '')
+  addEvent('main_plan', 'Yuyi · 入口理解与委托规划', 'P3', 'plan', 'completed', llmCalls > 0 ? `由 ${config.providerName} 生成委托规划；每个 dak 只分配 1 个 Skill，由编排器执行` : '固定 4 路委托：每个 dak 只分配 1 个 Skill；具体调度由编排器执行', plan, ['4 个 dak 各 1 个 Skill'], planMs, true, 'plan')
+  addEvent('type_triage', 'dak · 类型识别', 'P4', 'classify', 'completed', llmCalls > 0 ? '只读 Issue 文本；结合模型判断与安全预检，输出类型、置信度与证据片段' : '只读 Issue 文本；输出类型、置信度、证据片段与安全信号', typeResult, typeResult.matched_rules || [], typeMs, true, 'subagent')
+  addEvent('router', '路由器 · 编排调度器', 'P1', 'route', 'completed', '按类型与安全预检结果生成执行计划；超时 / 异常 / 契约不合法统一降级人工', { route: issueType, chain: issueType === 'unknown' ? '直接落人工分诊队列' : 'dak · 类型识别 → dak · 证据核查 ∥ dak · 标签负责人 → dak · 回复草稿 → Yuyi 汇总', computed_by: 'P1 deterministic router', fallback: 'human_triage' }, [`route=${issueType}`], 3, true, '')
 
   const agentResults = [
-    { agent: 'main_plan', title: '主 Agent · 简单委托', owner: 'P3', status: 'completed', summary: '已生成 4 个子 Agent 的委托单（含依赖阶段与并行分组）；每个子 Agent 只调用 1 个 Skill。', data: plan, matchedRules: ['4 个子 Agent 各 1 个 Skill'], contractValid: true, durationMs: 10, inputSummary: 'Issue 文本 + 预检结果', phase: 'plan' },
-    { agent: 'type_triage', title: '子 Agent 1 · 类型识别', owner: 'P4', status: 'completed', summary: `判定为 ${issueType}，置信度 ${typeResult.confidence}。`, data: typeResult, matchedRules: typeResult.matched_rules || [], contractValid: true, durationMs: 16, inputSummary: '只读 Issue 文本', phase: 'subagent', skill: 'classify_issue', skill_calls: 1 },
+    { agent: 'main_plan', title: 'Yuyi · 入口理解与委托规划', owner: 'P3', status: 'completed', summary: llmCalls > 0 ? `已由 ${config.providerName} 生成 4 个 dak 的委托规划（含依赖阶段与并行分组）；每个 dak 只调用 1 个 Skill。` : '已生成 4 个 dak 的委托单（含依赖阶段与并行分组）；每个 dak 只调用 1 个 Skill。', data: plan, matchedRules: ['4 个 dak 各 1 个 Skill'], contractValid: true, durationMs: planMs, inputSummary: 'Issue 文本 + 预检结果', phase: 'plan' },
+    { agent: 'type_triage', title: 'dak · 类型识别', owner: 'P4', status: 'completed', summary: `判定为 ${issueType}，置信度 ${typeResult.confidence}。`, data: typeResult, matchedRules: typeResult.matched_rules || [], contractValid: true, durationMs: typeMs, inputSummary: '只读 Issue 文本', phase: 'subagent', skill: 'classify_issue', skill_calls: 1 },
   ]
 
+  let evidence
+  let labelResult
+  let replyResult
+  let evMs = 0
+  let labelMs = 0
+  let replyMs = 0
   let executedAgents = ['type_triage']
-  let skippedAgents = []
+  const skippedAgents = []
   const parallelGroups = []
-  const stageMetas = [{ id: 'classify', title: '类型识别', agents: ['type_triage'], parallel: false, depends_on: [], status: 'completed', agentStatuses: { type_triage: 'completed' }, durationMs: 16 }]
-  let serialMs = 16
-  let criticalMs = 16
+  let serialMs = planMs + typeMs
+  let criticalMs = planMs + typeMs
+  const stageMetas = [{ id: 'classify', title: '类型识别', agents: ['type_triage'], parallel: false, depends_on: [], status: 'completed', agentStatuses: { type_triage: 'completed' }, durationMs: typeMs }]
 
   if (issueType === 'unknown') {
-    for (const [agent, agentTitle] of [['evidence_check', '子 Agent 2 · 证据核查'], ['label_owner', '子 Agent 3 · 标签负责人'], ['reply_draft', '子 Agent 4 · 回复草稿']]) {
+    evidence = checkEvidence(issue, typeResult)
+    evidence._llm = { skipped: true, reason: 'unknown route skipped' }
+    labelResult = matchLabels(issue, typeResult, evidence, options)
+    labelResult._llm = { skipped: true, reason: 'unknown route skipped' }
+    replyResult = buildReply(issue, typeResult, evidence, labelResult)
+    evMs = 1
+    labelMs = 1
+    replyMs = 1
+    for (const [agent, agentTitle] of [['evidence_check', 'dak · 证据核查'], ['label_owner', 'dak · 标签负责人'], ['reply_draft', 'dak · 回复草稿']]) {
       addEvent(agent, agentTitle, 'P4', 'skip', 'skipped', '类型不明，按路由跳过', { skipped: true, reason: 'unknown → human_triage' }, ['route=unknown'], 1, true, 'subagent')
       agentResults.push({ agent, title: agentTitle, owner: 'P4', status: 'skipped', summary: '类型不明，按路由跳过；已转人工分诊。', data: { skipped: true }, matchedRules: ['route=unknown'], contractValid: true, durationMs: 1, inputSummary: '—', phase: 'subagent' })
       skippedAgents.push(agent)
@@ -393,41 +479,134 @@ export function runTriage(issue, options = {}) {
     stageMetas.push({ id: 'analyze', title: '证据核查 ∥ 标签负责人（按路由跳过）', agents: ['evidence_check', 'label_owner'], parallel: true, depends_on: ['type_triage'], status: 'skipped', agentStatuses: { evidence_check: 'skipped', label_owner: 'skipped' }, durationMs: 0 })
     stageMetas.push({ id: 'respond', title: '回复草稿（按路由跳过）', agents: ['reply_draft'], parallel: false, depends_on: ['analyze'], status: 'skipped', agentStatuses: { reply_draft: 'skipped' }, durationMs: 0 })
   } else {
-    const evMs = issueType === 'question' ? 2 : 9
-    const labelMs = 6
+    // ---------- dak · 证据核查 ∥ dak · 标签负责人（真实并发调用模型） ----------
+    const evidencePreview = checkEvidence(issue, typeResult)
+    const required = requiredEvidenceFields(issueType, MISSING_META)
+    const evidenceCallPromise = issueType === 'question'
+      ? Promise.resolve({ data: null, meta: { skipped: true, reason: 'question route skipped', agent_key: 'evidence_check' }, used: false, ms: 2 })
+      : (async () => {
+          const t = Date.now()
+          const res = await callModel('evidence_check', {
+            issue: { title, body },
+            type: issueType,
+            checklist_fields: required,
+          }, AGENT_MAX_TOKENS.evidence_check)
+          return { ...res, ms: Math.max(1, Date.now() - t) }
+        })()
+    const allowedLabels = [
+      'bug', 'feature', 'question', 'security', 'unknown',
+      'priority/p0', 'priority/p1', 'priority/p2',
+      'security-escalated', 'needs-info', 'needs-confirm', 'needs-triage',
+      ...MODULES.map((m) => `module/${m.id}`),
+    ]
+    const labelCallPromise = (async () => {
+      const t = Date.now()
+      const res = await callModel('label_owner', {
+        issue: { title, body },
+        type: issueType,
+        evidence: { status: evidencePreview.status, missing: evidencePreview.missing_labels },
+        allowed_labels: allowedLabels,
+        modules: MODULES.map((m) => ({ id: m.id, name: m.name, keywords: m.keywords })),
+      }, AGENT_MAX_TOKENS.label_owner)
+      return { ...res, ms: Math.max(1, Date.now() - t) }
+    })()
+    const [evCall, labelCall] = await Promise.all([evidenceCallPromise, labelCallPromise])
+    evMs = evCall.ms
+    labelMs = labelCall.ms
+
+    if (issueType === 'question') {
+      evidence = checkEvidence(issue, typeResult)
+      evidence._llm = evCall.meta
+    } else if (evCall.data) {
+      evidence = normalizeLLMEvidence(evCall.data, title, body, required, MISSING_META, evCall.meta)
+    } else {
+      evidence = checkEvidence(issue, typeResult)
+      evidence._llm = evCall.meta
+      evidence.llm_fallback = true
+    }
+
+    let preferredModule
+    const rawModule = labelCall.data?.module_id
+    if (rawModule && String(rawModule).toLowerCase() !== 'null') {
+      const m = MODULES.find((x) => x.id === String(rawModule).toLowerCase())
+      if (m && includesAny(combined, m.keywords).length > 0) preferredModule = m
+    }
+    labelResult = matchLabels(issue, typeResult, evidence, { ...options, preferredModule })
+    if (labelCall.data) {
+      const llmSummary = safeText(labelCall.data.summary, 220)
+      if (llmSummary && blockUnsafeText(llmSummary).length === 0) labelResult.summary = llmSummary
+      const llmKeywords = Array.isArray(labelCall.data.matched_keywords)
+        ? labelCall.data.matched_keywords.map((k) => safeText(k, 60)).filter(Boolean).slice(0, 8)
+        : []
+      if (llmKeywords.length > 0) {
+        labelResult.matched_keywords = [...new Set([...(labelResult.matched_keywords || []), ...llmKeywords])].slice(0, 8)
+      }
+    }
+    labelResult._llm = labelCall.meta
+
     const evStatus = issueType === 'question' ? 'skipped' : 'completed'
-    addEvent('evidence_check', '子 Agent 2 · 证据核查', 'P4', 'evidence', evStatus, issueType === 'question' ? '提问类按路由跳过证据核查' : '只读 Issue 内容；检查复现步骤、日志、环境、期望与实际', evidence, evidence.missing_labels || [], evMs, true, 'subagent')
-    agentResults.push({ agent: 'evidence_check', title: '子 Agent 2 · 证据核查', owner: 'P4', status: evStatus, summary: evidence.summary, data: evidence, matchedRules: [`status=${evidence.status}`], contractValid: true, durationMs: evMs, inputSummary: '只读 Issue 正文 + 评论', phase: 'subagent', skill: 'check_evidence', skill_calls: 1 })
+    addEvent('evidence_check', 'dak · 证据核查', 'P4', 'evidence', evStatus, issueType === 'question' ? '提问类按路由跳过证据核查' : '只读 Issue 内容；按类型证据清单核对，只引用原文证据', evidence, evidence.missing_labels || [], evMs, true, 'subagent')
+    agentResults.push({ agent: 'evidence_check', title: 'dak · 证据核查', owner: 'P4', status: evStatus, summary: evidence.summary, data: evidence, matchedRules: issueType === 'question' ? ['route=question skipped'] : [`status=${evidence.status}`], contractValid: true, durationMs: evMs, inputSummary: '只读 Issue 正文 + 评论', phase: 'subagent', skill: 'check_evidence', skill_calls: 1 })
     if (issueType === 'question') skippedAgents.push('evidence_check')
     else executedAgents.push('evidence_check')
 
     const labelOut = { ...labelResult, ownerCandidate: labelResult.owner_candidates[0]?.name || '待确认' }
-    addEvent('label_owner', '子 Agent 3 · 标签负责人', 'P4', 'label_owner', 'completed', '只读标签规范表、模块表与负责人映射；输出标签与负责人候选', labelOut, labelResult.matched_keywords, labelMs, true, 'subagent')
-    agentResults.push({ agent: 'label_owner', title: '子 Agent 3 · 标签负责人', owner: 'P4', status: 'completed', summary: labelResult.summary, data: labelResult, matchedRules: labelResult.matched_keywords, contractValid: true, durationMs: labelMs, inputSummary: '类型结果 + 标签表 + 模块表 + 负责人映射', phase: 'subagent', skill: 'match_labels_and_owner', skill_calls: 1 })
+    addEvent('label_owner', 'dak · 标签负责人', 'P4', 'label_owner', 'completed', '只读标签规范表、模块表与负责人映射；输出标签与负责人候选', labelOut, labelResult.matched_keywords, labelMs, true, 'subagent')
+    agentResults.push({ agent: 'label_owner', title: 'dak · 标签负责人', owner: 'P4', status: 'completed', summary: labelResult.summary, data: labelResult, matchedRules: labelResult.matched_keywords, contractValid: true, durationMs: labelMs, inputSummary: '类型结果 + 标签表 + 模块表 + 负责人映射', phase: 'subagent', skill: 'match_labels_and_owner', skill_calls: 1 })
     executedAgents.push('label_owner')
-    const stageSerial = evMs + labelMs
+
     const stageCritical = Math.max(evMs, labelMs)
-    serialMs += stageSerial
+    serialMs += evMs + labelMs
     criticalMs += stageCritical
     parallelGroups.push(['evidence_check', 'label_owner'])
-    stageMetas.push({ id: 'analyze', title: '证据核查 ∥ 标签负责人（并行）', agents: ['evidence_check', 'label_owner'], parallel: true, depends_on: ['type_triage'], status: 'completed', agentStatuses: { evidence_check: evStatus, label_owner: 'completed' }, durationMs: stageCritical, serialMs: stageSerial, savedMs: Math.min(evMs, labelMs) })
+    stageMetas.push({ id: 'analyze', title: '证据核查 ∥ 标签负责人（并行）', agents: ['evidence_check', 'label_owner'], parallel: true, depends_on: ['type_triage'], status: 'completed', agentStatuses: { evidence_check: evStatus, label_owner: 'completed' }, durationMs: stageCritical, serialMs: evMs + labelMs, savedMs: Math.min(evMs, labelMs) })
 
+    // ---------- dak · 回复草稿（调用模型 + 承诺词 / 关闭表述护栏） ----------
+    const replyT0 = Date.now()
+    const replyLLM = await callModel('reply_draft', {
+      issue: { title, body },
+      type: issueType,
+      confidence: typeResult.confidence,
+      security_signals: typeResult.security_signals,
+      evidence: { status: evidence.status, missing: evidence.missing_labels, follow_up_questions: evidence.follow_up_questions },
+      labels: labelResult.labels,
+      is_security: issueType === 'security',
+    }, AGENT_MAX_TOKENS.reply_draft)
+    replyMs = Math.max(1, Date.now() - replyT0)
+    const fallbackReply = buildReply(issue, typeResult, evidence, labelResult)
+    replyResult = replyLLM.data
+      ? normalizeLLMReply(replyLLM.data, issueType, evidence, fallbackReply, replyLLM.meta)
+      : { ...fallbackReply, _llm: replyLLM.meta, llm_fallback: true }
     const replyOut = { ...replyResult, labels: labelResult.labels }
-    const replyMs = 13
-    addEvent('reply_draft', '子 Agent 4 · 回复草稿', 'P4', 'reply_draft', 'completed', '基于前序结论与模板生成草稿；安全类只生成内部升级建议', replyOut, [`tone=${replyResult.tone}`, `promise_check=${replyResult.promise_check.passed}`], replyMs, true, 'subagent')
-    agentResults.push({ agent: 'reply_draft', title: '子 Agent 4 · 回复草稿', owner: 'P4', status: 'completed', summary: replyResult.summary, data: replyResult, matchedRules: [`promise_guard=${replyResult.promise_check.passed}`], contractValid: true, durationMs: replyMs, inputSummary: '类型 + 证据 + 标签负责人结果 + 回复模板', phase: 'subagent', skill: 'draft_reply', skill_calls: 1 })
+    addEvent('reply_draft', 'dak · 回复草稿', 'P4', 'reply_draft', 'completed', '基于前序结论与模板生成草稿；安全类只生成内部升级建议', replyOut, [`tone=${replyResult.tone}`, `promise_check=${replyResult.promise_check?.passed}`], replyMs, true, 'subagent')
+    agentResults.push({ agent: 'reply_draft', title: 'dak · 回复草稿', owner: 'P4', status: 'completed', summary: replyResult.summary, data: replyResult, matchedRules: [`promise_guard=${replyResult.promise_check?.passed}`], contractValid: true, durationMs: replyMs, inputSummary: '类型 + 证据 + 标签负责人结果 + 回复模板', phase: 'subagent', skill: 'draft_reply', skill_calls: 1 })
     executedAgents.push('reply_draft')
     serialMs += replyMs
     criticalMs += replyMs
     stageMetas.push({ id: 'respond', title: '回复草稿', agents: ['reply_draft'], parallel: false, depends_on: ['analyze'], status: 'completed', agentStatuses: { reply_draft: 'completed' }, durationMs: replyMs })
   }
 
-  const aggMs = 12
-  addEvent('main_aggregate', '主 Agent · 汇总与裁决', 'P3', 'aggregate', 'completed', '汇总 4 路子 Agent 结果，处理冲突并输出最终分诊建议', agg, [`next_step=${agg.next_step}`], aggMs, true, 'aggregate')
-  agentResults.push({ agent: 'main_aggregate', title: '主 Agent · 汇总与裁决', owner: 'P3', status: 'completed', summary: agg.summary, data: agg, matchedRules: [`next_step=${agg.next_step}`], contractValid: true, durationMs: aggMs, inputSummary: '4 路子 Agent 结构化结果', phase: 'aggregate' })
+  // ---------- Yuyi · 汇总裁决（模型润色摘要，控制项始终由确定性规则裁决） ----------
+  const aggT0 = Date.now()
+  const baseAgg = aggregate(issue, typeResult, evidence, labelResult, replyResult)
+  const aggLLM = await callModel('main_aggregate', {
+    issue: { number: issue.number, title },
+    type_result: typeResult,
+    security_precheck: { is_security: preSecurity },
+    evidence: { status: evidence.status, missing: evidence.missing_labels, summary: evidence.summary },
+    label_result: { labels: labelResult.labels, module: labelResult.module, owner_candidates: labelResult.owner_candidates, summary: labelResult.summary },
+    reply_result: { tone: replyResult.tone, summary: replyResult.summary, promise_check: replyResult.promise_check, internal_note: replyResult.internal_note, draft_md: replyResult.draft_md ? '[omitted]' : null },
+    authoritative_controls: { priority: baseAgg.priority, next_step: baseAgg.next_step, actions: baseAgg.actions },
+    reference_decisions: baseAgg.decisions,
+  }, AGENT_MAX_TOKENS.main_aggregate)
+  const aggMs = Math.max(1, Date.now() - aggT0)
+  const aggSummary = sanitizeAggregateSummary(aggLLM.data?.summary, baseAgg.summary, issueType)
+  const agg = { ...baseAgg, summary: aggSummary, _llm: aggLLM.meta }
+  addEvent('main_aggregate', 'Yuyi · 汇总与裁决', 'P3', 'aggregate', 'completed', '汇总 dak 结构化结果，处理冲突并输出最终分诊建议', agg, [`next_step=${agg.next_step}`], aggMs, true, 'aggregate')
+  agentResults.push({ agent: 'main_aggregate', title: 'Yuyi · 汇总与裁决', owner: 'P3', status: 'completed', summary: agg.summary, data: agg, matchedRules: [`next_step=${agg.next_step}`], contractValid: true, durationMs: aggMs, inputSummary: 'dak 结构化结果 + 治理红线', phase: 'aggregate' })
   serialMs += aggMs
   criticalMs += aggMs
-  stageMetas.push({ id: 'aggregate', title: '主 Agent · 汇总与裁决', agents: ['main_aggregate'], parallel: false, depends_on: issueType === 'unknown' ? ['classify'] : ['respond'], status: 'completed', agentStatuses: { main_aggregate: 'completed' }, durationMs: aggMs, owner: 'P3' })
+  stageMetas.push({ id: 'aggregate', title: 'Yuyi · 汇总与裁决', agents: ['main_aggregate'], parallel: false, depends_on: issueType === 'unknown' ? ['classify'] : ['respond'], status: 'completed', agentStatuses: { main_aggregate: 'completed' }, durationMs: aggMs, owner: 'P3' })
 
   addEvent('contract_audit', '契约校验 + 审计日志', 'P1', 'audit', 'completed', '所有 Agent 输出通过 schema 校验；审计日志按 Agent 记录 Issue 编号、类型、证据、标签、负责人、命中规则', { contract_valid: true, audit_count: audit.length + 1, append_only: true, summary: '分诊结论仅作为建议；写回需人工确认；不自动关闭；不替维护者承诺。' }, ['schema_valid', 'redline_check=pass'], 2, true, '')
 
@@ -435,7 +614,7 @@ export function runTriage(issue, options = {}) {
     framework: 'IssuePilot Orchestrator v1',
     mode: issueType === 'unknown' ? 'sequential' : 'dag-parallel',
     route: issueType,
-    summary: issueType === 'unknown' ? '类型不明：跳过 3 个子 Agent，主 Agent 直接转人工分诊' : issueType === 'question' ? '提问类：证据核查按路由跳过，标签负责人 → 回复草稿 → 主 Agent 汇总' : `${issueType} 路由：证据核查 ∥ 标签负责人 并行分析 → 回复草稿 → 主 Agent 汇总`,
+    summary: issueType === 'unknown' ? '类型不明：跳过 3 个 dak，Yuyi 直接转人工分诊' : issueType === 'question' ? '提问类：证据核查按路由跳过，标签负责人 → 回复草稿 → Yuyi 汇总' : `${issueType} 路由：证据核查 ∥ 标签负责人 并行分析 → 回复草稿 → Yuyi 汇总`,
     stages: stageMetas,
     executedAgents,
     skippedAgents,
@@ -446,6 +625,14 @@ export function runTriage(issue, options = {}) {
     mainAgent: { plan: 'main_plan', aggregate: 'main_aggregate', consumedAgents: executedAgents, governanceHeld: true },
   }
 
+  const llm = {
+    enabled: useLLM,
+    provider: config.provider,
+    provider_name: config.providerName,
+    model: config.model,
+    calls: llmCalls,
+    failures: llmErrors,
+  }
   const finished = new Date(cursor)
   const triage = {
     id: triageId,
@@ -474,6 +661,7 @@ export function runTriage(issue, options = {}) {
     agentResults,
     approval: null,
     orchestration,
+    llm,
   }
   const trace = {
     traceId,
@@ -483,11 +671,12 @@ export function runTriage(issue, options = {}) {
     issueTitle: issue.title,
     type: issueType,
     status: 'completed',
-    mode: 'mock',
-    model: 'node-dynamic-skills',
+    mode: useLLM && llmCalls > 0 ? 'api' : 'mock',
+    model: useLLM && llmCalls > 0 ? config.model : 'node-dynamic-skills',
+    llm,
     startedAt: started.toISOString(),
     finishedAt: finished.toISOString(),
-    durationMs: serialMs,
+    durationMs: criticalMs,
     eventCount: events.length,
     events,
     audit,

@@ -119,9 +119,9 @@ func runParallelAgents(agents []string, task func(agentKey string) p4StageOutcom
 }
 
 // runSubAgentStage 执行一个阶段：并行阶段内子 Agent 同时运行，顺序阶段逐个运行。
-func runSubAgentStage(stage OrchestrationStageSpec, provider func(agentKey string) P4SkillInput) map[string]p4StageOutcome {
+func runSubAgentStage(stage OrchestrationStageSpec, provider func(agentKey string) P4SkillInput, brain P4Brain) map[string]p4StageOutcome {
 	task := func(agentKey string) p4StageOutcome {
-		result, inv, err := runP4SubAgent(agentKey, provider(agentKey), nil)
+		result, inv, err := runP4SubAgent(agentKey, provider(agentKey), brain)
 		return p4StageOutcome{AgentKey: agentKey, Result: result, Inv: inv, Err: err}
 	}
 	if stage.Parallel && len(stage.Agents) > 1 {

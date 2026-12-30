@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runTriage } from './triage.mjs'
 import { providerList, getProvider, fetchAccount, fetchUserRepos, fetchRepoSnapshot, writeBackIssue, publicPlatform } from './platforms.mjs'
+import { llmInfo } from './llm.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname)
@@ -91,17 +92,6 @@ function shortId(prefix) {
   return `${prefix}_${Math.random().toString(16).slice(2, 10)}`
 }
 
-function llmInfo() {
-  return {
-    mode: 'mock',
-    provider: 'mock',
-    provider_name: 'Node 动态服务',
-    configured: true,
-    model: 'node-dynamic-skills',
-    base_url_configured: true,
-    api_key_configured: false,
-  }
-}
 
 function repoStatusPayload() {
   return {
@@ -298,9 +288,9 @@ async function writeBackToRepo(issue, actions, triage) {
 function healthPayload() {
   return {
     status: 'ok',
-    mode: 'mock',
+    mode: llmInfo().mode,
     llm: llmInfo(),
-    version: '0.4.0',
+    version: '0.5.0',
     storage: { engine: 'memory', persistent: false },
     authRequired: true,
     server: 'node-dynamic',
@@ -554,7 +544,7 @@ async function handleApi(req, res, url) {
   const method = req.method || 'GET'
 
   if (method === 'GET' && pathname === '/api/health') return sendJson(res, 200, healthPayload())
-  if (method === 'GET' && pathname === '/api/ready') return sendJson(res, 200, { status: 'ready', mode: 'mock', llm: llmInfo() })
+  if (method === 'GET' && pathname === '/api/ready') return sendJson(res, 200, { status: 'ready', mode: llmInfo().mode, llm: llmInfo() })
   if (method === 'GET' && pathname === '/api/auth/providers') return sendJson(res, 200, { providers: providerList() })
   if (method === 'POST' && pathname === '/api/auth/login') {
     let payload = {}
@@ -788,7 +778,7 @@ async function handleApi(req, res, url) {
   if (method === 'POST' && triageMatch) {
     const issue = state.issues.get(decodeURIComponent(triageMatch[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
-    const { triage, trace, audit } = runTriage(issue, { assignees: repoConfig.assignees })
+    const { triage, trace, audit } = await runTriage(issue, { assignees: repoConfig.assignees })
     state.triages.set(triage.id, triage)
     state.traces.set(trace.traceId, trace)
     saveAudit(audit)

@@ -7,6 +7,10 @@
         <p class="page-sub">登录 GitHub / GitLab / Gitee 账号直接同步你的仓库与真实 Issue；Yuyi 与 4 个 dak 协作给出建议，所有结论都等待人工确认。</p>
       </div>
       <div class="page-actions">
+        <span v-if="stats?.llm" class="badge model-badge" :class="stats.llm.mode === 'api' && stats.llm.configured ? 'badge-green' : 'badge-amber'">
+          <i class="model-dot" :class="{ on: stats.llm.mode === 'api' && stats.llm.configured }" />
+          {{ stats.llm.mode === 'api' && stats.llm.configured ? `${stats.llm.provider_name || '大模型'} · ${stats.llm.model}` : '规则兜底模式' }}
+        </span>
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
         <el-button type="primary" @click="$router.push('/issues')">进入 Issue 工作台 <el-icon><Right /></el-icon></el-button>
       </div>
