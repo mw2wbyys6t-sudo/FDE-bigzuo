@@ -1,5 +1,8 @@
 # P5 待拍板事项与负责人问题清单（草稿）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **这是纯纸面整理，不是测试结果，不是 P5 完成，不是验收报告或签字材料。** 本文仅对 `docs/test` 现有草案中的依赖、阻塞与待拍板项做去重汇总，不新增未经代码或现有材料支持的结论。
@@ -91,3 +94,14 @@
 - **本文件完成后停止。**
 - 等 WorkBuddy 返回后，由我核对新文件和 `git status`，再指定下一份纯纸面草案。
 - 在此之前不提交、不推送、不建 PR/Issue，不操作 `p5-test-pr-wwn01`，不改 main，不运行、不安装、不联网、不调用真实模型、不输出任何真实 API Key。
+
+## 8. 上游对齐：已出现的可核对事实（纸面准备，待环境可用后再实测）
+
+本节**不新增 Q、不替组长拍板、不改动第 3 节 Q-01～Q-19 与第 4 节未发送消息正文**，仅记录只读核对到的上游事实，供组长决策时参考：
+
+- **Q-05（4/5 份契约）**：`origin/tty的代码` 已提交第 5 份 `contracts/agent_result.schema.json`（Draft 2020-12，`oneOf` 5 变体 + `_p4` 元数据），并有 `tools/validate_p4_schemas.py` 校验 `frontend/public/demo-data.json`；是否作为最终基线第 5 份契约仍待组长拍板。
+- **Q-04（7 个 Skill）**：`origin/tty的代码` 当前 P4 阶段为 4 个子 Agent 各 1 个 Skill（`classify_issue / check_evidence / match_labels_and_owner / draft_reply`），与 README「Harness 框架 7 Skill」口径并存；`config_info_test.go:TestHarnessInfoAlignsOfficialSevenSkills` 属 P4 自测。
+- **Q-09（第三方依赖）**：`origin/tty的代码:.github/workflows/tty-ci.yml` 已在 `contracts` job 安装 `jsonschema` 并运行 `python tools/validate_p4_schemas.py`，但仅覆盖 tty 工作流，不代表 P5 依赖许可已批准。
+- **Q-01（最终基线）**：`main` 仍停在 `f0dbd23`，P2/P3 大量 PR 处于 open，P4 已合并至 `origin/tty的代码` 而非 `main`；最终基线仍未拍板。
+- **Q-15（授权环境）**：本机应用控制策略阻塞未解除，`/api/security` 无响应、`regression` 不存在；上游 CI 存在也不能替代本机真实证据。
+- **统一标注**：【纸面准备，待环境可用后再实测】本文件为待拍板清单草稿，消息未发送；不包含任何真实测试执行结果。
