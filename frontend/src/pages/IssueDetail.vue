@@ -31,12 +31,20 @@
             </template>
           </el-dropdown>
           <el-button :disabled="!!busy" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
-          <el-button :disabled="!!busy" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
+          <el-button :disabled="!!busy || !writable" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
           <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
         </div>
       </div>
 
       <el-alert v-if="notice" :title="notice.text" :type="notice.type === 'success' ? 'success' : 'error'" show-icon style="margin-bottom: 14px" @close="notice = null" />
+      <el-alert
+        v-if="!writable"
+        type="info"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 14px"
+        title="当前为只读访客账号：可查看分诊结果、协作记录并下载报告，但不能分诊、评论、认领或写回。"
+      />
 
       <div v-if="triage && liveRun" class="card" style="padding: 18px; margin-bottom: 16px">
         <AgentLiveStage :run="liveRun" live />
@@ -60,7 +68,7 @@
           <div v-if="!triage" class="card" style="padding: 34px; text-align: center">
             <h2 class="section-title">这条 Issue 还没有分诊</h2>
             <p style="color: var(--muted); font-size: 13px; margin: 8px 0 18px">点击「运行分诊」后，Yuyi 会规划 4 个 dak 的任务，dak 协作分析后由 Yuyi 汇总裁决；所有写回都需要你确认。</p>
-            <el-button type="primary" :loading="busy === 'triage'" @click="runTriage">运行分诊</el-button>
+            <el-button type="primary" :loading="busy === 'triage'" :disabled="!writable" @click="runTriage">运行分诊</el-button>
           </div>
 
           <template v-else>
@@ -265,10 +273,10 @@
                     <el-input v-model="note" type="textarea" :rows="2" placeholder="例如：已复核，按建议分派；或说明打回原因…" />
                   </div>
                   <div style="display: flex; flex-direction: column; gap: 8px">
-                    <el-button type="primary" :disabled="!!busy || !repoState.status?.connected" :loading="busy === 'approve'" @click="approve">
+                    <el-button type="primary" :disabled="!!busy || !repoState.status?.connected || !writable" :loading="busy === 'approve'" @click="approve">
                       {{ repoState.status?.connected ? `确认并写回 ${providerName}` : '确认写回（需先接入代码托管仓库）' }}
                     </el-button>
-                    <el-button :disabled="!!busy || triage.status === 'human_queue'" :loading="busy === 'reject'" @click="reject">打回人工</el-button>
+                    <el-button :disabled="!!busy || triage.status === 'human_queue' || !writable" :loading="busy === 'reject'" @click="reject">打回人工</el-button>
                     <div v-if="!repoState.status?.connected" style="font-size: 11px; color: var(--amber); line-height: 1.55">
                       当前未接入代码托管平台仓库，写回动作不可用；请先到「分诊总览」登录平台账号或填写仓库地址并同步。
                     </div>
@@ -283,6 +291,8 @@
             </div>
           </div>
 
+          <CollaborationPanel :issue="issue" @updated="onIssueUpdated" />
+
           <div class="card" style="padding: 16px; margin-top: 14px">
             <div class="section-head" style="margin-bottom: 10px">
               <div>
@@ -294,13 +304,13 @@
               请先接入真实代码托管仓库后再执行 Issue 操作。
             </div>
             <div v-else class="repo-ops">
-              <el-button :loading="repoActionBusy === 'comment'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="commentIssue">
+              <el-button :loading="repoActionBusy === 'comment'" :disabled="!!repoActionBusy || !repoState.status?.hasToken || !writable" @click="commentIssue">
                 <el-icon><ChatDotRound /></el-icon>追加评论
               </el-button>
-              <el-button v-if="issue.github?.state !== 'closed'" type="danger" plain :loading="repoActionBusy === 'close'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="closeIssue">
+              <el-button v-if="issue.github?.state !== 'closed'" type="danger" plain :loading="repoActionBusy === 'close'" :disabled="!!repoActionBusy || !repoState.status?.hasToken || !writable" @click="closeIssue">
                 <el-icon><CircleClose /></el-icon>关闭 Issue
               </el-button>
-              <el-button v-else :loading="repoActionBusy === 'reopen'" :disabled="!!repoActionBusy || !repoState.status?.hasToken" @click="reopenIssue">
+              <el-button v-else :loading="repoActionBusy === 'reopen'" :disabled="!!repoActionBusy || !repoState.status?.hasToken || !writable" @click="reopenIssue">
                 <el-icon><RefreshLeft /></el-icon>重新打开 Issue
               </el-button>
             </div>
@@ -320,7 +330,9 @@ import { ElMessageBox } from 'element-plus'
 import { api } from '../api'
 import { MAIN_AGENT_ICON, SUB_AGENT_ICON, agentLabel, displayAgentText } from '../agentIdentity'
 import AgentLiveStage from '../components/AgentLiveStage.vue'
+import CollaborationPanel from '../components/CollaborationPanel.vue'
 import { buildLiveRun } from '../agentRuns'
+import { canWrite } from '../auth'
 import { loadRepoStatus, repoState } from '../repo'
 import { downloadJsonReport, downloadMarkdownReport, downloadPdfReport } from '../report'
 import type { DelegationTicket, Issue, TraceFull, TriageFull } from '../types'
@@ -332,6 +344,11 @@ const triage = ref<TriageFull | null>(null)
 const trace = ref<TraceFull | null>(null)
 const exporting = ref(false)
 const repoActionBusy = ref<'' | 'comment' | 'close' | 'reopen'>('')
+const writable = computed(() => canWrite())
+
+function onIssueUpdated(updated: Issue) {
+  issue.value = updated
+}
 const loading = ref(true)
 const error = ref('')
 const busy = ref<'' | 'triage' | 'approve' | 'reject'>('')

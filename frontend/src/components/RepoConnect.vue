@@ -37,11 +37,11 @@
           </div>
         </div>
         <div class="repo-actions">
-          <el-button type="primary" :loading="repoState.syncing" @click="handleSync">
+          <el-button type="primary" :loading="repoState.syncing" :disabled="!writable" @click="handleSync">
             <el-icon><Refresh /></el-icon>{{ repoState.syncing ? '正在同步…' : `同步 ${repoState.status.providerName || ''} Issues` }}
           </el-button>
-          <el-button @click="startSwitch"><el-icon><Switch /></el-icon>更换仓库</el-button>
-          <el-button link type="danger" :disabled="repoState.syncing" @click="handleDisconnect">断开连接</el-button>
+          <el-button :disabled="!writable" @click="startSwitch"><el-icon><Switch /></el-icon>更换仓库</el-button>
+          <el-button link type="danger" :disabled="repoState.syncing || !writable" @click="handleDisconnect">断开连接</el-button>
         </div>
       </div>
       <div v-if="notice" class="repo-notice">{{ notice }}</div>
@@ -74,7 +74,7 @@
             <p>授权后列出你账户下的仓库，一键连接并同步 Issues；写回仍受人工确认与治理红线约束。</p>
           </div>
           <div class="platform-cta-actions">
-            <button v-for="p in platformProviders" :key="p.key" type="button" class="platform-pick" @click="openPlatformDialog(p.key)">
+            <button v-for="p in platformProviders" :key="p.key" type="button" class="platform-pick" :disabled="!writable" @click="openPlatformDialog(p.key)">
               <span class="platform-pick-glyph" :style="{ background: p.color }">{{ p.glyph }}</span>{{ p.name }} 登录
             </button>
           </div>
@@ -92,8 +92,8 @@
             </div>
             <div class="platform-account-actions">
               <el-button link size="small" :loading="reposLoading" @click="loadRepos(true)"><el-icon><Refresh /></el-icon>刷新仓库</el-button>
-              <el-button link size="small" @click="openPlatformDialog(platform.provider)"><el-icon><Switch /></el-icon>更换账号</el-button>
-              <el-button link size="small" type="danger" @click="unbindPlatform">解除绑定</el-button>
+              <el-button link size="small" :disabled="!writable" @click="openPlatformDialog(platform.provider)"><el-icon><Switch /></el-icon>更换账号</el-button>
+              <el-button link size="small" type="danger" :disabled="!writable" @click="unbindPlatform">解除绑定</el-button>
             </div>
           </div>
 
@@ -134,7 +134,7 @@
                   type="primary"
                   size="small"
                   :loading="connectingId === repo.id"
-                  :disabled="!!connectingId || !repo.hasIssues"
+                  :disabled="!!connectingId || !repo.hasIssues || !writable"
                   @click="connectFromList(repo)"
                 >
                   {{ repo.hasIssues ? '连接并同步' : '未开启 Issues' }}
@@ -159,7 +159,7 @@
             size="large"
             placeholder="https://github.com/owner/repo、https://gitlab.com/group/repo 或 https://gitee.com/owner/repo"
             :prefix-icon="Link"
-            :disabled="repoState.connecting"
+            :disabled="repoState.connecting || !writable"
             clearable
           />
         </div>
@@ -172,11 +172,11 @@
             show-password
             placeholder="GitHub / GitLab / Gitee 个人访问令牌（仅保存在服务端内存）"
             :prefix-icon="Key"
-            :disabled="repoState.connecting"
+            :disabled="repoState.connecting || !writable"
           />
         </div>
         <div class="repo-submit-row">
-          <el-button type="primary" size="large" native-type="submit" :loading="repoState.connecting" class="repo-submit">
+          <el-button type="primary" size="large" native-type="submit" :loading="repoState.connecting" :disabled="!writable" class="repo-submit">
             <el-icon v-if="!repoState.connecting"><Refresh /></el-icon>
             {{ repoState.connecting ? '正在读取仓库与 Issues…' : '连接并同步 Issues' }}
           </el-button>
@@ -197,6 +197,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Connection, Key, Link, Loading, Refresh, Search, Switch, TopRight, Warning, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '../api'
+import { canWrite } from '../auth'
 import { connectRepo, disconnectRepo, loadRepoStatus, repoState, syncRepo } from '../repo'
 import { platformList, platformMeta } from '../platforms'
 import PlatformAuthDialog from './PlatformAuthDialog.vue'
@@ -210,6 +211,7 @@ const showForm = ref(false)
 const notice = ref('')
 const tab = ref<'mine' | 'manual'>('mine')
 const platformProviders = platformList()
+const writable = computed(() => canWrite())
 
 const platform = ref<PlatformLink | null>(null)
 const repos = ref<PlatformRepo[]>([])
@@ -239,6 +241,7 @@ function formatSyncTime(value: string) {
 }
 
 function openPlatformDialog(providerKey: string) {
+  if (!writable.value) return
   dialogProvider.value = providerKey || 'github'
   platformDialog.value = true
 }

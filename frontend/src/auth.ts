@@ -60,6 +60,14 @@ export function isLoggedIn(): boolean {
   return Boolean(authState.token)
 }
 
+export function isViewer(): boolean {
+  return authState.user?.role === '只读访客'
+}
+
+export function canWrite(): boolean {
+  return Boolean(authState.user) && authState.user?.role !== '只读访客'
+}
+
 export async function loginRequest(username: string, password: string): Promise<AuthUser> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 10000)

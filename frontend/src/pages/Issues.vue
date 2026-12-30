@@ -7,17 +7,25 @@
         <p class="page-sub">安全类始终置顶；每条结论都只是建议，写回由维护者人工确认。点击任意 Issue 查看分诊依据与 4 个 dak 结果。</p>
       </div>
       <div class="page-actions">
-        <el-button v-if="repoState.status?.connected" type="primary" :loading="repoState.syncing" @click="syncFromGitHub">
+        <el-button v-if="repoState.status?.connected" type="primary" :loading="repoState.syncing" :disabled="!writable" @click="syncFromGitHub">
           <el-icon><Refresh /></el-icon>{{ repoState.syncing ? '同步中…' : `同步 ${repoState.status.providerName || ''} Issues` }}
         </el-button>
         <el-button v-else type="primary" @click="$router.push('/')"><el-icon><Connection /></el-icon>接入代码托管仓库</el-button>
-        <el-button @click="showNew = true"><el-icon><Plus /></el-icon>新建本地 Issue</el-button>
+        <el-button :disabled="!writable" @click="showNew = true"><el-icon><Plus /></el-icon>新建本地 Issue</el-button>
       </div>
     </div>
 
     <el-alert v-if="actionError" type="error" show-icon :closable="true" style="margin-bottom: 14px" @close="actionError = ''">
       <template #title>操作未完成</template>{{ actionError }}
     </el-alert>
+    <el-alert
+      v-if="!writable"
+      type="info"
+      :closable="false"
+      show-icon
+      style="margin-bottom: 14px"
+      title="当前为只读访客账号：可查看 Issue 与 PR、查看分诊详情并下载报告，但不能分诊、评论、认领、合并或写回。"
+    />
 
     <div v-if="repoState.status?.connected" class="repo-view-tabs" role="tablist" aria-label="Issue 与 PR 视图">
       <button type="button" class="repo-view-tab" :class="{ active: view === 'issues' }" role="tab" :aria-selected="view === 'issues'" @click="view = 'issues'">
@@ -130,7 +138,7 @@
           <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: none">
             <el-tag size="small" :type="statusTagType(issue.status)" effect="light">{{ statusLabel(issue.status) }}</el-tag>
             <div style="display: flex; align-items: center; gap: 8px">
-              <el-button v-if="issue.status === 'pending'" size="small" type="primary" :loading="busyId === issue.id" @click.stop="runTriage(issue)">
+              <el-button v-if="issue.status === 'pending'" size="small" type="primary" :loading="busyId === issue.id" :disabled="!writable" @click.stop="runTriage(issue)">
                 <el-icon><MagicStick /></el-icon> 运行分诊
               </el-button>
               <span v-else style="font-size: 11px; color: var(--muted)">{{ issue.triage?.owners?.[0]?.name || '待确认负责人' }}</span>
@@ -197,10 +205,10 @@
               </div>
             </div>
             <div class="pr-actions">
-              <el-button size="small" :loading="prBusy === `${pr.id}:comment`" :disabled="!!prBusy" @click="commentPull(pr)">评论</el-button>
-              <el-button v-if="pr.state === 'open'" size="small" type="primary" :loading="prBusy === `${pr.id}:merge`" :disabled="!!prBusy || pr.draft" @click="actPull(pr, 'merge')">合并</el-button>
-              <el-button v-if="pr.state === 'open'" size="small" type="danger" plain :loading="prBusy === `${pr.id}:close`" :disabled="!!prBusy" @click="actPull(pr, 'close')">关闭</el-button>
-              <el-button v-else size="small" :loading="prBusy === `${pr.id}:reopen`" :disabled="!!prBusy" @click="actPull(pr, 'reopen')">重新打开</el-button>
+              <el-button size="small" :loading="prBusy === `${pr.id}:comment`" :disabled="!!prBusy || !writable" @click="commentPull(pr)">评论</el-button>
+              <el-button v-if="pr.state === 'open'" size="small" type="primary" :loading="prBusy === `${pr.id}:merge`" :disabled="!!prBusy || pr.draft || !writable" @click="actPull(pr, 'merge')">合并</el-button>
+              <el-button v-if="pr.state === 'open'" size="small" type="danger" plain :loading="prBusy === `${pr.id}:close`" :disabled="!!prBusy || !writable" @click="actPull(pr, 'close')">关闭</el-button>
+              <el-button v-else size="small" :loading="prBusy === `${pr.id}:reopen`" :disabled="!!prBusy || !writable" @click="actPull(pr, 'reopen')">重新打开</el-button>
               <a :href="pr.htmlUrl" target="_blank" rel="noopener noreferrer" class="pr-link" title="在代码托管平台查看"><el-icon :size="14"><TopRight /></el-icon></a>
             </div>
           </div>
@@ -229,6 +237,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api'
+import { canWrite } from '../auth'
 import EmptyState from '../components/EmptyState.vue'
 import { loadRepoStatus, repoState, syncRepo } from '../repo'
 import type { Issue, RepoPull } from '../types'
@@ -271,6 +280,7 @@ const statusOptions = [
 
 const hasFilter = computed(() => q.value !== '' || type.value !== 'all' || status.value !== 'all')
 const hasTypeOrStatusFilter = computed(() => type.value !== 'all' || status.value !== 'all')
+const writable = computed(() => canWrite())
 const emptyCopy = computed(() => {
   if (repoState.status?.connected) {
     if (hasFilter.value) {
@@ -334,6 +344,7 @@ function onPageChange(next: number) {
 }
 
 async function runTriage(issue: Issue) {
+  if (!writable.value) return
   busyId.value = issue.id
   actionError.value = ''
   try {

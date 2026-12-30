@@ -1,4 +1,6 @@
 import type {
+  CollabComment,
+  CollabSnapshot,
   ConfigResponse,
   Issue,
   LlmInfo,
@@ -6,6 +8,9 @@ import type {
   PlatformRepo,
   RepoPull,
   RepoStatus,
+  SharedIssuePayload,
+  ShareLink,
+  TeamMember,
   SecurityResponse,
   StatsResponse,
   TraceFull,
@@ -263,6 +268,41 @@ export const api = {
     await detectMode()
     if (demoMode) return errDemo('执行仓库 PR 操作')
     return request<{ pull: RepoPull; message: string }>(`/repo/pulls/${id}/action`, { method: 'POST', body: JSON.stringify(payload) }, 60000)
+  },
+  async team() {
+    await detectMode()
+    if (demoMode) return { members: [] as TeamMember[], me: null as TeamMember | null, permissions: { canWrite: false, isViewer: true, role: '离线演示' } }
+    return request<{ members: TeamMember[]; me: TeamMember | null; permissions: { canWrite: boolean; isViewer: boolean; role: string } }>('/team')
+  },
+  async issueCollab(id: string) {
+    await detectMode()
+    if (demoMode) return errDemo('读取团队协作信息')
+    return request<CollabSnapshot>(`/issues/${id}/collab`)
+  },
+  async addIssueComment(id: string, text: string) {
+    await detectMode()
+    if (demoMode) return errDemo('发表团队评论')
+    return request<{ comment: CollabComment; comments: CollabComment[]; mentions: { username: string; handle: string; name: string; role?: string }[] }>(`/issues/${id}/comments`, { method: 'POST', body: JSON.stringify({ text }) }, 30000)
+  },
+  async assignIssue(id: string, payload: { username?: string; self?: boolean; clear?: boolean }) {
+    await detectMode()
+    if (demoMode) return errDemo('认领或转交 Issue')
+    return request<{ issue: Issue; comments: CollabComment[]; message: string }>(`/issues/${id}/assign`, { method: 'POST', body: JSON.stringify(payload) }, 30000)
+  },
+  async createShareLink(id: string, rotate = false) {
+    await detectMode()
+    if (demoMode) return errDemo('创建只读分享链接')
+    return request<{ share: ShareLink }>(`/issues/${id}/share`, { method: 'POST', body: JSON.stringify({ rotate }) })
+  },
+  async revokeShareLink(id: string) {
+    await detectMode()
+    if (demoMode) return errDemo('取消分享链接')
+    return request<{ ok: boolean; share: null }>(`/issues/${id}/share`, { method: 'DELETE' })
+  },
+  async sharedIssue(token: string) {
+    await detectMode()
+    if (demoMode) return errDemo('读取分享内容')
+    return request<SharedIssuePayload>(`/shared/${encodeURIComponent(token)}`, undefined, 30000)
   },
   async platformSession() {
     await detectMode()

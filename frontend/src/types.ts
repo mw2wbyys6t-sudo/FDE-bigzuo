@@ -199,12 +199,62 @@ export interface GithubIssueMeta {
   comments: number
 }
 
+export interface TeamMember {
+  username: string
+  handle: string
+  name: string
+  role: string
+  color?: string
+}
+
+export interface CollabComment {
+  id: string
+  kind: 'comment' | 'system'
+  author: TeamMember
+  text: string
+  mentions?: { username: string; handle: string; name: string; role?: string }[]
+  createdAt: string
+}
+
+export interface CollabAssignee extends TeamMember {
+  assignedBy?: string
+  assignedAt?: string
+}
+
+export interface ShareLink {
+  token: string
+  path: string
+  createdAt: string
+  expiresAt: string
+  createdBy?: TeamMember
+}
+
+export interface CollabSnapshot {
+  comments: CollabComment[]
+  team: TeamMember[]
+  me: TeamMember
+  permissions: { canWrite: boolean; isViewer: boolean; role: string }
+  assignee: CollabAssignee | null
+  share: ShareLink | null
+}
+
+export interface SharedIssuePayload {
+  readOnly: boolean
+  sharedAt: string
+  expiresAt: string
+  sharedBy: TeamMember
+  issue: Issue
+  triage: TriageFull | null
+  trace: TraceFull | null
+}
+
 export interface Issue {
   id: string
   number: number
   externalNumber?: string
   provider?: string
   providerName?: string
+  collabAssignee?: CollabAssignee | null
   title: string
   body: string
   author: string

@@ -100,6 +100,10 @@
               <b>安全负责人</b>
               <span class="mono">security / security123</span>
             </button>
+            <button type="button" class="demo-account wide" @click="fill('viewer', 'viewer123')">
+              <b>只读访客（协作查看）</b>
+              <span class="mono">viewer / viewer123 · 只能查看与下载，不能写回</span>
+            </button>
           </div>
         </div>
 
@@ -341,6 +345,7 @@ async function submit() {
   transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
 }
 .demo-account:hover { border-color: var(--green); background: #fff; transform: translateY(-1px); }
+.demo-account.wide { grid-column: 1 / -1; }
 .demo-account b { font-size: 12px; }
 .demo-account span { font-size: 10.5px; color: var(--muted); }
 .login-foot { margin-top: 18px; font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.65; }

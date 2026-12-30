@@ -18,6 +18,40 @@ const PORT = Number(process.env.PORT || 8000)
 const ACCOUNTS = {
   maintainer: { password: 'issuepilot123', user: { username: 'maintainer', name: '林维护', role: '维护者' } },
   security: { password: 'security123', user: { username: 'security', name: '安全值班', role: '安全负责人' } },
+  viewer: { password: 'viewer123', user: { username: 'viewer', name: '访客协作', role: '只读访客' } },
+}
+
+const TEAM_MEMBERS = [
+  { username: 'maintainer', handle: '@maintainer', name: '林维护', role: '维护者', color: '#0f6b4f' },
+  { username: 'security', handle: '@security-oncall', name: '安全值班', role: '安全负责人', color: '#b42318' },
+  { username: 'maintainer-lin', handle: '@maintainer-lin', name: '林工', role: 'API / 服务端维护者', color: '#0e7490' },
+  { username: 'maintainer-yu', handle: '@maintainer-yu', name: '余工', role: 'Web 前端维护者', color: '#2563eb' },
+  { username: 'maintainer-zhao', handle: '@maintainer-zhao', name: '赵工', role: '文档维护者', color: '#6d28d9' },
+  { username: 'maintainer-chen', handle: '@maintainer-chen', name: '陈工', role: 'CLI 维护者', color: '#c2410c' },
+  { username: 'viewer', handle: '@viewer', name: '访客协作', role: '只读访客', color: '#6b7280' },
+]
+
+function actorFromUser(user) {
+  const raw = String(user?.username || '')
+  const team = TEAM_MEMBERS.find((m) => m.username === raw)
+  if (team) return { ...team, role: user.role || team.role }
+  const login = raw.includes(':') ? raw.split(':').slice(1).join(':') : raw
+  return {
+    username: raw,
+    handle: `@${login}`,
+    name: user?.name || login || '成员',
+    role: user?.role || '成员',
+    color: '#0f6b4f',
+  }
+}
+
+function isReadOnlyUser(user) {
+  return user?.role === '只读访客'
+}
+
+function permissionsFor(user) {
+  const readOnly = isReadOnlyUser(user)
+  return { canWrite: !readOnly, isViewer: readOnly, role: user?.role || '成员' }
 }
 
 function seedFile() {
@@ -56,6 +90,8 @@ const state = {
   triages: new Map(),
   traces: new Map(),
   pulls: new Map(),
+  discussions: new Map(),
+  shareLinks: new Map(),
   audit: [],
   config: seed.config || {},
   security: seed.security || {},
@@ -535,6 +571,47 @@ function currentUser(req) {
   return currentSession(req)?.user || null
 }
 
+function ensureDiscussion(issueId) {
+  if (!state.discussions.has(issueId)) state.discussions.set(issueId, [])
+  return state.discussions.get(issueId)
+}
+
+function pushSystemNote(issueId, actor, text) {
+  const list = ensureDiscussion(issueId)
+  list.push({
+    id: shortId('note'),
+    kind: 'system',
+    author: actor,
+    text: String(text || ''),
+    mentions: [],
+    createdAt: nowISO(),
+  })
+}
+
+function publicShareFor(issueId) {
+  for (const record of state.shareLinks.values()) {
+    if (record.issueId !== issueId) continue
+    if (record.expiresAt && record.expiresAt < Date.now()) {
+      state.shareLinks.delete(record.token)
+      continue
+    }
+    return {
+      token: record.token,
+      path: `/#/share/${record.token}`,
+      createdAt: record.createdAt,
+      expiresAt: new Date(record.expiresAt).toISOString(),
+      createdBy: record.createdBy,
+    }
+  }
+  return null
+}
+
+function denyReadOnly(res, user) {
+  if (!isReadOnlyUser(user)) return false
+  sendJson(res, 403, { detail: '当前为只读访客账号，仅可查看，不能执行写操作。' })
+  return true
+}
+
 function saveAudit(items) {
   for (const item of items) state.audit.push(item)
 }
@@ -596,7 +673,7 @@ async function handleApi(req, res, url) {
     if (!account || account.password !== password) return sendJson(res, 401, { detail: '用户名或密码不正确' })
     const token = randomToken()
     sessions.set(token, { user: account.user, expires: Date.now() + 24 * 3600 * 1000 })
-    return sendJson(res, 200, { token, user: account.user, expiresIn: 86400 })
+    return sendJson(res, 200, { token, user: account.user, permissions: permissionsFor(account.user), expiresIn: 86400 })
   }
   if (method === 'POST' && pathname === '/api/auth/platform/login') {
     let payload = {}
@@ -622,18 +699,41 @@ async function handleApi(req, res, url) {
         platform: { provider: account.provider, providerName: account.providerName, token: accessToken, account },
       }
       sessions.set(sessionToken, session)
-      return sendJson(res, 200, { token: sessionToken, user, platform: publicPlatform(session), expiresIn: 86400 })
+      return sendJson(res, 200, { token: sessionToken, user, platform: publicPlatform(session), permissions: permissionsFor(user), expiresIn: 86400 })
     } catch (e) {
       const message = e instanceof Error ? e.message : '代码托管平台账号验证失败'
       return sendJson(res, /无效|过期|权限|令牌|请填写|不支持/.test(message) ? 401 : 502, { detail: message })
     }
   }
 
+  const sharedMatch = pathname.match(/^\/api\/shared\/([^/]+)$/)
+  if (method === 'GET' && sharedMatch) {
+    const shareToken = decodeURIComponent(sharedMatch[1])
+    const record = state.shareLinks.get(shareToken)
+    if (!record || (record.expiresAt && record.expiresAt < Date.now())) {
+      if (record) state.shareLinks.delete(shareToken)
+      return sendJson(res, 404, { detail: '分享链接不存在或已过期' })
+    }
+    const sharedIssue = state.issues.get(record.issueId)
+    if (!sharedIssue) return sendJson(res, 404, { detail: 'Issue 不存在或已失效' })
+    const sharedTriage = sharedIssue.triageId ? state.triages.get(sharedIssue.triageId) || null : null
+    const sharedTrace = sharedIssue.traceId ? serializeTraceWithAudit(state.traces.get(sharedIssue.traceId)) : null
+    return sendJson(res, 200, {
+      readOnly: true,
+      sharedAt: record.createdAt,
+      expiresAt: new Date(record.expiresAt).toISOString(),
+      sharedBy: record.createdBy,
+      issue: serializeIssue(sharedIssue),
+      triage: sharedTriage,
+      trace: sharedTrace,
+    })
+  }
+
   const session = currentSession(req)
   const user = session?.user || null
   if (!session || !user) return sendJson(res, 401, { detail: '请先登录' })
 
-  if (method === 'GET' && pathname === '/api/auth/me') return sendJson(res, 200, { user, platform: publicPlatform(session) })
+  if (method === 'GET' && pathname === '/api/auth/me') return sendJson(res, 200, { user, platform: publicPlatform(session), me: actorFromUser(user), permissions: permissionsFor(user) })
   if (method === 'POST' && pathname === '/api/auth/logout') {
     const token = bearer(req)
     sessions.delete(token)
@@ -641,8 +741,145 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true })
   }
 
+  if (method === 'GET' && pathname === '/api/team') {
+    return sendJson(res, 200, { members: TEAM_MEMBERS, me: actorFromUser(user), permissions: permissionsFor(user) })
+  }
+
+  const collabMatch = pathname.match(/^\/api\/issues\/([^/]+)\/collab$/)
+  if (method === 'GET' && collabMatch) {
+    const collabIssue = state.issues.get(decodeURIComponent(collabMatch[1]))
+    if (!collabIssue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    return sendJson(res, 200, {
+      comments: ensureDiscussion(collabIssue.id),
+      team: TEAM_MEMBERS,
+      me: actorFromUser(user),
+      permissions: permissionsFor(user),
+      assignee: collabIssue.collabAssignee || null,
+      share: publicShareFor(collabIssue.id),
+    })
+  }
+
+  const commentMatch = pathname.match(/^\/api\/issues\/([^/]+)\/comments$/)
+  if (method === 'POST' && commentMatch) {
+    if (denyReadOnly(res, user)) return
+    const commentIssue = state.issues.get(decodeURIComponent(commentMatch[1]))
+    if (!commentIssue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const textValue = String(payload.text || '').trim()
+    if (textValue.length < 1 || textValue.length > 2000) return sendJson(res, 400, { detail: '评论内容需为 1–2000 字' })
+    const actor = actorFromUser(user)
+    const mentionKeys = new Set()
+    const mentions = []
+    const hasMention = (token) => {
+      const escaped = String(token || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      if (!escaped) return false
+      return new RegExp(`${escaped}(?![A-Za-z0-9_-])`).test(textValue)
+    }
+    for (const m of TEAM_MEMBERS) {
+      if (hasMention(m.handle) || hasMention(`@${m.username}`) || hasMention(`@${m.name}`)) {
+        if (!mentionKeys.has(m.username)) {
+          mentionKeys.add(m.username)
+          mentions.push({ username: m.username, handle: m.handle, name: m.name, role: m.role })
+        }
+      }
+    }
+    if ((hasMention(actor.handle) || hasMention(`@${actor.username}`)) && !mentionKeys.has(actor.username)) {
+      mentions.push({ username: actor.username, handle: actor.handle, name: actor.name, role: actor.role })
+    }
+    const comment = {
+      id: shortId('cmt'),
+      kind: 'comment',
+      author: actor,
+      text: textValue,
+      mentions,
+      createdAt: nowISO(),
+    }
+    const list = ensureDiscussion(commentIssue.id)
+    list.push(comment)
+    commentIssue.updatedAt = nowISO()
+    saveAudit([{
+      id: shortId('aud'), traceId: commentIssue.traceId || 'collab', triageId: commentIssue.triageId || 'collab',
+      issueId: commentIssue.id, issueNumber: commentIssue.number,
+      agent: 'team_comment', agentTitle: '团队评审评论', owner: user.username, action: 'comment', status: 'completed',
+      matchedRules: mentions.length ? [`mentions=${mentions.map((m) => m.handle).join(',')}`] : ['team_review=true'],
+      type: '—', evidence: '—', labels: [], ownerCandidate: '—', timestamp: nowISO(), note: textValue.slice(0, 200), actions: ['comment'],
+    }])
+    return sendJson(res, 200, { comment, comments: list, mentions })
+  }
+
+  const assignMatch = pathname.match(/^\/api\/issues\/([^/]+)\/assign$/)
+  if (method === 'POST' && assignMatch) {
+    if (denyReadOnly(res, user)) return
+    const assignIssue = state.issues.get(decodeURIComponent(assignMatch[1]))
+    if (!assignIssue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
+    const actor = actorFromUser(user)
+    let target = null
+    if (!payload.clear) {
+      if (payload.self) target = actor
+      else {
+        const raw = String(payload.username || '').trim()
+        target = TEAM_MEMBERS.find((m) => m.username === raw || m.handle === raw) || (raw && raw === user.username ? actor : null)
+      }
+      if (!target) return sendJson(res, 400, { detail: '请选择有效的团队成员' })
+    }
+    const previous = assignIssue.collabAssignee || null
+    assignIssue.collabAssignee = target ? {
+      username: target.username, handle: target.handle, name: target.name, role: target.role, color: target.color,
+      assignedBy: actor.name, assignedAt: nowISO(),
+    } : null
+    assignIssue.updatedAt = nowISO()
+    let noteText = ''
+    if (!target) noteText = `${actor.name} 取消了 Issue 认领`
+    else if (previous && previous.username !== target.username) noteText = `${actor.name} 将 Issue 从 ${previous.name} 转交给 ${target.name}（${target.handle}）`
+    else if (target.username === actor.username) noteText = `${actor.name} 认领了该 Issue`
+    else noteText = `${actor.name} 将 Issue 指派给 ${target.name}（${target.handle}）`
+    pushSystemNote(assignIssue.id, actor, noteText)
+    saveAudit([{
+      id: shortId('aud'), traceId: assignIssue.traceId || 'collab', triageId: assignIssue.triageId || 'collab',
+      issueId: assignIssue.id, issueNumber: assignIssue.number,
+      agent: 'team_assign', agentTitle: '任务认领与交接', owner: user.username, action: target ? (previous ? 'transfer' : 'assign') : 'unassign', status: 'completed',
+      matchedRules: ['human_confirm=true', 'team_collab=true'], type: '—', evidence: '—', labels: [], ownerCandidate: target ? target.handle : '—',
+      timestamp: nowISO(), note: noteText, actions: ['assign'],
+    }])
+    return sendJson(res, 200, { issue: serializeIssue(assignIssue), comments: ensureDiscussion(assignIssue.id), message: noteText })
+  }
+
+  const shareMatch = pathname.match(/^\/api\/issues\/([^/]+)\/share$/)
+  if (method === 'POST' && shareMatch) {
+    if (denyReadOnly(res, user)) return
+    const shareIssue = state.issues.get(decodeURIComponent(shareMatch[1]))
+    if (!shareIssue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    let payload = {}
+    try { payload = JSON.parse((await readBody(req)) || '{}') } catch { payload = {} }
+    let existing = publicShareFor(shareIssue.id)
+    if (existing && !payload.rotate) return sendJson(res, 200, { share: existing })
+    if (existing) state.shareLinks.delete(existing.token)
+    const shareToken = randomToken()
+    state.shareLinks.set(shareToken, {
+      token: shareToken,
+      issueId: shareIssue.id,
+      createdBy: actorFromUser(user),
+      createdAt: nowISO(),
+      expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
+    })
+    return sendJson(res, 200, { share: publicShareFor(shareIssue.id) })
+  }
+  if (method === 'DELETE' && shareMatch) {
+    if (denyReadOnly(res, user)) return
+    const shareIssue = state.issues.get(decodeURIComponent(shareMatch[1]))
+    if (!shareIssue) return sendJson(res, 404, { detail: 'Issue 不存在' })
+    for (const [token, record] of state.shareLinks.entries()) {
+      if (record.issueId === shareIssue.id) state.shareLinks.delete(token)
+    }
+    return sendJson(res, 200, { ok: true, share: null })
+  }
+
   if (method === 'GET' && pathname === '/api/platform/session') return sendJson(res, 200, { platform: publicPlatform(session) })
   if (method === 'POST' && pathname === '/api/platform/connect') {
+    if (denyReadOnly(res, user)) return
     let payload = {}
     try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
     const providerKey = String(payload.provider || '').toLowerCase()
@@ -659,6 +896,7 @@ async function handleApi(req, res, url) {
     }
   }
   if (method === 'POST' && pathname === '/api/platform/disconnect') {
+    if (denyReadOnly(res, user)) return
     delete session.platform
     platformReposCache.delete(bearer(req))
     return sendJson(res, 200, { ok: true, platform: null })
@@ -698,6 +936,7 @@ async function handleApi(req, res, url) {
 
   if (method === 'GET' && pathname === '/api/repo/status') return sendJson(res, 200, repoStatusPayload())
   if (method === 'POST' && pathname === '/api/repo/connect') {
+    if (denyReadOnly(res, user)) return
     let payload = {}
     try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
     try {
@@ -730,6 +969,7 @@ async function handleApi(req, res, url) {
     }
   }
   if (method === 'POST' && pathname === '/api/repo/sync') {
+    if (denyReadOnly(res, user)) return
     if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
     try {
       const result = await syncRepository(
@@ -742,6 +982,7 @@ async function handleApi(req, res, url) {
     }
   }
   if (method === 'POST' && pathname === '/api/repo/disconnect') {
+    if (denyReadOnly(res, user)) return
     repoConfig.connected = false
     repoConfig.provider = 'github'
     repoConfig.providerName = 'GitHub'
@@ -774,6 +1015,7 @@ async function handleApi(req, res, url) {
   }
   const issueActionMatch = pathname.match(/^\/api\/repo\/issues\/([^/]+)\/action$/)
   if (method === 'POST' && issueActionMatch) {
+    if (denyReadOnly(res, user)) return
     const issue = state.issues.get(decodeURIComponent(issueActionMatch[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
     if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
@@ -804,6 +1046,7 @@ async function handleApi(req, res, url) {
   }
   const pullActionMatch = pathname.match(/^\/api\/repo\/pulls\/([^/]+)\/action$/)
   if (method === 'POST' && pullActionMatch) {
+    if (denyReadOnly(res, user)) return
     const pull = state.pulls.get(decodeURIComponent(pullActionMatch[1]))
     if (!pull) return sendJson(res, 404, { detail: 'PR 不存在或已刷新，请重新同步' })
     if (!repoConfig.connected) return sendJson(res, 400, { detail: '尚未连接代码托管仓库' })
@@ -850,6 +1093,7 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { items, total, page: currentPage, pageSize, totalPages, securityCount, generatedAt: nowISO() })
   }
   if (method === 'POST' && pathname === '/api/issues') {
+    if (denyReadOnly(res, user)) return
     let payload = {}
     try { payload = JSON.parse((await readBody(req)) || '{}') } catch { return sendJson(res, 400, { detail: '请求体格式错误' }) }
     const title = String(payload.title || '').trim()
@@ -881,6 +1125,7 @@ async function handleApi(req, res, url) {
   }
   const triageMatch = pathname.match(/^\/api\/issues\/([^/]+)\/triage$/)
   if (method === 'POST' && triageMatch) {
+    if (denyReadOnly(res, user)) return
     const issue = state.issues.get(decodeURIComponent(triageMatch[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
     const llmState = llmInfo()
@@ -903,6 +1148,7 @@ async function handleApi(req, res, url) {
   const approveMatch = pathname.match(/^\/api\/issues\/([^/]+)\/approve$/)
   const rejectMatch = pathname.match(/^\/api\/issues\/([^/]+)\/reject$/)
   if (method === 'POST' && (approveMatch || rejectMatch)) {
+    if (denyReadOnly(res, user)) return
     const issue = state.issues.get(decodeURIComponent((approveMatch || rejectMatch)[1]))
     if (!issue) return sendJson(res, 404, { detail: 'Issue 不存在' })
     let payload = {}
