@@ -1,5 +1,8 @@
 # 集成测试场景表草稿（编排 / 路由 / 并行 / 超时 / 安全插队）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **这是集成测试场景表草稿，不是集成通过、端到端通过或验收完成。** 所有场景状态均为「未执行」。
@@ -122,3 +125,27 @@
 - **本轮完成后停止。**
 - 不创建测试文件、不改代码、不创建 `ci.yml`、不运行服务、不运行测试、不提交、不推送、不建 PR/Issue、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key。
 - 后续只等用户指定下一份纯纸面草案，或等待授权运行环境与组长拍板。
+
+## 7. 上游对齐补充：主 Agent 分发、子 Agent 执行、结果回传与失败兜底（纸面准备，待环境可用后再实测）
+
+**对齐依据（只读核对）**：
+- `origin/tty的代码:docs/agents/main/README.md` 与 `backend/agent.go`：`buildMainPlanMock(issue)` 固定生成 4 个委托单（每子 Agent 1 Skill）；`aggregateMain(...)` 读取 4 路结果按规则汇总；`runPipeline` 当前不创建 LLM 客户端、不要求 Key，默认 `ISSUEPILOT_MODE=mock`。
+- `origin/tty的代码:backend/p4_agents.go`：`runP4SubAgent` 执行恰好 1 个 Skill + 可选 `P4Brain`，写 `_p4` 元数据（`skill_calls=1 / brain_used / data_assets`）；`backend/p4_contracts.go:p4Validate` 统一校验输出契约；`backend/p4_run_api.go` 提供单 Agent 只读调试接口。
+- `origin/p3/complete-delegation-contract`：`buildMainPlanMock`、`validateDelegationPlan`、`normalizeMode`（默认本地 Skill）、`backend/agent_test.go`；`origin/p3/accurate-trace-agent-count`：参与 Agent 计数排除基础设施与 skipped。
+- 上游自测函数（`main_agent_test.go`、`p4_agents_test.go`、`p4_run_api_test.go` 等）仅作对象定位，不代表 P5 实测结论。
+
+**调度链路与失败兜底用例补充（全部「未执行」）**：
+
+| 用例ID | 环节 | 输入 / 触发条件 | 预期断言（设计，非结果） | 必留证据 | 当前结果 |
+| --- | --- | --- | --- | --- | --- |
+| INT-DELEG-01 | 主 Agent 分发 | 标准 Issue，`ISSUEPILOT_MODE=mock` | `trace` 出现固定 4 路 `delegation_check`：`type_triage→classify_issue`、`evidence_check→check_evidence`、`label_owner→match_labels_and_owner`、`reply_draft→draft_reply`；六项委托字段齐全、`permission.mode=read_only` | `POST /api/issues/{id}/triage` 原始响应、`trace.events`、命令与退出码 | 未执行 |
+| INT-SUB-01 | 子 Agent 执行 | 4 路子 Agent 顺序执行 | 每次调用恰好 1 个 Skill；`_p4.skill_calls=1`、`owner=P4`、`brain_used=false`（mock）、`data_assets` 列出对应数据表 | `agentResults`、`trace.events`、`_p4` 元数据 | 未执行 |
+| INT-RESULT-01 | 结果回传 | 4 路合法输出汇总 | `aggregateMain` 产出 `triage / trace / audit`；安全类置 `priority=p0` 与 `security_escalated`；`auto_close=false`、写回需人工确认、安全类 `draft_md=null` | 原始 `triage`、`audit`、状态快照 | 未执行 |
+| INT-DELEG-API-01 | 单 Agent 只读调试链路 | `POST /api/p4/agents/{agentKey}/run` 4 个 key 链式调用 | 每次仅运行 1 Agent 1 Skill；`read_only=true`；不改变 store、不落库；未知 key/坏体按 404/400 拒绝 | 4 次原始请求/响应、store 前后快照 | 未执行 |
+| INT-FB-01 | 失败兜底 · 类型不明 | `type=unknown` 或低置信/规则冲突 | `fallback=human_triage`、`requires_human=true`；落人工并写统一审计，不静默改用本地替身结论 | `triage`、`trace`、`audit` | 未执行 |
+| INT-FB-02 | 失败兜底 · 证据/模块/前置缺失 | 缺重现步骤、模块不明、任一前置结论缺失 | 证据不足 → `missing` + `follow_up_questions`；模块不明 → `pending_confirm`；前置缺失 → `draft_md=null` + 人工复核 | 4 路 `agentResults`、`triage`、`audit` | 未执行 |
+| INT-FB-03 | 失败兜底 · 契约非法 / 承诺词 / 关闭表述 | `p4Validate` 拒绝或 `promiseFilter` 命中 | HTTP 或流水线返回明确错误；承诺/自动关闭被拦截；安全类无公开草稿；不跳过测试、不静默修正 | 原始错误输出、`promise_check`、`postGuard` 审计 | 未执行 |
+| INT-FB-04 | 失败兜底 · 安全回归 | 32 条基线安全样本（含 `sec-13`）与 `GET /api/security` | 逐条拆分 `security_detected / human_required / fallback_human / redline_held / unverified`；`pass=true` 不得直接等同安全命中；`sec-13` 需原始 `predicted/signals/requires_human/fallback` 核实 | 完整 `regression` 原始响应 + 派生拆分记录 | 未执行 |
+| INT-AUDIT-01 | 审计留痕 | 成功与失败两条链路 | `trace` 与 `audit` 记录对应 `traceId / issueId / agent / action / timestamp`；失败路径同样落审计；不记录真实凭据 | `GET /api/audit` 原始响应 | 未执行 |
+
+**边界说明**：P3/P4 代码尚未合并到 P5 最终基线（Q-01 未拍板）；真并行、工作队列与安全插队调度、整体/单子 Agent 超时仍无实现，且本机应用控制策略阻塞未解除。以上仅为纸面执行步骤，全部「未执行」。
