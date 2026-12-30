@@ -4,7 +4,7 @@
     <div class="loading-orb loading-orb-b" />
     <div class="loading-shell">
       <div class="loading-mark">
-        <el-icon :size="26"><List /></el-icon>
+        <img src="/brand/logo.png" alt="IssuePilot" />
         <span class="loading-ring" />
       </div>
       <div class="loading-brand font-display">IssuePilot</div>
@@ -132,37 +132,48 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 18% 12%, rgba(15, 107, 79, 0.12), transparent 34%),
-    radial-gradient(circle at 84% 86%, rgba(180, 35, 24, 0.07), transparent 32%),
+    radial-gradient(circle at 18% 12%, rgba(15, 107, 79, 0.13), transparent 34%),
+    radial-gradient(circle at 84% 86%, rgba(200, 162, 74, 0.12), transparent 32%),
     var(--bg);
 }
+.loading-page::before {
+  content: "";
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(15, 107, 79, 0.1) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(circle at 50% 45%, rgba(0,0,0,.5), transparent 68%);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, rgba(0,0,0,.5), transparent 68%);
+  pointer-events: none;
+}
 .loading-orb { position: absolute; border-radius: 50%; filter: blur(4px); pointer-events: none; animation: floatOrb 9s ease-in-out infinite; }
-.loading-orb-a { width: 420px; height: 420px; right: -140px; top: -160px; background: radial-gradient(circle, rgba(15, 107, 79, 0.13), transparent 64%); }
-.loading-orb-b { width: 340px; height: 340px; left: -120px; bottom: -140px; background: radial-gradient(circle, rgba(180, 35, 24, 0.09), transparent 64%); animation-delay: -3s; }
+.loading-orb-a { width: 420px; height: 420px; right: -140px; top: -160px; background: radial-gradient(circle, rgba(15, 107, 79, 0.14), transparent 64%); }
+.loading-orb-b { width: 340px; height: 340px; left: -120px; bottom: -140px; background: radial-gradient(circle, rgba(200, 162, 74, 0.12), transparent 64%); animation-delay: -3s; }
 .loading-shell {
   position: relative; z-index: 1; width: min(520px, 100%);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
-  box-shadow: 0 22px 60px rgba(23, 36, 30, 0.08);
-  padding: 36px 34px 30px; text-align: center;
+  background: linear-gradient(180deg, #fffefb, #fffcf5);
+  border: 1px solid rgba(206, 197, 177, 0.75); border-radius: 26px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 28px 70px -24px rgba(23, 36, 30, 0.22), 0 2px 8px rgba(23, 36, 30, 0.04);
+  padding: 38px 34px 30px; text-align: center;
 }
 .loading-mark {
-  width: 58px; height: 58px; margin: 0 auto; border-radius: 18px;
+  width: 66px; height: 66px; margin: 0 auto; border-radius: 19px;
   display: grid; place-items: center; position: relative;
-  background: var(--green-deep); color: #d7f2e3;
-  box-shadow: 0 10px 24px rgba(11, 53, 41, 0.22);
+  background: transparent;
+  box-shadow: 0 14px 28px -10px rgba(11, 53, 41, 0.35);
 }
+.loading-mark img { width: 100%; height: 100%; border-radius: 19px; display: block; }
 .loading-ring {
-  position: absolute; inset: -7px; border-radius: 22px;
-  border: 1.5px solid rgba(15, 107, 79, 0.28); border-top-color: var(--green);
+  position: absolute; inset: -8px; border-radius: 25px;
+  border: 1.5px solid rgba(15, 107, 79, 0.22); border-top-color: var(--green); border-right-color: rgba(200, 162, 74, 0.7);
   animation: spinRing 1.15s linear infinite;
 }
-.loading-brand { margin-top: 18px; font-size: 22px; font-weight: 700; letter-spacing: 0.4px; }
+.loading-brand { margin-top: 20px; font-size: 23px; font-weight: 700; letter-spacing: 0.5px; }
 .loading-title { margin-top: 6px; font-size: 14px; font-weight: 600; }
 .loading-sub-text { margin-top: 5px; font-size: 12px; color: var(--muted); min-height: 20px; }
 .loading-progress { height: 7px; border-radius: 999px; background: var(--line-soft); overflow: hidden; margin-top: 22px; }
 .loading-progress-inner {
   height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--green), #2a9c77);
+  background: linear-gradient(90deg, #0b5c44, #1b8f6a 55%, #d9b25a);
   transition: width 0.45s ease;
   position: relative;
 }

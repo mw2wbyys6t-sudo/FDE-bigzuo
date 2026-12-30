@@ -176,14 +176,22 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.repo-card { padding: 18px; margin-bottom: 16px; }
+.repo-card { padding: 20px; margin-bottom: 16px; overflow: hidden; }
+.repo-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 3px;
+  background: linear-gradient(90deg, var(--green), #2a9c77 44%, var(--gold));
+  opacity: .72;
+}
 .repo-loading { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; padding: 6px 0; }
 .repo-connected-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .repo-main { display: flex; gap: 12px; min-width: 0; flex: 1; }
 .repo-icon {
-  width: 38px; height: 38px; border-radius: 12px; flex: none;
-  display: grid; place-items: center; background: var(--green-soft); color: var(--green);
-  border: 1px solid #c4e2d3;
+  width: 40px; height: 40px; border-radius: 13px; flex: none;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #12805d, #0b4636);
+  color: #eef9f3;
+  border: 1px solid rgba(230, 194, 106, 0.36);
+  box-shadow: 0 8px 18px -8px rgba(11, 53, 41, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .repo-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .repo-name { font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }

@@ -3,7 +3,7 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">
-          <el-icon :size="20"><List /></el-icon>
+          <img src="/brand/logo.png" alt="IssuePilot" />
         </div>
         <div>
           <div class="brand-name font-display">IssuePilot</div>
@@ -42,7 +42,7 @@
 
     <header class="mobile-header">
       <div class="mobile-brand">
-        <div class="brand-mark small"><el-icon :size="16"><List /></el-icon></div>
+        <div class="brand-mark small"><img src="/brand/logo.png" alt="IssuePilot" /></div>
         <div>
           <div class="brand-name font-display" style="font-size: 17px">IssuePilot</div>
           <div class="brand-sub">智能分诊工作台</div>

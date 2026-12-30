@@ -235,8 +235,8 @@ function renderCharts() {
     const data = s.typeDistribution.filter((d) => d.value > 0).map((d) => ({ name: shortNames[d.type] || d.name, value: d.value, itemStyle: { color: d.color } }))
     pieChart.setOption({
       tooltip: { trigger: 'item' },
-      series: [{ type: 'pie', radius: ['54%', '78%'], center: ['50%', '50%'], avoidLabelOverlap: true, itemStyle: { borderRadius: 4, borderColor: '#fffdf8', borderWidth: 2 }, label: { show: false }, data }],
-      graphic: [{ type: 'text', left: 'center', top: '42%', style: { text: String(totalTyped.value), fontSize: 26, fontWeight: 700, fill: '#17241e', fontFamily: 'Georgia' } }, { type: 'text', left: 'center', top: '58%', style: { text: '已分诊', fontSize: 11, fill: '#68746c' } }],
+      series: [{ type: 'pie', radius: ['56%', '80%'], center: ['50%', '50%'], avoidLabelOverlap: true, itemStyle: { borderRadius: 6, borderColor: '#fffefb', borderWidth: 2 }, label: { show: false }, data }],
+      graphic: [{ type: 'text', left: 'center', top: '42%', style: { text: String(totalTyped.value), fontSize: 27, fontWeight: 700, fill: '#14201a', fontFamily: 'Georgia' } }, { type: 'text', left: 'center', top: '58%', style: { text: '已分诊', fontSize: 11, fill: '#68746c' } }],
     })
   }
   if (lineRef.value) {
@@ -247,8 +247,20 @@ function renderCharts() {
       xAxis: { type: 'category', data: s.trend.map((t) => t.date), axisLine: { lineStyle: { color: '#d9d3c4' } }, axisLabel: { color: '#7b877f', fontSize: 11 } },
       yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#ece7db', type: 'dashed' } }, axisLabel: { color: '#7b877f', fontSize: 11 } },
       series: [
-        { name: '全部进件', type: 'line', smooth: true, data: s.trend.map((t) => t.issues), lineStyle: { color: '#0f6b4f', width: 2 }, itemStyle: { color: '#0f6b4f' }, areaStyle: { color: 'rgba(15,107,79,.14)' }, symbolSize: 5 },
-        { name: '安全类', type: 'line', smooth: true, data: s.trend.map((t) => t.security), lineStyle: { color: '#b42318', width: 2 }, itemStyle: { color: '#b42318' }, areaStyle: { color: 'rgba(180,35,24,.12)' }, symbolSize: 5 },
+        {
+          name: '全部进件', type: 'line', smooth: true, data: s.trend.map((t) => t.issues),
+          lineStyle: { color: '#0f6b4f', width: 2.5, shadowColor: 'rgba(15,107,79,.28)', shadowBlur: 12, shadowOffsetY: 6 },
+          itemStyle: { color: '#0f6b4f', borderColor: '#fffefb', borderWidth: 2 },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(15,107,79,.24)' }, { offset: 1, color: 'rgba(15,107,79,.01)' }]) },
+          symbolSize: 6,
+        },
+        {
+          name: '安全类', type: 'line', smooth: true, data: s.trend.map((t) => t.security),
+          lineStyle: { color: '#b42318', width: 2 },
+          itemStyle: { color: '#b42318', borderColor: '#fffefb', borderWidth: 2 },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(180,35,24,.18)' }, { offset: 1, color: 'rgba(180,35,24,0)' }]) },
+          symbolSize: 5,
+        },
       ],
     })
   }
@@ -260,7 +272,13 @@ function renderCharts() {
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       xAxis: { type: 'value', splitLine: { lineStyle: { color: '#ece7db', type: 'dashed' } }, axisLabel: { color: '#7b877f', fontSize: 10 } },
       yAxis: { type: 'category', data: data.map((a) => a.name.replace(/^.*·\s*/, '')), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: '#5f6c64', fontSize: 10 } },
-      series: [{ type: 'bar', data: data.map((a) => a.avgMs), barWidth: 12, itemStyle: { color: '#0f6b4f', borderRadius: [0, 4, 4, 0] } }],
+      series: [{
+        type: 'bar', data: data.map((a) => a.avgMs), barWidth: 12,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [{ offset: 0, color: '#c8a24a' }, { offset: 1, color: '#0f6b4f' }]),
+          borderRadius: [0, 6, 6, 0],
+        },
+      }],
     })
   }
 }
