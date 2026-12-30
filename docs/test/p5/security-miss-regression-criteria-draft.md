@@ -4,10 +4,10 @@
 
 - **这是判定口径草案，不是测试报告，不是验收材料，不是签字材料。**
 - **不是 32/32、零漏报、红线 5/5。** 最终基线、工具链、契约口径与样本关系均未拍板。
-- **当前 `/api/security` 未取得响应，`regression` 不存在**（2026-12-23 20:27 +0800，`go run .` 生成的临时 `backend.exe` 被系统应用控制策略阻止，`CURL_EXIT=7 / HTTP_CODE=000`）。
-- **`sec-13` 只有纸面风险，没有实测结论**：不能判定漏报、通过或断言错误。
+- **2026-12-30 本地 mock 已取得 `/api/security` 完整响应（旧「未取得响应」描述作废）**：`total=32, passed=32, missed=0, allRedlinesPassed=true`；按本文件拆分口径 `security_detected=31`、`fallback_human=1`。结果仅对 `origin/main` mock 有效。
+- **`sec-13` 已有实测判定**：`predicted=unknown, confidence=0.3, signals=[], pass=true`。是否计为「漏报」取决于本文件拆分口径与组长拍板（Q-07 / Q-14）；拍板前只报 31 detected + 1 fallback，不写零漏报。
 - 本轮**不创建 `*_test.go`、不改 Go 代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 
 ## 2. 当前代码口径
 
