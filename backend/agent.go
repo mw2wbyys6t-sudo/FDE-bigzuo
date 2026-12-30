@@ -409,6 +409,11 @@ func matchLabelsMock(issue, typeResult, evidence map[string]any) map[string]any 
 			bestKW = hits
 		}
 	}
+	return resolveLabelResult(issueType, text, evidence, best, bestKW)
+}
+
+// 模块可以由不同方式匹配，标签和负责人统一由分诊结论与模块表生成。
+func resolveLabelResult(issueType, text string, evidence, best map[string]any, bestKW []string) map[string]any {
 	priority := "p2"
 	if issueType == "security" {
 		priority = "p0"
@@ -431,6 +436,9 @@ func matchLabelsMock(issue, typeResult, evidence map[string]any) map[string]any 
 	}
 	if issueType == "security" {
 		labels = append(labels, "security-escalated")
+		if len(ownerCandidates) > 0 && ownerCandidates[0]["name"] == "@security-oncall" {
+			ownerCandidates = ownerCandidates[1:]
+		}
 		ownerCandidates = append([]map[string]any{{
 			"name": "@security-oncall", "display_name": "安全值班",
 			"module": "security", "module_name": "安全与应急", "role": "安全负责人",
@@ -447,6 +455,9 @@ func matchLabelsMock(issue, typeResult, evidence map[string]any) map[string]any 
 	summary := ""
 	if best != nil {
 		summary = fmt.Sprintf("命中模块「%s」，建议标签 %s；负责人候选 %s。", str(best["name"]), strings.Join(labels, ", "), str(ownerCandidates[0]["name"]))
+	} else if issueType == "security" {
+		status = "pending_confirm"
+		summary = "模块待确认，建议由安全值班负责人 @security-oncall 处理，建议标签 " + strings.Join(labels, ", ") + "。"
 	} else {
 		status = "pending_confirm"
 		summary = fmt.Sprintf("模块不明，已标记 needs-confirm，等待人工确认；建议标签 %s。", strings.Join(labels, ", "))
@@ -1086,69 +1097,13 @@ func llmMatchLabels(issue, typeResult, evidence map[string]any, client *LLMClien
 		}
 	}
 	text := str(issue["title"]) + "\n" + str(issue["body"])
-	priority := "p2"
-	if issueType == "security" {
-		priority = "p0"
-	} else if issueType == "bug" && regexp.MustCompile(`(?is)(崩溃|闪退|数据丢失|无法启动|阻塞|crash|死循环|绕过登录)`).MatchString(text) {
-		priority = "p1"
-	}
-	typeLabel := map[string]string{"security": "security", "bug": "bug", "feature": "feature", "question": "question"}[issueType]
-	labels := []string{}
-	if typeLabel != "" {
-		labels = append(labels, typeLabel)
-	}
-	labels = append(labels, "priority/"+priority)
-	if best != nil {
-		labels = append(labels, "module/"+str(best["id"]))
-	}
-	if issueType == "security" {
-		labels = append(labels, "security-escalated")
-	}
-	allowedSet := map[string]bool{}
-	for _, n := range allowedNames {
-		allowedSet[n] = true
-	}
-	for _, lb := range toStrings(data["labels"]) {
-		if allowedSet[lb] && lb != "needs-triage" {
-			labels = append(labels, lb)
-		}
-	}
-	if str(evidence["status"]) == "insufficient" && issueType != "security" {
-		labels = append(labels, "needs-info")
-	}
-	if best == nil && issueType != "security" {
-		labels = append(labels, "needs-confirm")
-	}
-	labels = uniqueStrings(labels)
-	ownerCandidates := []map[string]any{}
-	if best != nil {
-		ownerCandidates = append(ownerCandidates, map[string]any{
-			"name": str(best["owner"]), "display_name": str(best["owner_name"]),
-			"module": str(best["id"]), "module_name": str(best["name"]), "role": "模块维护者",
-		})
-	}
-	if issueType == "security" {
-		ownerCandidates = append([]map[string]any{{
-			"name": "@security-oncall", "display_name": "安全值班",
-			"module": "security", "module_name": "安全与应急", "role": "安全负责人",
-		}}, ownerCandidates...)
-	}
 	keywords := toStrings(data["matched_keywords"])
 	if len(keywords) == 0 && best != nil {
 		keywords = containsAny(text, toStrings(best["keywords"]))
 	}
-	var moduleInfo any = nil
-	status := "pending_confirm"
-	summary := fmt.Sprintf("模块不明，已标记 needs-confirm，等待人工确认；建议标签 %s。", strings.Join(labels, ", "))
-	if best != nil {
-		moduleInfo = map[string]any{"id": str(best["id"]), "name": str(best["name"])}
-		status = "matched"
-		summary = fmt.Sprintf("命中模块「%s」，建议标签 %s；负责人候选 %s。", str(best["name"]), strings.Join(labels, ", "), str(ownerCandidates[0]["name"]))
-	}
-	return map[string]any{
-		"status": status, "module": moduleInfo, "labels": labels, "owner_candidates": ownerCandidates,
-		"matched_keywords": keywords, "summary": summary, "model_summary": txt(data["summary"], 220), "_llm": meta,
-	}, nil
+	result := resolveLabelResult(issueType, text, evidence, best, keywords)
+	result["_llm"] = meta
+	return result, nil
 }
 
 func llmBuildReply(issue, typeResult, evidence, labelResult, pre map[string]any, client *LLMClient) (map[string]any, error) {
