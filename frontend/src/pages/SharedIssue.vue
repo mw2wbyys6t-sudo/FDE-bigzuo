@@ -51,7 +51,7 @@
         </div>
 
         <div v-if="liveRun" class="card" style="padding: 18px; margin-bottom: 16px">
-          <AgentLiveStage :run="liveRun" live />
+          <AgentLiveStage :run="liveRun" live :sound="false" />
         </div>
 
         <template v-if="payload.triage">

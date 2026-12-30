@@ -38,6 +38,15 @@
             <el-icon :size="13"><RefreshRight /></el-icon>重播
           </button>
           <button type="button" class="stage-ctrl speed" :title="`当前速度 ${speed}x`" @click="toggleSpeed">{{ speed }}x</button>
+          <button
+            type="button"
+            class="stage-ctrl"
+            :class="{ muted: !soundEnabledState }"
+            :title="soundEnabledState ? '关闭智能体执行/完成音效' : '开启智能体执行/完成音效'"
+            @click="toggleSound"
+          >
+            <el-icon :size="13"><Bell v-if="soundEnabledState" /><Mute v-else /></el-icon>{{ soundEnabledState ? '音效' : '静音' }}
+          </button>
           <button type="button" class="stage-ctrl" title="跳过动画直接查看完整结果" @click="finishNow">
             看结果
           </button>
@@ -241,8 +250,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DEMO_RUNS, type CollabRun, type CollabTask } from '../agentRuns'
 import { MAIN_AGENT_ICON, SUB_AGENT_ICON, displayAgentText } from '../agentIdentity'
+import { playTaskCompleteSound, soundEnabledState, startAgentExecutingSound, toggleSound } from '../sound'
 
-const props = defineProps<{ run?: CollabRun; live?: boolean }>()
+const props = withDefaults(defineProps<{ run?: CollabRun; live?: boolean; sound?: boolean }>(), { sound: true })
 
 type ScenarioKey = keyof typeof DEMO_RUNS
 type Phase = 'plan' | 'dispatch' | 'work' | 'aggregate' | 'done'
@@ -303,8 +313,30 @@ function pausePlayback() {
   lastTs = 0
 }
 
+let stopExecSound: (() => void) | null = null
+let lastCompletedRun = ''
+
+function stopExecutingSound() {
+  if (stopExecSound) {
+    stopExecSound()
+    stopExecSound = null
+  }
+}
+
+function syncExecutionSound() {
+  if (!props.sound || !soundEnabledState.value) {
+    stopExecutingSound()
+    return
+  }
+  const running = playing.value && phase.value !== 'done'
+  if (running && !stopExecSound) stopExecSound = startAgentExecutingSound()
+  if (!running) stopExecutingSound()
+}
+
 function restart() {
   pausePlayback()
+  stopExecutingSound()
+  lastCompletedRun = ''
   elapsed.value = 0
   nextTick(() => {
     if (logRef.value) logRef.value.scrollTop = 0
@@ -521,6 +553,16 @@ watch(
   () => props.run,
   () => restart(),
 )
+watch([playing, phase, () => props.sound, soundEnabledState], () => syncExecutionSound())
+watch(phase, (next) => {
+  if (next !== 'done') return
+  stopExecutingSound()
+  if (!props.sound) return
+  const key = activeRun.value.id
+  if (lastCompletedRun === key) return
+  lastCompletedRun = key
+  playTaskCompleteSound()
+})
 
 onMounted(() => {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -529,9 +571,11 @@ onMounted(() => {
     return
   }
   startPlayback()
+  syncExecutionSound()
 })
 
 onBeforeUnmount(() => {
+  stopExecutingSound()
   pausePlayback()
 })
 </script>
@@ -573,6 +617,7 @@ onBeforeUnmount(() => {
 }
 .stage-ctrl.primary:hover { color: #fff; filter: brightness(1.06); }
 .stage-ctrl.speed { min-width: 42px; justify-content: center; color: var(--gold-deep); border-color: rgba(200, 162, 74, 0.35); background: var(--gold-soft); }
+.stage-ctrl.muted { color: var(--muted); background: var(--surface-2); }
 
 .stage-progress-row { display: flex; align-items: center; gap: 10px; margin: 12px 0 12px; }
 .stage-progress { flex: 1; height: 3px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }

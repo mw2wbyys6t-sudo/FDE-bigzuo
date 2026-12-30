@@ -30,6 +30,14 @@
               </el-dropdown-menu>
             </template>
           </el-dropdown>
+          <el-button
+            link
+            :title="soundEnabledState ? '关闭智能体执行 / 完成音效' : '开启智能体执行 / 完成音效'"
+            :aria-label="soundEnabledState ? '关闭音效' : '开启音效'"
+            @click="toggleSound"
+          >
+            <el-icon :size="16"><Bell v-if="soundEnabledState" /><Mute v-else /></el-icon>
+          </el-button>
           <el-button :disabled="!!busy" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
           <el-button :disabled="!!busy || !writable" :loading="busy === 'triage'" @click="runTriage"><el-icon><MagicStick /></el-icon>{{ triage ? '重新分诊' : '运行分诊' }}</el-button>
           <el-button v-if="issue.traceId" type="primary" @click="$router.push(`/traces/${issue.traceId}`)"><el-icon><Share /></el-icon>查看运行轨迹</el-button>
@@ -47,7 +55,7 @@
       />
 
       <div v-if="triage && liveRun" class="card" style="padding: 18px; margin-bottom: 16px">
-        <AgentLiveStage :run="liveRun" live />
+        <AgentLiveStage :run="liveRun" live :sound="false" />
       </div>
 
       <div class="detail-grid">
@@ -334,6 +342,7 @@ import CollaborationPanel from '../components/CollaborationPanel.vue'
 import { buildLiveRun } from '../agentRuns'
 import { canWrite } from '../auth'
 import { loadRepoStatus, repoState } from '../repo'
+import { playTaskCompleteSound, soundEnabledState, startAgentExecutingSound, toggleSound } from '../sound'
 import { downloadJsonReport, downloadMarkdownReport, downloadPdfReport } from '../report'
 import type { DelegationTicket, Issue, TraceFull, TriageFull } from '../types'
 import { formatDateTime, labelBadgeClass, statusLabel, timeAgo, TYPE_META } from '../utils'
@@ -507,6 +516,7 @@ async function runTriage() {
   if (!issue.value || busy.value) return
   busy.value = 'triage'
   notice.value = null
+  const stopExecSound = startAgentExecutingSound()
   try {
     const data = await api.triage(issue.value.id)
     note.value = ''
@@ -514,10 +524,13 @@ async function runTriage() {
     triage.value = data.triage
     trace.value = data.trace || null
     selected.value = []
+    stopExecSound()
+    playTaskCompleteSound()
     notice.value = { type: 'success', text: '已完成分诊：Yuyi 与 4 个 dak 的结果已更新，等待人工确认。' }
   } catch (e) {
     notice.value = { type: 'error', text: e instanceof Error ? e.message : '分诊失败' }
   } finally {
+    stopExecSound()
     busy.value = ''
   }
 }

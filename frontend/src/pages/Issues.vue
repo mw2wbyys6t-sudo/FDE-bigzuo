@@ -260,6 +260,7 @@ import { api } from '../api'
 import { canWrite } from '../auth'
 import EmptyState from '../components/EmptyState.vue'
 import { loadRepoStatus, repoState, syncRepo } from '../repo'
+import { playTaskCompleteSound, startAgentExecutingSound } from '../sound'
 import type { Issue, RepoPull } from '../types'
 import { labelBadgeClass, priorityBadge, statusLabel, timeAgo, TYPE_META } from '../utils'
 
@@ -391,12 +392,16 @@ async function runTriage(issue: Issue) {
   if (!writable.value) return
   busyId.value = issue.id
   actionError.value = ''
+  const stopExecSound = startAgentExecutingSound()
   try {
     await api.triage(issue.id)
+    stopExecSound()
+    playTaskCompleteSound()
     router.push(`/issues/${issue.id}`)
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : '分诊失败'
   } finally {
+    stopExecSound()
     busyId.value = null
   }
 }
