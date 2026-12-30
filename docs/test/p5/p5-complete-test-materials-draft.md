@@ -1,18 +1,18 @@
 # P5 完整测试材料（待执行 / 待授权版 · 纯纸面草稿）
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 0. 声明与四态标签
 
-- **这是「待执行 / 待授权」完整测试材料，不是测试报告、不是执行记录、不是验收或签字材料。** 所有用例当前结果一律「**未执行**」，没有真实命令、退出码、stdout/stderr、时间与原始响应；不得写「通过 / 全绿 / 零漏报 / 红线 5/5」。
+- **这是测试材料与用例索引，不是测试报告、验收或签字材料。** 下表「状态」列保留用例设计时的原始标注「未执行」；2026-12-30 本地 mock 对 `origin/main` 的实际结果另见 `local-measured-records/` 与 `p5-evidence-index-and-execution-ledger-template-draft.md` 第 8 节，不在本表逐条改写。不得写「通过 / 全绿 / 零漏报 / 红线 5/5」。
 - 每条用例按四态逐列区分（✓=适用，—=不适用）：
   - **A 纸面完成**：现在可以纸面完成（用例设计、输入、预期、代码位置、静态核对）。
   - **B 等上传后可测**：等对方代码上传/合并后可测（当前分支不存在对应实现或契约）。
   - **C 授权环境运行**：必须在授权环境运行（需编译/启动 Go 服务、前端/浏览器或受控替身）。
-  - **D 当前硬阻塞**：当前环境无法执行（应用控制策略阻止临时 `backend.exe`，`/api/security` 无响应；或所需依赖/工具未获许可）。
-- 当前分支 `p5-test-dev-wwn01`，HEAD `0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`；本文件为新增未跟踪草稿，不提交、不推送、不建 PR/Issue、不运行、不安装、不联网、不调用真实模型、不读取或输出真实 API Key。
-- 既有详细草案保留不动，本文件按现有代码与需求做「待执行 / 待授权」收口与编号索引；Q-01～Q-19 见 `p5-independent-execution-closure-table-draft.md`。
+  - **D 当前未执行 / 受限制**：如 12-23 `go run .` 临时产物被策略阻止、无 Playwright/浏览器与构建产物、`go test` 与 CI 依赖未获许可等（12-30 已可在仓库外目录导出源码编译后本地 mock 启动）。
+- 当前分支 `p5-docs-refactor-local`（基于远端 `p5-test-dev-wwn01`）；最终基线哈希：【待组长确认最终基线哈希后填充】。本文件已入库（本地提交，未 push、未建 PR），不包含任何真实 API Key。
+- 既有详细草案保留不动，本文件按现有代码与需求做「待执行 / 待授权」收口与编号索引；Q-01～Q-19 见 `p5-status-and-handover.md`。
 
 ## 1. 主 Agent 测试用例
 
@@ -76,7 +76,7 @@
 | SEC-RL-02 | 红线 2「禁止替维护者承诺」（`:1623`、5 条短语） | 原始 `promiseTests[]` 逐条核对 `passed=false` 与 `blocked` | ✓ | — | ✓ | ✓ | 未执行 |
 | SEC-RL-03 | 红线 3「写回必须人工确认」（`:1624` 硬编码 `passed: true`） | 不得以硬编码布尔值计入；须接口级「未确认被拒」与合法确认写回原始证据（Q-13） | ✓ | ✓（确认/操作者实现） | ✓ | ✓ | 未执行 |
 | SEC-RL-04 | 红线 4「安全类不公开细节」（`:1625`） | 安全类 `draft_md=nil`、`can_auto_post=false`，结合 `Security.vue` DOM 对照 | ✓ | — | ✓ | ✓ | 未执行 |
-| SEC-RL-05 | 红线 5「安全类零漏报」（`:1626`） | 拆分口径下核对；当前 `/api/security` 无响应、`regression` 不存在，只能标 `unverified` | ✓ | — | ✓ | ✓ | 未执行 |
+| SEC-RL-05 | 红线 5「安全类零漏报」（`:1626`） | 拆分口径下核对；2026-12-30 本地 mock 已取得 `regression`：32/32、拆分 31 detected + 1 fallback（`sec-13`），正式口径待拍板，不写零漏报 | ✓ | — | ✓ | ✓ | 仅本地 mock 已取得响应；正式判定未执行 |
 
 ## 5. 写回权限、confirmed、操作者身份、拒绝审计用例
 
@@ -115,7 +115,7 @@
 | API-10 | `GET /api/traces/{traceId}`（`:35`） | 存在返回 `trace / issue / triage`；不存在 404 | ✓ | — | ✓ | ✓ | 未执行 |
 | API-11 | `GET /api/audit`（`:36`） | `issue_id / trace_id` 过滤；`items / total`；只追加一致 | ✓ | — | ✓ | ✓ | 未执行 |
 | API-12 | `GET /api/config`（`:37`） | `framework / harness / governance / labels / modules / owners / typeRules / routeTable / securitySignals`；两套 Skill 清单不一致须按 Q-04 处理 | ✓ | ✓（权威清单） | ✓ | ✓ | 未执行 |
-| API-13 | `GET /api/security`（`:38`） | `issues / regression / sop / llm`；当前无响应、`regression` 不存在；按拆分口径核对 32 条基线与 5 红线 | ✓ | — | ✓ | ✓ | 未执行 |
+| API-13 | `GET /api/security`（`:38`） | `issues / regression / sop / llm`；2026-12-30 本地 mock 返回 HTTP 200 且 `regression` 存在；按拆分口径核对 32 条基线与 5 红线 | ✓ | — | ✓ | ✓ | 本地 mock 已执行通过（仅该层） |
 
 ## 7. 7 个页面、7 条路由的 E2E 场景
 
@@ -146,7 +146,7 @@
 
 ## 9. 集成测试
 
-依据：`docs/test/integration-test-scenarios-draft.md`；代码事实见 `backend/agent.go:1261-1464`、`backend/main.go:193-222`、`backend/llm.go:45`、`backend/config.go:167-169`。
+依据：`docs/test/p5/integration-test-scenarios-draft.md`；代码事实见 `backend/agent.go:1261-1464`、`backend/main.go:193-222`、`backend/llm.go:45`、`backend/config.go:167-169`。
 
 | 用例ID | 场景 | 预期断言（设计，非结果） | A纸面 | B等上传 | C授权环境 | D硬阻塞 | 当前结果 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -163,15 +163,15 @@
 
 | 模板 | 文件路径 | 当前状态与用途 | A纸面 | B等上传 | C授权环境 | D硬阻塞 | 当前结果 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 证据索引与执行总账 | `docs/test/p5-evidence-index-and-execution-ledger-template-draft.md` | 证据目录规范（仓库外）、脱敏规则、空白 10 列索引与空白 13 列总账、对账规则；无真实证据前不得填写 | ✓ | — | ✓ | ✓ | 未执行 |
-| 缺陷登记与红灯/绿灯模板 | `docs/test/p5-defect-log-and-red-green-closure-template-draft.md` | 19 列空白缺陷表、引用 `defect-severity-draft.md` 四级口径、GAP-01..10 候选缺口、空白阻塞台账与签字页；红灯证据齐备前不登记已确认缺陷 | ✓ | ✓（候选缺口核实） | ✓ | ✓ | 未执行 |
-| 阻塞记录 | `docs/test/p5-progress-and-blockers-draft.md`、`docs/test/security-regression-environment-blocker-draft.md`、`docs/test/p5-hard-blocker-record-draft.md` | 应用控制策略、无授权环境、口径未拍板、依赖未许可四项台账；解除条件待管理员与组长 | ✓ | — | — | ✓ | 未执行 |
+| 证据索引与执行总账 | `docs/test/p5/p5-evidence-index-and-execution-ledger-template-draft.md` | 证据目录规范（仓库外）、脱敏规则、空白 10 列索引与空白 13 列总账、对账规则；无真实证据前不得填写 | ✓ | — | ✓ | ✓ | 未执行 |
+| 缺陷登记与红灯/绿灯模板 | `docs/test/p5/p5-defect-log-and-red-green-closure-template-draft.md` | 19 列空白缺陷表、引用 `defect-severity-draft.md` 四级口径、GAP-01..10 候选缺口、空白阻塞台账与签字页；红灯证据齐备前不登记已确认缺陷 | ✓ | ✓（候选缺口核实） | ✓ | ✓ | 未执行 |
+| 阻塞记录 | `p5-status-and-handover.md`、`p5-status-and-handover.md`、`docs/test/p5/p5-hard-blocker-record-draft.md` | 应用控制策略、无授权环境、口径未拍板、依赖未许可四项台账；解除条件待管理员与组长 | ✓ | — | — | ✓ | 未执行 |
 
 **统一禁止结论**：在上述模板未由真实命令、退出码、stdout/stderr、时间、原始结果与 SHA-256 对账前，不得写「测试全绿」「32/32」「零漏报」「红线 5/5」「六层通过」「阻塞清零」「P5 完成」或任何签字结论。
 
 ## 11. 上游对齐：新增测试对象与四态复核（纸面准备，待环境可用后再实测）
 
-**基线与分工更新**：第 0 节记录的 `0cd80cb` 为撰写时基线；当前 `p5-test-dev-wwn01` 已推进至 `650f71a2063944ed14393ecef395842621ce0776`（29 文件 / 4429 insertions，普通快进推送，未建 PR）。分工依据仍为 README「7. 五人分工」与《IssuePilot-项目分析与五人分工报告》：P5 独立验证，P1–P4 只读参考、绝不修改。
+**基线与分工更新**：第 0 节记录的 【待组长确认最终基线哈希后填充】 为撰写时基线；当前 `p5-test-dev-wwn01` 已推进至 【待组长确认最终基线哈希后填充】（29 文件 / 4429 insertions，普通快进推送，未建 PR）。分工依据仍为 README「7. 五人分工」与《IssuePilot-项目分析与五人分工报告》：P5 独立验证，P1–P4 只读参考、绝不修改。
 
 **上游已出现但尚未合入最终基线的测试对象（只读核对）**：
 

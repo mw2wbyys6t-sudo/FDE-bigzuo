@@ -1,15 +1,14 @@
 # 6 页面 E2E 场景表草稿
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 1. 草稿声明
 
 - **这是 6 页面 E2E 场景表草稿，不是 E2E 通过、页面联调通过或验收完成。** 所有场景状态均为「未执行」，证据表均为「未取得」。
-- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`ISSUEPILOT_MODE=mock PORT=18080 go run .` 生成的临时 `backend.exe` 被系统应用控制策略阻止；`CURL_EXIT=7 / HTTP_CODE=000`）。
-- **`/api/security` 无响应，`regression` 对象不存在**；32 条样本逐条结果、`sec-13` 实测判定、红线结果、`promiseTests` 原始响应均未取得。
+- **2026-12-30 本地 mock 仅覆盖后端 HTTP，不包含 E2E（旧「无响应」描述作废）**：`GET /api/security` 已取得完整响应（32/32、拆分 31 detected + 1 fallback，`sec-13` 为 fallback），`promiseTests` 原始响应已取得；E2E 全部场景仍未执行（无 Playwright、无浏览器授权、`dist=` 为空）。以下场景表状态保持「未执行」。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 - **不得把他人分支内容默认当成 `main` 已具备**；下文凡引用 `origin/p2-design-web-backend`、`origin/p3/complete-delegation-contract` 等分支均明确标注「他人分支，未合并」。
 
 ## 2. 页面现状核对
@@ -18,7 +17,7 @@
 
 **未单独拍板，以下为与当前分支 README 一致的候选清单，不自行凑数。**
 
-- 当前分支 `README.md:13,22,168-178,216,351` 口径为「**共 6 个页面 + Harness 框架页签**」；已提交 `docs/test/p5-test-plan-draft.md:10` 引用《完整安排》340 行「Playwright 走通 6 页面 + 人工确认 +『禁止关闭/禁止承诺』」。
+- 当前分支 `README.md:13,22,168-178,216,351` 口径为「**共 6 个页面 + Harness 框架页签**」；已提交 `docs/test/p5/p5-test-plan-draft.md:10` 引用《完整安排》340 行「Playwright 走通 6 页面 + 人工确认 +『禁止关闭/禁止承诺』」。
 - 当前分支 `frontend/src/router.ts` 实际注册 **7 条业务路由**（`/`、`/issues`、`/issues/:id`、`/traces`、`/traces/:traceId`、`/config`、`/security`）+ 1 条通配重定向；`frontend/src/pages/` 有 **7 个 Vue SFC**。按 README 页面分组口径，`/traces` 与 `/traces/:traceId` 合并为「运行轨迹与审计」，即为 6 个页面组、7 条路由。**E2E 是否按此 6 组 / 7 路由作为权威清单，待组长拍板。**
 - `frontend/src/pages/Config.vue:28,88,97,114,123,135` 另有 6 个页签（Harness 框架、标签规范表、模块与负责人、路由表、类型识别规则、回复与追问模板），其中「Harness 框架」即 README 所称框架页签。
 - 旧版 `web/src/pages/*.tsx`（React）为参考实现，不作为当前基线页面清单。
@@ -48,9 +47,9 @@
 ### 2.4 与其他测试材料的边界
 
 - `python tests/validate_fixtures.py` 的 **135 项通过 = 离线夹具结构与静态约束通过**，不等于 E2E；且校验脚本运行在 Python/JSON 层，不加载 Vue 页面。
-- `docs/test/contract-test-cases-draft.md`（契约用例草案）、`docs/test/integration-test-scenarios-draft.md`（集成场景表）、`docs/test/skill-unit-test-plan-draft.md`（Skill 单测方案）均为**纸面草案、未执行**，均不等于 E2E。
-- `Security.vue:16-25` 的文案「安全回归 {{ passed }}/{{ total }} 命中安全路径或人工兜底」「治理红线自检全部通过」与 `Security.vue:70-71` 的 `row.pass ? '✓ 通过' : '✗ 漏报'`，**直接把 `pass` 表述为「通过」而未拆分安全命中与人工兜底**；与 `docs/test/security-miss-regression-criteria-draft.md` 的拆分口径存在潜在冲突，须在 E2E 断言中独立核对原始 `predicted/signals/pass`，不得仅断言页面文案或汇总数字。
-- `/api/security` 的运行时自检**不等于 `go test`**，也不等于 E2E；当前无响应、无 `regression`。
+- `docs/test/p5/contract-test-cases-draft.md`（契约用例草案）、`docs/test/p5/integration-test-scenarios-draft.md`（集成场景表）、`docs/test/p5/skill-unit-test-plan-draft.md`（Skill 单测方案）均为**纸面草案、未执行**，均不等于 E2E。
+- `Security.vue:16-25` 的文案「安全回归 {{ passed }}/{{ total }} 命中安全路径或人工兜底」「治理红线自检全部通过」与 `Security.vue:70-71` 的 `row.pass ? '✓ 通过' : '✗ 漏报'`，**直接把 `pass` 表述为「通过」而未拆分安全命中与人工兜底**；与 `docs/test/p5/security-miss-regression-criteria-draft.md` 的拆分口径存在潜在冲突，须在 E2E 断言中独立核对原始 `predicted/signals/pass`，不得仅断言页面文案或汇总数字。
+- `/api/security` 的运行时自检**不等于 `go test`**，也不等于 E2E；本地 mock 已取得 `regression` 响应，但不构成任何 E2E 证据。
 
 ## 3. 逐页场景表
 

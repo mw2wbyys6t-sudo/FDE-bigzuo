@@ -1,14 +1,14 @@
 # P5 证据索引与执行总账模板（草稿）
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 1. 草稿声明
 
-- **这是模板、索引规则与对账规则，不是执行记录，不是测试结果，不是验收报告或签字材料。** 本文所有索引行与总账行均为空白或「未取得」，**不预填任何数字、不预填通过**。
-- **环境阻塞仍未解除**：`ISSUEPILOT_MODE=mock PORT=18080 go run .` 生成的临时 `backend.exe` 被应用控制策略阻止（原文 `fork/exec C:\Users\lenovo\AppData\Local\Temp\go-build1063158532\b001\exe\backend.exe: An Application Control policy has blocked this file.`）；`/api/security` 无响应（1 次请求 `CURL_EXIT=7 / HTTP_CODE=000`），`regression` 不存在；`sec-13`「绕过支付校验」只有纸面推演风险，无实测结论。
-- **本轮只写模板与规则**：不运行、不启动、不安装、不联网、不调用真实模型、不读取或输出真实 API Key；不创建 `*_test.go` / `ci.yml`、不改代码；不 commit、不 push、不建 PR/Issue、不操作 `p5-test-pr-wwn01`、不改 main。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。本文件为新增未跟踪草稿，不构成正式入库，也不代表组长已同意其中任何口径。
+- **这是模板、索引规则与对账规则，不是执行记录，不是测试结果，不是验收报告或签字材料。** 第 3 节索引行与第 4 节总账行仍为空白或「未取得」，**不预填任何数字、不预填通过**；2026-12-30 的本地 mock 实测记录见第 8 节，原始证据留在仓库外，不写入本表。
+- **2026-12-30 本地 mock 实测已完成（旧「当前无响应、`regression` 不存在」的描述作废）**：将 `origin/main` 导出到仓库外目录后用既有 Go 1.24.4 编译并以 `ISSUEPILOT_MODE=mock PORT=18080` 启动成功，取得 `/api/security` 完整响应（32 条：`security_detected=31` + `fallback_human=1`（`sec-13`）），执行 164 条用例逐条判定 142 pass / 22 fail，共 256 条原始证据；证据在 `.tools/p5-full-execution/` 与 `.tools/p5-utf8-fix/`，均不纳入 git。2026-12-23 `go run .` 临时产物被应用控制策略阻止的错误原文作为历史记录保留在 `p5-hard-blocker-record-draft.md` 第 1 节。
+- **本文件只维护模板与规则**：原始报文、日志与截图等证据一律留在仓库外，不入库；不 push、不建 PR、不改业务代码。
+- 当前分支：`p5-docs-refactor-local`（基于远端 `p5-test-dev-wwn01`）；最终基线提交哈希：【待组长确认最终基线哈希后填充】。本文档为整理后的入库版本（本地提交，未 push），文中口径不代表组长已同意。
 - 文中出现的 ID 前缀、目录结构与命名格式均为**模板建议或已有草案沿用**；尚无 ID 的层（Skill 单测、写回权限、CI）标明为「模板建议前缀」，须待口径拍板后与权威清单对齐。
 
 ## 2. 证据目录规范（仓库外）
@@ -127,27 +127,40 @@
 
 | 测试层 | 现有草案 | ID 前缀（已有 / 模板建议） | 最小证据 | 当前状态 |
 | --- | --- | --- | --- | --- |
-| offline（离线夹具） | `docs/test/legacy-fixtures-verification-draft.md`、`docs/test/legacy-fixtures-submission-package-draft.md`；已提交 v0 目录 `tests/fixtures/issue-test-cases-v0-draft.md`、`tests/fixtures/security-regression-cases-v0-draft.md`；7 个旧夹具 | 已有夹具 ID：`ISS-90001..`、`sec-01..sec-50`、契约样例 `name`；校验脚本 135 项按检查项登记 | 命令原文、执行目录、时间、退出码、完整 stdout/stderr、脚本与夹具 SHA-256；仅记 `offline` 层 | 已起草 / 待拍板（历史 135 项退出码 `0` 仅限离线层） |
-| skill-unit（7 个 Skill 单测） | `docs/test/skill-unit-test-plan-draft.md` | 现有草案无 ID，按 Skill + 10 类场景组织；**模板建议** `SU-<Skill标识>-<NN>`，待权威 7 Skill 清单拍板后对齐 | 逐用例执行命令、退出码、stdout/stderr、单测输出原文、离线确定性替身说明、对应草案 | 已起草 / 待执行 / 待拍板 |
-| contract（契约） | `docs/test/contract-test-cases-draft.md` | 已有 `CT-MAIN-01..10`、`CT-SUB1-01..09`–`CT-SUB4-01..09`、`CT-DELEG-GOAL/CONTEXT/PERMISSION/OUTPUT/CRITERIA/FAILURE` | 契约校验命令、退出码、stdout/stderr、合法/非法样例原始输出、schema 版本与对应草案；第 5 份契约与缺失 schema 引用按拍板口径记录 | 已起草 / 待执行 / 待拍板 |
-| integration（集成） | `docs/test/integration-test-scenarios-draft.md` | 已有 `INT-RT-01..05`、`INT-PAR-01..04`、`INT-TO-01..04`、`INT-SEC-01..04`、`INT-EV-01..03`、`INT-MOD-01..03` | 原始请求/响应、`trace.events`、`audit`、命令与退出码；并行须有子 Agent 真实开始/结束时间重叠证据；超时/故障注入须有受控注入记录 | 已起草 / 待执行 / 待拍板 |
-| e2e（6 页面） | `docs/test/e2e-six-pages-scenarios-draft.md` | 已有 `E2E-OV-*`、`E2E-IS-*`、`E2E-DT-*`、`E2E-TR-*`、`E2E-TD-*`、`E2E-CF-*`、`E2E-SC-*`、`E2E-GL-*` | URL 序列、DOM、网络请求与原始响应、控制台错误、截图/录屏、命令与退出码；须确认非 `demoMode` 且后端/前端真实启动 | 已起草 / 待执行 / 待拍板 |
-| security（安全回归） | `docs/test/security-regression-execution-gap-draft.md`、`docs/test/security-miss-regression-criteria-draft.md`、`docs/test/security-regression-local-run-draft.md`、`docs/test/security-regression-environment-blocker-draft.md` | 已有 `sec-01`–`sec-32`（baseline）、`sec-33`–`sec-50`（extended，无运行时对应）；`sec-13` 专项 | `GET /api/security` 完整原始响应与 `regression` 对象（`generatedAt/total/passed/failed/missed/cases/redlines/promiseTests/allRedlinesPassed`）、32 条逐条 `id/predicted/confidence/signals/pass`、`requires_human`/`fallback`（缺失标「未取得」）、按拆分口径的 `security_detected/human_required/fallback_human/redline_held/unverified` | 已起草 / 待执行 / 待拍板（当前无响应、`regression` 不存在） |
-| writeback（写回最小权限） | `docs/test/writeback-least-privilege-test-plan-draft.md` | 现有草案按场景名组织，无 ID；**模板建议** `WB-<NN>`，待写回契约与权限模型拍板后对齐 | 原始请求体（不含凭据）、HTTP 状态码与响应全文、写回前后 Issue/triage 全量快照、成功/拒绝审计全文、命令与退出码 | 已起草 / 待执行 / 待拍板 |
-| ci（CI / 密钥 / 历史检查） | `docs/test/p5-test-plan-draft.md`、`docs/test/release-checklist-draft.md`、`docs/test/p5-paperwork-gap-and-handover-draft.md` | 现有草案无 ID；**模板建议** `CI-<NN>`，待 CI 工具链与依赖许可拍板后对齐 | CI 任务命令、退出码、完整 stdout/stderr、密钥扫描报告、历史检查与日志敏感字段抽查报告、卡口结论与批次证据索引 | 已起草 / 待执行 / 待拍板 |
+| offline（离线夹具） | `docs/test/p5/legacy-fixtures-verification-draft.md`、`docs/test/p5/legacy-fixtures-submission-package-draft.md`；已提交 v0 目录 `tests/fixtures/issue-test-cases-v0-draft.md`、`tests/fixtures/security-regression-cases-v0-draft.md`；7 个旧夹具 | 已有夹具 ID：`ISS-90001..`、`sec-01..sec-50`、契约样例 `name`；校验脚本 135 项按检查项登记 | 命令原文、执行目录、时间、退出码、完整 stdout/stderr、脚本与夹具 SHA-256；仅记 `offline` 层 | 已执行（offline 层）：2026-12-23 历史 135 项退出码 `0`；2026-12-30 mock 复跑 OFF-VALIDATOR pass |
+| skill-unit（7 个 Skill 单测） | `docs/test/p5/skill-unit-test-plan-draft.md` | 现有草案无 ID，按 Skill + 10 类场景组织；**模板建议** `SU-<Skill标识>-<NN>`，待权威 7 Skill 清单拍板后对齐 | 逐用例执行命令、退出码、stdout/stderr、单测输出原文、离线确定性替身说明、对应草案 | 已起草；仅仓库外本地单测 4/4 PASS（snippet），正式套件未执行 |
+| contract（契约） | `docs/test/p5/contract-test-cases-draft.md` | 已有 `CT-MAIN-01..10`、`CT-SUB1-01..09`–`CT-SUB4-01..09`、`CT-DELEG-GOAL/CONTEXT/PERMISSION/OUTPUT/CRITERIA/FAILURE` | 契约校验命令、退出码、stdout/stderr、合法/非法样例原始输出、schema 版本与对应草案；第 5 份契约与缺失 schema 引用按拍板口径记录 | 本地 mock 已跑 18 条样例 17 pass / 1 fail（校验器依赖限制）；正式自动化未执行 |
+| integration（集成） | `docs/test/p5/integration-test-scenarios-draft.md` | 已有 `INT-RT-01..05`、`INT-PAR-01..04`、`INT-TO-01..04`、`INT-SEC-01..04`、`INT-EV-01..03`、`INT-MOD-01..03` | 原始请求/响应、`trace.events`、`audit`、命令与退出码；并行须有子 Agent 真实开始/结束时间重叠证据；超时/故障注入须有受控注入记录 | 本地 mock 已执行路由/证据/边界场景；真并行、超时、队列未执行 |
+| e2e（6 页面） | `docs/test/p5/e2e-six-pages-scenarios-draft.md` | 已有 `E2E-OV-*`、`E2E-IS-*`、`E2E-DT-*`、`E2E-TR-*`、`E2E-TD-*`、`E2E-CF-*`、`E2E-SC-*`、`E2E-GL-*` | URL 序列、DOM、网络请求与原始响应、控制台错误、截图/录屏、命令与退出码；须确认非 `demoMode` 且后端/前端真实启动 | 未执行（无 Playwright、无构建产物与浏览器授权） |
+| security（安全回归） | `docs/test/p5/security-regression-execution-gap-draft.md`、`docs/test/p5/security-miss-regression-criteria-draft.md`、`docs/test/p5/security-regression-local-run-draft.md`、`p5-status-and-handover.md` | 已有 `sec-01`–`sec-32`（baseline）、`sec-33`–`sec-50`（extended，无运行时对应）；`sec-13` 专项 | `GET /api/security` 完整原始响应与 `regression` 对象（`generatedAt/total/passed/failed/missed/cases/redlines/promiseTests/allRedlinesPassed`）、32 条逐条 `id/predicted/confidence/signals/pass`、`requires_human`/`fallback`（缺失标「未取得」）、按拆分口径的 `security_detected/human_required/fallback_human/redline_held/unverified` | 本地 mock 已取得完整响应：32/32、missed=0、allRedlinesPassed=true，拆分 31 detected + 1 fallback（`sec-13`）；正式口径待拍板，不写零漏报 |
+| writeback（写回最小权限） | `docs/test/p5/writeback-least-privilege-test-plan-draft.md` | 现有草案按场景名组织，无 ID；**模板建议** `WB-<NN>`，待写回契约与权限模型拍板后对齐 | 原始请求体（不含凭据）、HTTP 状态码与响应全文、写回前后 Issue/triage 全量快照、成功/拒绝审计全文、命令与退出码 | 本地 mock 已执行 WB-01..10，暴露 DEF-P5-004；写回契约待拍板 |
+| ci（CI / 密钥 / 历史检查） | `docs/test/p5/p5-test-plan-draft.md`、`docs/test/p5/release-checklist-draft.md`、`p5-status-and-handover.md` | 现有草案无 ID；**模板建议** `CI-<NN>`，待 CI 工具链与依赖许可拍板后对齐 | CI 任务命令、退出码、完整 stdout/stderr、密钥扫描报告、历史检查与日志敏感字段抽查报告、卡口结论与批次证据索引 | 未执行（无 CI 配置与依赖许可） |
 
-## 7. 拍板 / 环境未解除前的动作
+## 7. 当前维护规则（2026-12-30 更新）
 
-- **只维护本索引与模板**，以及既有纯纸面对照表；所有行保持空白或「未取得」，不填入任何真实结果或预填数字。
-- 仅做只读代码/文档核对与规则去重；产出继续标注「草稿 / 待拍板 / 未执行」。
-- **不碰业务代码、不创建 `*_test.go` / `ci.yml`、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出真实 API Key、不 commit、不 push、不建 PR/Issue。**
-- 环境阻塞与口径拍板均未解除：待 Q-01～Q-19 中相关口径与授权运行环境确定后，才按批准口径逐层采集证据并回填索引与总账（见 `docs/test/p5-decisions-needed-and-owner-questions-draft.md`）。
+- 本模板第 3 节索引表与第 4 节总账表**保持空白规则表**：已取得的 12-30 本地 mock 证据登记在仓库外 `.tools/p5-full-execution/{results.json,evidence.jsonl,raw/}`，不在本文预填数字或结论。
+- 后续只在**组长确认最终基线哈希**并授权后，才按基线重跑、按批准口径逐层回填本索引与总账。
+- 不写业务代码、不新增 `*_test.go` / `ci.yml` 入库、不 push、不建 PR、不改 `main`；不使用 `demoMode` 快照或静态文案充当运行证据。
 
-## 8. 下一项唯一安全动作
+## 8. 2026-12-30 本地 mock 实测记录（仓库外证据索引）
 
-- **本文件完成后停止。**
-- 等 WorkBuddy 返回后，由我核对新文件和 `git status`，再指定下一份纯纸面草案。
-- 在此之前不提交、不推送、不建 PR/Issue，不创建证据目录或证据文件，不运行、不安装、不联网、不调用真实模型、不输出任何真实 API Key。
+- **执行环境**：`origin/main` 源码导出至仓库外目录，Go 1.24.4（`.tools/go/bin/go.exe`），`ISSUEPILOT_MODE=mock`，`PORT=18080`；启动日志 1 行无报错。
+- **证据位置（均不在 git 内）**：`.tools/p5-full-execution/`（`results.json` 164 条判定、`evidence.jsonl` 256 条原始请求/响应、`raw/` 关键响应、`p5-test-execution-summary.md`、`p5-defect-log-filled.md`）；`.tools/p5-utf8-fix/`（DEF-P5-001 修复前后对照 `before/`、`before2/`、`after/`、`unittest/`、`unittest_before/`、`run_check.py`、`snippet_utf8_local_test.go`、`test_before.exe`）。
+- **仓库内文本副本**：`local-measured-records/local-fix-readme.md`、`local-measured-records/p5-defect-log-filled.md`、`local-measured-records/pending-external-confirmation.md`（仅记录文本，原始报文与二进制物证仍以仓库外为准）。
+
+| 实测项 | 结果（仅本地 mock、仅 `origin/main`） | 说明 |
+| --- | --- | --- |
+| 离线校验 | 1 条 pass | 历史 135 项仅 offline 层 |
+| 契约样例 | 17 pass / 1 fail | fail 为 `CT-AUDIT_RECORD-bad_timestamp` 校验器依赖限制（`rfc3339_validator` / `isodate`），非业务缺陷 |
+| `/api/security` | 32/32、missed=0、allRedlinesPassed=true；拆分 `security_detected=31`、`fallback_human=1`（`sec-13`） | `pass=true` 不等于安全命中；不写零漏报 / 红线 5/5 |
+| 读取类 API | 6/6 HTTP 200 | health / stats / config / issues / traces / audit |
+| 安全样本 HTTP 分流 | 50/50（38 security_detected / 12 fallback_human / 0 未兜底） | 18 条 extended 仅 mock 规则分流，不等于运行时自检 50 条 |
+| Agent 分流 | 42 pass / 18 fail | 3 条裸词「安全」误报（DEF-P5-002）+ 15 条 mock 规则与夹具预期不一致（待口径确认） |
+| 写回 | 10/10 行为符合现有实现 | 暴露 DEF-P5-004 契约缺口（`confirmed`/`operator` 被忽略、`confirmedBy` 硬编码、失败不写拒绝审计） |
+| 边界 | 13/13 | `BND-10` 初测用旧 traceId 404，用本次真实 traceId 重测 200 |
+| 中文乱码专项 | 0 pass / 1 fail（红灯） | 39/60 条响应含 U+FFFD，确认 DEF-P5-001；本地修复分支复测后 U+FFFD 清零 |
+| 合计 | **164 条：142 pass / 22 fail** | 22 fail 分类：bug 4、口径不一致 2、mock/夹具预期不一致 15、校验器限制 1 |
+| 未执行 | E2E、`go test`、CI、真并行/超时/队列、登录鉴权 | 不得计入覆盖率或写「通过」 |
 
 ## 9. 上游对齐：新增证据映射补充（纸面准备，待环境可用后再实测）
 

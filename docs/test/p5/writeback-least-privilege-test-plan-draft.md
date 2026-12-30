@@ -4,9 +4,9 @@
 
 - **这是测试方案草稿，不是测试报告，不是验收材料，不是签字材料。**
 - **不是写回权限已通过、审计已留痕、红线已通过。** 所有场景状态均为「未执行」。
-- **当前安全回归没有真实响应，`regression` 对象不存在；应用控制策略阻塞仍未解除**（`go run .` 生成的临时 `backend.exe` 被系统阻止，`CURL_EXIT=7 / HTTP_CODE=000`）。
+- **2026-12-30 本地 mock 已执行 WB 写回场景并取得 `/api/security` 响应（旧「无响应」描述作废）**：白名单动作与 `close_issue` 拒绝行为符合现有实现，但暴露 DEF-P5-004（`confirmed`/`operator` 被忽略、`confirmedBy` 硬编码、失败不写拒绝审计）；未写任何修复代码，绿灯证据未取得。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改 Go 代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 
 ## 2. 测试目标
 
@@ -55,7 +55,7 @@
 ## 5. 与现有安全自检的边界
 
 1. `backend/agent.go:1621-1627` 的 `runSecurityRegression()` 中，「写回必须人工确认」为**硬编码 `passed: true`**（`:1624`），这是代码阅读事实，**不是接口级、权限级、审计级验证结果**。
-2. 硬编码通过不等于真实写回链路已受保护；且当前 `/api/security` 未取得响应，`regression` 对象不存在，连该自检本身也无实测输出。
+2. 硬编码通过不等于真实写回链路已受保护；红线 3 当前为 `passed:true` 硬编码，且本地 mock 响应中 `cases[]` 未给出 `requires_human/fallback` 字段，不能作为写回契约已验证的证据（DEF-P5-004）。
 3. `closeFree` 仅基于 `allowedWriteActions` 常量不含 `close`（`agent.go:1607-1612`，`seed.go:66`），`GET /api/config` 的 `forbidden` 列表（`backend/main.go:355`）亦为静态声明；**静态信息不等于完整链路禁止关闭**。
 4. `backend/store.go:73-127` 的 `applyApproval` 在动作校验失败时直接 `return error`（`:79-89`），**未追加拒绝审计**；`backend/main.go:224-252` 的 `handleApprove` 亦无操作者身份与显式 `confirmed` 字段。这些是代码阅读发现的设计缺口候选，须在权限模型/契约拍板后由组长决定处理方式，本轮不改代码。
 5. `python tests/validate_fixtures.py` 的 **135 项通过只代表离线夹具结构与静态约束**，不等于写回最小权限通过；`/api/security` 的运行时自检**不等于 `go test`**，也不等于写回接口测试。

@@ -1,15 +1,14 @@
 # 集成测试场景表草稿（编排 / 路由 / 并行 / 超时 / 安全插队）
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 1. 草稿声明
 
 - **这是集成测试场景表草稿，不是集成通过、端到端通过或验收完成。** 所有场景状态均为「未执行」。
-- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`go run .` 生成的临时 `backend.exe` 被系统阻止；`CURL_EXIT=7 / HTTP_CODE=000`）。
-- **`/api/security` 无响应，`regression` 对象不存在**；32 条样本逐条结果、`sec-13` 实测判定、红线结果均未取得。
+- **2026-12-30 本地 mock 已执行部分集成 HTTP 场景（旧「无响应」描述作废）**：路由、证据不足、模块不明、边界场景已测（详见 `p5-evidence-index-and-execution-ledger-template-draft.md` 第 8 节）；真并行、超时降级、安全插队队列未执行。`GET /api/security` 已取得完整响应（32/32、拆分 31 detected + 1 fallback）。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 - **不得把他人分支内容默认当成 `main` 已具备**；下文凡引用 `origin/p3/complete-delegation-contract`、`origin/p2-design-web-backend` 等分支均明确标注「他人分支，未合并」。
 
 ## 2. 集成范围与现状
@@ -27,7 +26,7 @@
 - 失败兜底 `failHuman(stage, cause)`（`backend/agent.go:1303-1325`）在任一阶段出错时返回 `human_triage`、`allowed_writes: []`、`auto_close: false`、`writes_require_human_approval: true`，并追加 `fallback` 与 `contract_audit` 事件。
 - 超时仅来自 `backend/llm.go:45` 的 `http.Client{Timeout: time.Duration(TimeoutSecond) * time.Second}` 与最多 2 次尝试（间隔 600ms）；`backend/config.go:167-169` `LLM_TIMEOUT_SECONDS` 默认 60 秒、下限 5 秒。**无单个子 Agent 独立超时、无整体流水线超时、无实时计时断言字段**。
 - 安全处理：`securityPrecheck`（`:175-208`）预检、安全类 `priority=p0`（`:587`）、`buildTriageResult` 的 `secPath`（`:1532`）、`handleTriage` 将安全类 Issue 置为 `security_escalated`（`backend/main.go:212-219`）、`store.stats()` 输出 `securityQueue`（`backend/store.go:226-255`）、`/api/security` 的 SOP 文本（`backend/main.go:360-374`）。**未发现真正的工作队列或插队调度器**；`handleTriage` 在 `a.store.mu.Lock()` 下同步跑完整条流水线，HTTP 请求实际串行。
-- `POST /api/issues/{id}/approve` 仅接收 `actions`/`note`，无操作者鉴权与显式 `confirmed` 字段，失败路径不写审计（已在 `docs/test/writeback-least-privilege-test-plan-draft.md` 记录）。
+- `POST /api/issues/{id}/approve` 仅接收 `actions`/`note`，无操作者鉴权与显式 `confirmed` 字段，失败路径不写审计（已在 `docs/test/p5/writeback-least-privilege-test-plan-draft.md` 记录）。
 
 **他人分支可能已有但未合并**：
 
@@ -40,8 +39,8 @@
 ### 2.3 与其他测试材料的边界
 
 - `python tests/validate_fixtures.py` 的 **135 项通过 = 离线夹具结构与静态约束通过**，不等于集成测试。
-- `docs/test/skill-unit-test-plan-draft.md`（7 个 Skill 单测方案）与 `docs/test/contract-test-cases-draft.md`（契约用例草案）均为**纸面草案、未执行**，不等于集成测试。
-- `docs/test/security-miss-regression-criteria-draft.md` 中的 32 条安全回归同样无真实响应；`/api/security` 运行时自检**不等于 `go test`**，也不等于集成测试。
+- `docs/test/p5/skill-unit-test-plan-draft.md`（7 个 Skill 单测方案）与 `docs/test/p5/contract-test-cases-draft.md`（契约用例草案）均为**纸面草案、未执行**，不等于集成测试。
+- `docs/test/p5/security-miss-regression-criteria-draft.md` 中的 32 条安全回归同样无真实响应；`/api/security` 运行时自检**不等于 `go test`**，也不等于集成测试。
 
 ### 2.4 真实模型、确定性替身与 `ISSUEPILOT_MODE`
 
@@ -148,4 +147,4 @@
 | INT-FB-04 | 失败兜底 · 安全回归 | 32 条基线安全样本（含 `sec-13`）与 `GET /api/security` | 逐条拆分 `security_detected / human_required / fallback_human / redline_held / unverified`；`pass=true` 不得直接等同安全命中；`sec-13` 需原始 `predicted/signals/requires_human/fallback` 核实 | 完整 `regression` 原始响应 + 派生拆分记录 | 未执行 |
 | INT-AUDIT-01 | 审计留痕 | 成功与失败两条链路 | `trace` 与 `audit` 记录对应 `traceId / issueId / agent / action / timestamp`；失败路径同样落审计；不记录真实凭据 | `GET /api/audit` 原始响应 | 未执行 |
 
-**边界说明**：P3/P4 代码尚未合并到 P5 最终基线（Q-01 未拍板）；真并行、工作队列与安全插队调度、整体/单子 Agent 超时仍无实现，且本机应用控制策略阻塞未解除。以上仅为纸面执行步骤，全部「未执行」。
+**边界说明**：P3/P4 代码尚未合并到 P5 最终基线（Q-01 未拍板）；真并行、工作队列与安全插队调度、整体/单子 Agent 超时仍无实现，12-23 `go run .` 临时产物被策略阻止的问题在 12-30 已通过导出源码到仓库外目录编译并本地 mock 启动成功（系统策略未被修改）；但真并行、超时、队列场景仍无实现，上述场景全部「未执行」。

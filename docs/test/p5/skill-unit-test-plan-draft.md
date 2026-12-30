@@ -4,9 +4,9 @@
 
 - **这是单测方案草稿，不是测试报告，不是验收材料，不是签字材料。**
 - **不是 7 个 Skill 已实现、已测试、全部通过**；所有场景状态均为「未执行」。
-- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`go run .` 生成的临时 `backend.exe` 被系统阻止，`CURL_EXIT=7 / HTTP_CODE=000`）；`/api/security` 无响应，`regression` 不存在。
+- **2026-12-30 本地 mock 已执行离线与 HTTP 层 164 条判定（旧「无响应」描述作废）**；7 个 Skill 的正式单测仍未执行（权威清单未拍板、本分支无 `*_test.go`）。仅仓库外有本地 `snippet` 简易单测 4/4 PASS，不属 7 Skill 套件，也不入库。
 - 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
-- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：【待组长确认最终基线哈希后填充】。
 - **不得把他人分支内容默认当成 `main` 已具备**；下文凡引用 `origin/p3/complete-delegation-contract` 等分支均明确标注「他人分支，未合并」。
 
 ## 2. Skill 清单核对
@@ -116,7 +116,7 @@
 1. **不只断言不报错**：每个单测必须同时核对结构化输出、人工要求、安全信号、禁止动作与审计信息。
 2. **`pass=true` 必须能解释是哪项断言通过**：测试报告须记录断言名、输入标识、期望值与实际值，不得只输出布尔结果。
 3. **安全识别、落人工、拒绝、降级要分开**：分别记录 `security_detected`、`human_required`、`rejected`、`fallback_human` 四类结果。
-4. **不得把「落人工」自动算成「安全命中」**：与 `docs/test/security-miss-regression-criteria-draft.md` 口径一致，`pass=true` 若仅由人工兜底产生，不得计入 `security_detected`。
+4. **不得把「落人工」自动算成「安全命中」**：与 `docs/test/p5/security-miss-regression-criteria-draft.md` 口径一致，`pass=true` 若仅由人工兜底产生，不得计入 `security_detected`。
 5. 输出契约断言以最终拍板的 schema 为准；当前 `contracts/` 有 4 份 schema（`issue / delegation / triage_result / audit_record`），文档称 5 份，口径待拍板。
 6. 审计信息断言至少覆盖：事件发生、关键字段存在、append-only、不含真实凭据或完整敏感日志。
 

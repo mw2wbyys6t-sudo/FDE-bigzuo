@@ -1,6 +1,6 @@
 # 7 个旧夹具文件待审提交包说明（草稿）
 
-> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+> 【纸面设计 + 本地 mock 实测记录】本文件为 P5 纸面材料；2026-12-30 已在本地 `ISSUEPILOT_MODE=mock` 对 `origin/main` 执行 164 条用例（142 pass / 22 fail，256 条原始证据，详见 `local-measured-records/`）。除已标注的本地实测外，未执行 `go test`、Playwright E2E、CI 与真并行验证；不写「通过 / 全绿 / 零漏报 / 红线 5/5 / 验收」。
 
 
 ## 1. 草稿声明
@@ -12,7 +12,7 @@
 
 ## 2. 提交范围建议（仅建议，未执行）
 
-- **候选文件（8 个）**：7 个旧夹具文件 + `docs/test/legacy-fixtures-verification-draft.md`
+- **候选文件（8 个）**：7 个旧夹具文件 + `docs/test/p5/legacy-fixtures-verification-draft.md`
   1. `tests/validate_fixtures.py`
   2. `tests/fixtures/issue_cases.json`
   3. `tests/fixtures/security_cases.json`
@@ -20,14 +20,14 @@
   5. `tests/fixtures/contract_samples/delegation.samples.json`
   6. `tests/fixtures/contract_samples/issue.samples.json`
   7. `tests/fixtures/contract_samples/triage_result.samples.json`
-  8. `docs/test/legacy-fixtures-verification-draft.md`
-- **已提交的 5 份草稿保持在 `0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`**，不 amend、不重做提交：
-  - `docs/test/p5-test-plan-draft.md`
-  - `docs/test/defect-severity-draft.md`
-  - `docs/test/release-checklist-draft.md`
+  8. `docs/test/p5/legacy-fixtures-verification-draft.md`
+- **已提交的 5 份草稿保持在 【待组长确认最终基线哈希后填充】**，不 amend、不重做提交：
+  - `docs/test/p5/p5-test-plan-draft.md`
+  - `docs/test/p5/defect-severity-draft.md`
+  - `docs/test/p5/release-checklist-draft.md`
   - `tests/fixtures/issue-test-cases-v0-draft.md`
   - `tests/fixtures/security-regression-cases-v0-draft.md`
-- **下一份候选文件**：`docs/test/legacy-fixtures-submission-package-draft.md`（即本文件，单独列为下一份候选，未纳入上述 8 个候选文件，也未暂存或提交）。
+- **下一份候选文件**：`docs/test/p5/legacy-fixtures-submission-package-draft.md`（即本文件，单独列为下一份候选，未纳入上述 8 个候选文件，也未暂存或提交）。
 
 ## 3. 逐文件说明
 
@@ -40,14 +40,14 @@
 | `tests/fixtures/contract_samples/delegation.samples.json` | `delegation.schema.json` 的合法/非法样例，共 5 条（valid 1 / 非法 4） | 依据仓库现有 `contracts/delegation.schema.json` 构造的早期未跟踪样例 | 163 行 / 4700 字节 | 否（SHA-256 与上轮验证记录一致） | 暂保留为待审材料；delegation 契约口径待拍板 |
 | `tests/fixtures/contract_samples/issue.samples.json` | `issue.schema.json` 的合法/非法样例，共 4 条（valid 1 / 非法 3） | 依据仓库现有 `contracts/issue.schema.json` 构造的早期未跟踪样例 | 68 行 / 1664 字节 | 否（SHA-256 与上轮验证记录一致） | 暂保留为待审材料；是否正式入库待拍板 |
 | `tests/fixtures/contract_samples/triage_result.samples.json` | `triage_result.schema.json` 的合法/非法样例，共 6 条（valid 1 / 非法 5，含红线违规组合） | 依据仓库现有 `contracts/triage_result.schema.json` 构造的早期未跟踪样例 | 297 行 / 7832 字节 | 否（SHA-256 与上轮验证记录一致） | 暂保留为待审材料；是否正式入库待拍板 |
-| `docs/test/legacy-fixtures-verification-draft.md` | 7 个旧文件的本地只读验证记录：运行基线、真实证据、静态核对、红线与凭据扫描、运行前后 SHA-256 | 上一轮基于真实只读验证结果新建的草稿 | 55 行 / 4006 字节 | 否（本轮未修改） | 建议暂保留作为验证留痕；是否正式入库待拍板 |
+| `docs/test/p5/legacy-fixtures-verification-draft.md` | 7 个旧文件的本地只读验证记录：运行基线、真实证据、静态核对、红线与凭据扫描、运行前后 SHA-256 | 上一轮基于真实只读验证结果新建的草稿 | 55 行 / 4006 字节 | 否（本轮未修改） | 建议暂保留作为验证留痕；是否正式入库待拍板 |
 
 - 上表 8 个文件合计：2266 行 / 78528 字节（其中 7 个旧夹具文件 2211 行 / 74522 字节）。
-- 7 个旧文件运行前后 SHA-256 详见 `docs/test/legacy-fixtures-verification-draft.md` 第 4 节，本轮复核与记录完全一致。
+- 7 个旧文件运行前后 SHA-256 详见 `docs/test/p5/legacy-fixtures-verification-draft.md` 第 4 节，本轮复核与记录完全一致。
 
 ## 4. 真实验证证据
 
-以下证据来自 `docs/test/legacy-fixtures-verification-draft.md` 所记录的真实运行结果，本轮直接引用，未重跑、未改写：
+以下证据来自 `docs/test/p5/legacy-fixtures-verification-draft.md` 所记录的真实运行结果，本轮直接引用，未重跑、未改写：
 
 - 执行命令：`python tests/validate_fixtures.py`
 - 执行目录：`C:/Users/lenovo/WorkBuddy/2026-12-23-18-45-42/FDE-bigzuo`
@@ -97,7 +97,7 @@ test: add offline fixture validation package draft
 
 ## 9. 上游对齐与提交包状态（纸面准备，待环境可用后再实测）
 
-- **当前状态**：本说明对应的 7 个旧夹具与校验脚本已随 2026-12-23 的本地提交 `650f71a2063944ed14393ecef395842621ce0776`（`test(p5): submit independent test materials and offline fixtures`，29 文件 / 4429 insertions）普通快进推送至 `origin/p5-test-dev-wwn01`；第 2、8 节「仅建议 / 未执行」为撰写当时状态，**不代表当前尚未提交**，也不代表上游或组长已批准入库为团队测试基线。
+- **当前状态**：本说明对应的 7 个旧夹具与校验脚本已随 2026-12-23 的本地提交 【待组长确认最终基线哈希后填充】（`test(p5): submit independent test materials and offline fixtures`，29 文件 / 4429 insertions）普通快进推送至 `origin/p5-test-dev-wwn01`；第 2、8 节「仅建议 / 未执行」为撰写当时状态，**不代表当前尚未提交**，也不代表上游或组长已批准入库为团队测试基线。
 - **上游对齐（只读）**：README「7. 五人分工」与分工报告明确 P5 用固定夹具写测试、独立验证不改业务逻辑；`origin/tty的代码` 新增 `contracts/agent_result.schema.json`、`tools/validate_p4_schemas.py` 与静态快照 `frontend/public/demo-data.json`，与我们的 `tests/validate_fixtures.py` 属**不同层次**：前者校验 P4 契约与演示快照，后者仅校验 P5 离线夹具结构与静态约束，不得互相替代或合并计数。
 - **保留 / 重做 / 废弃口径**：仍待组长按最终基线（Q-01）与 4/5 份契约口径（Q-05）拍板；7 个旧夹具的 ID 与上游 `agent_result.schema.json`、`demo-data.json` 的映射须在授权环境中复核。
 - **统一标注**：【纸面准备，待环境可用后再实测】本文件不含任何真实测试执行结果；135 项离线检查仅限 offline 层，不得写成契约/集成/E2E/安全回归通过。
