@@ -24,4 +24,10 @@ const router = createRouter({
   },
 })
 
+// P2 · 每个路由同步浏览器标签页标题，便于多标签定位与读屏器识别当前页面。
+router.afterEach((to) => {
+  const pageTitle = typeof to.meta?.title === 'string' ? to.meta.title : ''
+  document.title = pageTitle ? `${pageTitle} · IssuePilot` : 'IssuePilot · Vue 工作台'
+})
+
 export default router
