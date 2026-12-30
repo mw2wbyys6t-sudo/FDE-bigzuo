@@ -1,5 +1,8 @@
 # 6 页面 E2E 场景表草稿
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 1. 草稿声明
 
 - **这是 6 页面 E2E 场景表草稿，不是 E2E 通过、页面联调通过或验收完成。** 所有场景状态均为「未执行」，证据表均为「未取得」。
@@ -183,3 +186,25 @@
 - **本轮完成后停止。**
 - 不创建测试文件、不改代码、不创建 `ci.yml`、不启动服务、不运行测试、不提交、不推送、不建 PR/Issue、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key。
 - 后续只等用户指定下一份纯纸面草案，或等待授权运行环境与组长拍板。
+
+## 7. 上游对齐补充：六页面完整用户流程（纸面准备，待环境可用后再实测）
+
+**对齐依据（只读核对）**：
+- README「7. 五人分工」：P2 负责 6 个页面与前端后端联调，P5 做 E2E；README 第 6 节列 6 页面组、7 条业务路由（`frontend/src/router.ts`），`/config` 含「Harness 框架」或 P3 分支「Agent 流程」页签（口径差异待 Q-02 拍板）。
+- `origin/p2-design-web-backend`：`GET /api/issues` 分页与安全类置顶、永远不被过滤（`backend/p2_db_test.go`）。
+- `origin/p3/complete-delegation-contract`、PR #47（写回动作默认不勾选）、PR #49（失败轨迹事件与契约状态显示）、PR #50（参与 Agent 计数排除基础设施与 skipped）。
+- `origin/tty的代码`：`POST /api/p4/agents/{agentKey}/run` 只读单 Agent 调试接口、P4 4 子 Agent 各 1 Skill 与 `_p4` 元数据；`frontend/src/api.ts` 仍含 `demoMode` 快照回退（写操作 `errDemo()`），E2E 必须排除演示快照。
+
+**六页面完整用户流程补充（6 页面组 / 7 路由；全部「未执行」）**：
+
+| 流程ID | 页面组 / 路由 | 完整用户流程（入口 → 操作 → 请求 → 预期） | 必留证据 | 当前结果 |
+| --- | --- | --- | --- | --- |
+| E2E-FLOW-01 | 分诊总览 `/` | 打开首页 → 校验 4 个 KPI、类型环图、近 7 天趋势、优先关注列表、Agent 健康状态与最近活动 → 读取 `GET /api/stats` → 校验无 console error、非 `demoMode` | URL 序列、DOM、网络响应、截图、命令与退出码 | 未执行 |
+| E2E-FLOW-02 | Issue 工作台 `/issues` | 搜索/类型/状态筛选、翻页 → 校验分页参数与 `total` 一致 → 校验安全类始终置顶且不因筛选被过滤（对齐 P2 `TestSecurityAlwaysPinnedAndNeverFiltered`）→ 新建模拟 Issue（`POST /api/issues`）→ 点击「运行分诊」 | 请求/响应、列表顺序 DOM、截图 | 未执行 |
+| E2E-FLOW-03 | 分诊详情 `/issues/:id` | 打开已分诊 Issue → 校验主 Agent 摘要/决策、4 个子 Agent 结果卡与 `_p4`/Skill 调用信息、右侧人工确认面板 → 勾选白名单动作（对齐 P3 PR #47 默认不勾选）→ 拒绝自动关闭类动作 → 确认写回 `POST /api/issues/{id}/approve` 或打回 `POST /api/issues/{id}/reject` → 校验安全类 `draft_md=null`、无承诺词 | DOM、写回前后 Issue/triage 快照、审计、截图 | 未执行 |
+| E2E-FLOW-04 | 运行轨迹 `/traces` | 打开轨迹列表 → 校验参与 Agent 计数不含基础设施与 skipped（PR #50）→ 点击进入详情 | 列表 DOM、网络响应、截图 | 未执行 |
+| E2E-FLOW-05 | 轨迹详情 `/traces/:traceId` | 校验主 Agent 分工、子 Agent Skill 调用、汇总、审计记录；对齐 PR #49 失败事件与契约状态显示 → 失败/证据不足场景落 `human_triage` 且有审计 | `GET /api/traces/{traceId}` 原始响应、DOM、截图 | 未执行 |
+| E2E-FLOW-06 | 规则与数据 `/config` | 校验标签规范表、模块与负责人、路由表、类型规则、回复模板；切换「Harness 框架 7 Skill / Agent 流程 4 Skill」页签（口径按 Q-02/Q-04 拍板）→ 读取 `GET /api/config` | 页签 DOM、原始响应、截图 | 未执行 |
+| E2E-FLOW-07 | 安全中心 `/security` | 校验安全队列与 P0 升级路径、安全 SOP、红线自检（禁止自动关闭、禁止承诺、写回需人工确认、安全类不公开、安全零漏）、承诺词拦截测试、32 条安全漏报回归表 → 对照 `GET /api/security` 原始 `regression`；`pass` 不得直接等同安全命中，须拆「安全命中 / 人工兜底」（Q-14） | 原始 `regression`、DOM 对照、拆分统计、截图 | 未执行 |
+
+**边界说明**：以上流程均为纸面设计；当前前端 `package.json` 无 Playwright 配置与依赖、本机无授权运行环境，禁止用页面源码存在、静态文案或 `demoMode` 快照交互充当 E2E 证据。6 页面组与 7 路由口径仍待组长拍板。
