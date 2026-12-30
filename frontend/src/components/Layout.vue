@@ -106,14 +106,18 @@ onMounted(async () => {
 })
 
 const isMock = computed(() => llm.value?.mode === 'mock')
-const apiReady = computed(() => llm.value?.mode === 'api' && Boolean(llm.value?.configured))
-const modeLabel = computed(() => (!llm.value ? '检查模型配置…' : isMock.value ? 'Mock 测试模式' : apiReady.value ? '远程大模型' : '未配置模型 API'))
-const modeBadge = computed(() => (!llm.value ? 'badge-gray' : isMock.value ? 'badge-amber' : apiReady.value ? 'badge-green' : 'badge-red'))
-const modeClass = computed(() => (!llm.value ? 'gray' : isMock.value ? 'amber' : apiReady.value ? 'green' : 'red'))
+const apiConfigured = computed(() => llm.value?.mode === 'api' && llm.value.configured)
+const modeLabel = computed(() => {
+  if (!llm.value) return '检查运行模式…'
+  if (isMock.value) return '本地 Skill 模式'
+  return apiConfigured.value ? '远端模型（待接入）' : '本地 Skill 模式'
+})
+const modeBadge = computed(() => (!llm.value ? 'badge-gray' : isMock.value ? 'badge-amber' : apiConfigured.value ? 'badge-green' : 'badge-amber'))
+const modeClass = computed(() => (!llm.value ? 'gray' : isMock.value ? 'amber' : apiConfigured.value ? 'green' : 'amber'))
 const modeDesc = computed(() => {
-  if (!llm.value) return '正在检查模型接入方式…'
-  if (isMock.value) return '确定性规则替身，仅用于自动化测试与离线演示；正式运行请配置远端 API。'
-  if (apiReady.value) return '大模型调用统一走远端 OpenAI-compatible API，不在本地运行模型。'
-  return '请在本地 .env 设置 LLM_BASE_URL、LLM_API_KEY、LLM_MODEL 后重启；不会在本地加载模型，也不会静默回退。'
+  if (!llm.value) return '正在检查运行模式…'
+  if (isMock.value) return '当前阶段由确定性 Skill / 规则驱动，无需 API Key；最终 LLM 由负责人接入。'
+  if (apiConfigured.value) return '已填写远端模型配置；当前 tty 阶段运行路径仍为本地 Skill，最终 LLM 接入后启用。'
+  return '当前 tty 阶段运行路径仍为本地 Skill；远端模型配置尚未填写，留待最终 LLM 接入。'
 })
 </script>

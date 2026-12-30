@@ -49,6 +49,7 @@ func main() {
 	mux.HandleFunc("GET /api/audit", app.handleAudit)
 	mux.HandleFunc("GET /api/config", app.handleConfig)
 	mux.HandleFunc("GET /api/security", app.handleSecurity)
+	mux.HandleFunc("POST /api/p4/agents/{agentKey}/run", app.handleP4Run)
 
 	distDir := findDistDir()
 	if distDir != "" {
@@ -313,7 +314,7 @@ func (a *App) handleTriage(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"detail": strings.TrimPrefix(err.Error(), "llm_not_configured: ")})
 			return
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "远端大模型调用失败：" + err.Error()})
+		writeJSON(w, http.StatusBadGateway, map[string]any{"detail": "分诊失败：" + err.Error()})
 		return
 	}
 	a.store.mu.Lock()
@@ -492,6 +493,10 @@ func (a *App) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"framework": frameworkInfo(), "harness": harnessInfo(), "llm": getSettings().PublicInfo(),
 		"labels": labels, "modules": seedModules(), "owners": seedOwners(),
 		"typeRules": seedTypeRules(), "routeTable": seedRouteTable(), "replyTemplates": seedReplyTemplates(),
+		"evidenceRules": map[string]any{
+			"patterns": evidenceRulePatterns, "missingLabels": missingLabels, "followUpQuestions": followUpQuestions,
+		},
+		"p4DataAssets":    p4SkillDataAssets(),
 		"securitySignals": signals,
 		"governance": map[string]any{
 			"autoClose": false, "writesRequireHumanApproval": true,

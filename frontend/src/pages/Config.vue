@@ -4,7 +4,7 @@
       <div>
         <div class="eyebrow">Rules & Data</div>
         <h1 class="page-title font-display">规则与数据</h1>
-        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型规则与回复模板的只读展示；变更走 Owner 评审。</p>
+        <p class="page-sub">Harness 框架、标签表、模块与负责人映射、路由表、类型与证据规则、回复 / 追问模板的只读展示；变更走 Owner 评审。</p>
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
@@ -20,7 +20,7 @@
         <div class="card kpi-card"><div class="kpi-label">标签规范表</div><div class="kpi-value">{{ config.labels.length }}</div><div class="kpi-hint">类型 / 优先级 / 状态 / 模块</div></div>
         <div class="card kpi-card"><div class="kpi-label">模块与负责人映射</div><div class="kpi-value">{{ config.modules.length }}</div><div class="kpi-hint">模块不明 → 标待确认</div></div>
         <div class="card kpi-card"><div class="kpi-label">安全信号词</div><div class="kpi-value">{{ config.securitySignals.length }}</div><div class="kpi-hint">确定性预检 OR 子 Agent 判定</div></div>
-        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 大模型走远端 API</div></div>
+        <div class="card kpi-card"><div class="kpi-label">治理红线</div><div style="margin-top: 6px; font-weight: 700; color: var(--red)">只出建议</div><div class="kpi-hint">不自动关闭 · 人工确认 · 当前本地 Skill</div></div>
       </div>
 
       <div class="card" style="overflow: hidden">
@@ -34,7 +34,7 @@
                     <p style="font-size: 12px; color: var(--muted); line-height: 1.65; margin: 6px 0 0; max-width: 760px">{{ config.harness.description }}</p>
                   </div>
                   <div class="tag-row">
-                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-red'">{{ config.llm.mode === 'mock' ? 'Mock 测试模式' : config.llm.configured ? `远端模型 · ${config.llm.model}` : '未配置模型 API' }}</span>
+                    <span v-if="config.llm" class="badge" :class="config.llm.mode === 'mock' ? 'badge-amber' : config.llm.configured ? 'badge-green' : 'badge-amber'">{{ config.llm.mode === 'mock' ? '本地 Skill 模式' : config.llm.configured ? `远端模型已配置（待接入）` : '本地 Skill 模式' }}</span>
                     <span class="badge badge-violet">5 个 Agent · 7 个 Skill</span>
                   </div>
                 </div>
@@ -54,7 +54,7 @@
               </div>
 
               <div v-if="config.framework">
-                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化 JSON 输入 → 远端模型 JSON 输出 → 契约校验 → 失败转人工</p></div></div>
+                <div class="section-head"><div><h3 class="section-title" style="font-size: 15px">Agent 注册表（主 Agent 1 个 + 子 Agent 4 个）</h3><p class="section-sub">统一入口：结构化输入 → 确定性 Skill / 可选 LLM brain → 契约校验 → 失败转人工</p></div></div>
                 <div class="grid-2">
                   <div v-for="a in config.framework.agents" :key="a.key" class="card-soft" style="padding: 14px">
                     <div style="display: flex; justify-content: space-between; gap: 8px">
@@ -78,6 +78,7 @@
                   <el-table-column prop="name" label="Skill" min-width="130" />
                   <el-table-column label="Owner" width="80"><template #default="{ row }"><span class="badge" :class="ownerBadge(row.owner)">{{ row.owner }}</span></template></el-table-column>
                   <el-table-column prop="type" label="类型" width="110" />
+                  <el-table-column label="数据表" min-width="190"><template #default="{ row }"><span v-if="row.data_assets?.length" class="mono" style="font-size: 11px">{{ row.data_assets.join('、') }}</span><span v-else style="color: var(--muted)">—</span></template></el-table-column>
                   <el-table-column label="输入 → 输出" min-width="140"><template #default="{ row }">{{ row.input }} → {{ row.output }}</template></el-table-column>
                   <el-table-column prop="description" label="职责" min-width="220" />
                 </el-table>
@@ -139,6 +140,24 @@
                 <div style="font-size: 11.5px; color: var(--muted); margin: 4px 0 8px">适用：{{ tpl.when }}</div>
                 <pre class="pre-box" style="background: #fff; font-size: 12px">{{ tpl.template }}</pre>
               </div>
+            </div>
+            <div v-if="config.evidenceRules" style="margin-top: 20px">
+              <div class="section-head">
+                <div>
+                  <h3 class="section-title" style="font-size: 15px">证据核查规则与追问模板</h3>
+                  <p class="section-sub">P4 · check_evidence 数据表：字段缺失项、追问模板与匹配正则（只读）</p>
+                </div>
+                <span class="badge badge-amber">{{ evidenceRows.length }} 个证据字段</span>
+              </div>
+              <el-table :data="evidenceRows" size="small">
+                <el-table-column prop="key" label="字段 key" width="100" />
+                <el-table-column prop="label" label="缺失项 / 展示名" min-width="150" />
+                <el-table-column prop="question" label="追问模板" min-width="260" />
+              </el-table>
+              <details style="margin-top: 12px">
+                <summary style="cursor: pointer; font-size: 12px; color: var(--muted)">查看证据匹配正则（只读）</summary>
+                <pre class="pre-box" style="background: #fff; font-size: 11px; margin-top: 8px">{{ evidencePatternJson }}</pre>
+              </details>
             </div>
           </el-tab-pane>
         </el-tabs>
@@ -247,6 +266,16 @@ const changeError = ref('')
 const requests = ref<ChangeRequest[]>([])
 
 const currentTarget = computed(() => changeTargets.find((t) => t.value === changeTarget.value) || null)
+const evidenceRows = computed(() => {
+  const ev = config.value?.evidenceRules
+  if (!ev) return []
+  return Object.keys(ev.missingLabels || {}).map((key) => ({
+    key,
+    label: ev.missingLabels[key] || '',
+    question: ev.followUpQuestions?.[key] || '',
+  }))
+})
+const evidencePatternJson = computed(() => JSON.stringify(config.value?.evidenceRules?.patterns || {}, null, 2))
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange' }[owner] || 'badge-gray'

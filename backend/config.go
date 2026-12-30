@@ -100,7 +100,7 @@ func resolveModelConfig() (provider, base, apiKey, model string) {
 	}
 
 	type candidate struct {
-		key             string
+		key              string
 		base, api, model string
 	}
 	candidates := map[string]candidate{}
@@ -218,11 +218,11 @@ func (s Settings) PublicInfo() map[string]any {
 		provider = "mock"
 	}
 	return map[string]any{
-		"mode":               s.Mode,
-		"provider":           provider,
-		"provider_name":      s.ProviderName(),
-		"configured":         configured,
-		"model":              model,
+		"mode":                s.Mode,
+		"provider":            provider,
+		"provider_name":       s.ProviderName(),
+		"configured":          configured,
+		"model":               model,
 		"base_url_configured": s.BaseURL != "",
 		"api_key_configured":  s.APIKey != "",
 	}

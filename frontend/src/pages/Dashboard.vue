@@ -12,14 +12,14 @@
       </div>
     </div>
 
-    <el-alert v-if="stats?.llm?.mode === 'api' && !stats.llm.configured" type="error" :closable="false" show-icon style="margin-bottom: 16px">
-      <template #title>未配置远端大模型 API</template>
+    <el-alert v-if="stats?.llm?.mode === 'api' && !stats.llm.configured" type="info" :closable="false" show-icon style="margin-bottom: 16px">
+      <template #title>远端模型参数未配置（当前仍为本地 Skill）</template>
       <div style="font-size: 12px; line-height: 1.7">
-        请在本地 <code>.env</code> 设置 <code>LLM_BASE_URL</code>、<code>LLM_API_KEY</code>、<code>LLM_MODEL</code> 后重启服务。大模型调用统一走远端 API，不在本地运行模型，也不会静默回退到规则替身；离线测试请显式设置 <code>ISSUEPILOT_MODE=mock</code>。
+        当前 tty 阶段运行路径为本地确定性 Skill，<b>无需 API Key 即可分诊</b>。远端模型参数留待最终 LLM 接入后使用：本地 <code>.env</code> 可设置 <code>LLM_BASE_URL</code>、<code>LLM_API_KEY</code>、<code>LLM_MODEL</code>。
       </div>
     </el-alert>
-    <el-alert v-if="stats?.llm?.mode === 'mock'" type="warning" :closable="false" show-icon style="margin-bottom: 16px"
-      title="当前为 Mock 测试模式（确定性规则替身，仅用于自动化测试与离线演示）；正式运行请在 .env 配置远端大模型 API。" />
+    <el-alert v-if="stats?.llm?.mode === 'mock'" type="info" :closable="false" show-icon style="margin-bottom: 16px"
+      title="当前为本地 Skill 模式（确定性 Skill / 规则，无需 API Key）；最终 LLM 由负责人接入后切换为远端模型。" />
     <el-alert v-if="(stats?.counts.security || 0) > 0" type="error" :closable="false" show-icon style="margin-bottom: 16px">
       <template #title>有 {{ stats!.counts.security }} 个安全 Issue 已优先升级至 P0</template>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
@@ -112,7 +112,7 @@
           <div class="section-head">
             <div>
               <h2 class="section-title">Agent 健康状态</h2>
-              <p class="section-sub">{{ stats.llm?.mode === 'mock' ? 'Mock 测试模式' : stats.llm?.configured ? '远程大模型 · 调用统一走远端 API' : '远程大模型 · 等待配置 API' }}</p>
+              <p class="section-sub">{{ stats.llm?.mode === 'mock' ? '本地 Skill 模式' : stats.llm?.configured ? '远端模型已配置（待接入）' : '本地 Skill 模式（API 尚未配置）' }}</p>
             </div>
           </div>
           <div style="display: flex; flex-direction: column; gap: 4px">
@@ -127,7 +127,7 @@
           </div>
           <div v-if="stats.agentHealth.some(a => a.avgMs > 0)" style="margin-top: 10px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--surface-2); padding: 8px">
             <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); padding: 0 4px 2px">
-              <span>各 Agent 平均耗时（ms）</span><span>远端模型耗时计入</span>
+              <span>各 Agent 平均耗时（ms）</span><span>当前为本地 Skill 耗时；最终 LLM 接入后计入模型耗时</span>
             </div>
             <div ref="barRef" class="chart-box small"></div>
           </div>
