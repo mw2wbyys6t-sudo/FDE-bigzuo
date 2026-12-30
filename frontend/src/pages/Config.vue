@@ -8,7 +8,7 @@
       </div>
       <div class="page-actions">
         <el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
-        <el-button type="primary" @click="showChange"><el-icon><Promotion /></el-icon>申请变更</el-button>
+        <el-button type="primary" @click="openChange"><el-icon><Promotion /></el-icon>申请变更</el-button>
       </div>
     </div>
 
@@ -147,29 +147,173 @@
       <div class="card" style="padding: 14px; margin-top: 16px; font-size: 12px; color: var(--muted); line-height: 1.7">
         <b style="color: var(--ink)">数据所有权：</b>P1 维护安全信号词与白名单；P3 维护主 Agent 汇总模板与裁决规则；P4 维护分类规则、证据规则、标签 / 模块 / 负责人表与回复模板；P2 负责前端展示与后端接口完善。页面只读，任何修改都需要走变更申请与 Owner 评审。
       </div>
+
+      <div v-if="requests.length" class="card" style="padding: 16px; margin-top: 16px">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" style="font-size: 16px">变更申请记录（演示）</h2>
+            <p class="section-sub">仅保存在本机浏览器，不会修改后端规则与数据；由对应 Owner 在评审后落地</p>
+          </div>
+          <el-button link size="small" @click="clearRequests">清空记录</el-button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div v-for="r in requests" :key="r.id" class="card-soft" style="padding: 11px 12px">
+            <div class="tag-row" style="align-items: center">
+              <span class="badge badge-gray mono">{{ r.id }}</span>
+              <span class="badge" :class="ownerBadge(r.owner)">{{ r.owner }} · {{ r.ownerRole }}</span>
+              <b style="font-size: 12.5px">{{ r.targetLabel }}</b>
+              <el-tag size="small" type="warning" effect="light" style="margin-left: auto">待 Owner 评审</el-tag>
+            </div>
+            <div style="font-size: 12.5px; margin-top: 6px; line-height: 1.65">{{ r.reason }}</div>
+            <div style="font-size: 11px; color: var(--muted); margin-top: 4px">申请人：{{ r.applicant || '匿名维护者' }} · 提交于 {{ formatDateTime(r.createdAt) }} · 页面只读，未直接修改任何规则表</div>
+          </div>
+        </div>
+      </div>
     </template>
+
+    <el-dialog v-model="changeOpen" title="申请规则 / 数据变更（演示）" width="580px">
+      <p style="margin: 0 0 14px; font-size: 12px; color: var(--muted); line-height: 1.7">
+        本页面为只读展示：提交后只生成一条变更申请记录并提示对应 Owner 评审，<b>不会直接修改后端规则、标签表或模板</b>。
+      </p>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div>
+          <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px">变更对象</div>
+          <el-select v-model="changeTarget" style="width: 100%" aria-label="变更对象">
+            <el-option v-for="t in changeTargets" :key="t.value" :label="`${t.label}（Owner：${t.owner}）`" :value="t.value" />
+          </el-select>
+          <div v-if="currentTarget" style="font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.6">
+            路由 Owner：<span class="badge" :class="ownerBadge(currentTarget.owner)">{{ currentTarget.owner }} · {{ currentTarget.ownerRole }}</span>
+            <span style="margin-left: 6px">{{ currentTarget.hint }}</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px">变更说明</div>
+          <el-input v-model="changeReason" type="textarea" :rows="4" maxlength="300" show-word-limit placeholder="说明变更原因、期望修改的内容、影响范围与验收方式…" aria-label="变更说明" />
+        </div>
+        <div>
+          <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px">申请人（可选）</div>
+          <el-input v-model="changeApplicant" placeholder="例如：maintainer-yao" aria-label="申请人" />
+        </div>
+        <el-alert v-if="changeError" :title="changeError" type="error" :closable="false" show-icon />
+      </div>
+      <template #footer>
+        <el-button @click="changeOpen = false">取消</el-button>
+        <el-button type="primary" @click="submitChange">提交变更申请（演示）</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import type { ConfigResponse } from '../types'
-import { labelBadgeClass } from '../utils'
+import { formatDateTime, labelBadgeClass } from '../utils'
+
+interface ChangeTarget { value: string; label: string; owner: string; ownerRole: string; hint: string }
+interface ChangeRequest {
+  id: string
+  target: string
+  targetLabel: string
+  owner: string
+  ownerRole: string
+  reason: string
+  applicant: string
+  createdAt: string
+  status: string
+}
+
+const CHANGE_STORAGE_KEY = 'issuepilot.changeRequests.v1'
+const changeTargets: ChangeTarget[] = [
+  { value: 'labels', label: '标签规范表', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '标签名称、分组与使用规范变更。' },
+  { value: 'modules', label: '模块与负责人映射', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '模块关键词、负责人与备份调整。' },
+  { value: 'typeRules', label: '类型识别规则', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '分类规则与兜底策略调整。' },
+  { value: 'replyTemplates', label: '回复与追问模板', owner: 'P4', ownerRole: '子 Agent / 数据', hint: '回复 / 追问模板文案调整（不得包含承诺词）。' },
+  { value: 'routeTable', label: '路由表 / 安全信号词', owner: 'P1', ownerRole: '编排 / 安全', hint: '路由链路、优先级与安全预检规则变更，需安全复核。' },
+  { value: 'harness', label: 'Harness 框架 / 组件', owner: 'P1', ownerRole: '编排 / 安全', hint: 'IAH v1 Loop、核心组件与 Skill 白名单变更。' },
+  { value: 'mainAgent', label: '主 Agent 模板 / 裁决规则', owner: 'P3', ownerRole: '主 Agent', hint: '主 Agent 汇总模板与冲突裁决规则变更。' },
+]
 
 const config = ref<ConfigResponse | null>(null)
 const loading = ref(true)
 const error = ref('')
 const tab = ref('framework')
 const notice = ref('')
+const changeOpen = ref(false)
+const changeTarget = ref('labels')
+const changeReason = ref('')
+const changeApplicant = ref('')
+const changeError = ref('')
+const requests = ref<ChangeRequest[]>([])
+
+const currentTarget = computed(() => changeTargets.find((t) => t.value === changeTarget.value) || null)
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange' }[owner] || 'badge-gray'
 }
-function showChange() {
-  notice.value = '已记录变更申请（演示）：请在 PR / Issue 中说明变更原因，由对应 Owner 评审后生效。'
-  setTimeout(() => (notice.value = ''), 5000)
+
+function loadRequests() {
+  try {
+    const raw = localStorage.getItem(CHANGE_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    requests.value = Array.isArray(parsed) ? parsed.slice(0, 20) : []
+  } catch {
+    requests.value = []
+  }
 }
+
+function persistRequests() {
+  try {
+    localStorage.setItem(CHANGE_STORAGE_KEY, JSON.stringify(requests.value.slice(0, 20)))
+  } catch {
+    // 浏览器禁用本地存储时仅保留会话内记录
+  }
+}
+
+function openChange() {
+  changeError.value = ''
+  changeOpen.value = true
+}
+
+function submitChange() {
+  const target = currentTarget.value
+  if (!target) return
+  const reason = changeReason.value.trim()
+  if (reason.length < 5) {
+    changeError.value = '请填写变更说明（至少 5 个字），说明原因、期望修改内容与影响范围。'
+    return
+  }
+  const now = new Date()
+  const id = `CHG-${String(now.getTime()).slice(-6)}`
+  const record: ChangeRequest = {
+    id,
+    target: target.value,
+    targetLabel: target.label,
+    owner: target.owner,
+    ownerRole: target.ownerRole,
+    reason,
+    applicant: changeApplicant.value.trim(),
+    createdAt: now.toISOString(),
+    status: 'pending_owner_review',
+  }
+  requests.value = [record, ...requests.value].slice(0, 20)
+  persistRequests()
+  changeOpen.value = false
+  changeReason.value = ''
+  changeError.value = ''
+  notice.value = `已记录变更申请 ${id}（演示）：对象「${target.label}」，已路由给 ${target.owner}（${target.ownerRole}）评审；页面只读，未修改任何后端规则。`
+  setTimeout(() => (notice.value = ''), 6000)
+}
+
+function clearRequests() {
+  requests.value = []
+  try {
+    localStorage.removeItem(CHANGE_STORAGE_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -181,5 +325,8 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  loadRequests()
+  load()
+})
 </script>
