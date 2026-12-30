@@ -8,6 +8,7 @@ import type {
   TraceSummary,
   TriageFull,
 } from './types'
+import { authToken, clearAuth } from './auth'
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || ''
 
@@ -37,11 +38,19 @@ async function request<T>(path: string, options?: RequestInit, timeoutMs = 6000)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
+    const token = authToken()
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+    if (token) headers.Authorization = `Bearer ${token}`
     const res = await fetch(`${API_BASE}/api${path}`, {
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       signal: controller.signal,
       ...options,
     })
+    if (res.status === 401 && path !== '/auth/login') {
+      clearAuth()
+      window.dispatchEvent(new Event('issuepilot:unauthorized'))
+      throw new Error('登录已过期，请重新登录')
+    }
     if (!res.ok) {
       let detail = `请求失败（${res.status}）`
       try {

@@ -427,6 +427,34 @@ body {
 .loop-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
 .loop-step { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 11px; font-weight: 500; }
 
+/* 侧边栏登录用户 */
+.user-card {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 10px; margin-bottom: 10px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.055);
+}
+.user-avatar {
+  width: 30px; height: 30px; border-radius: 10px; flex: none;
+  display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  background: rgba(215, 242, 227, 0.16); color: #d7f2e3;
+}
+.user-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
+.user-meta b { font-size: 12px; color: #edf7f2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-meta span { font-size: 10px; color: rgba(215, 242, 227, 0.62); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-logout {
+  width: 28px; height: 28px; border-radius: 9px; flex: none; cursor: pointer;
+  display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: transparent; color: rgba(215, 242, 227, 0.75);
+  transition: all 0.16s ease;
+}
+.user-logout:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.mobile-account { display: flex; align-items: center; gap: 8px; padding: 0 16px 8px; font-size: 11px; color: var(--muted); }
+.mobile-logout {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  padding: 3px 7px; font-size: 10.5px; color: var(--ink); cursor: pointer;
+}
+
 /* 编排流程（主 Agent 委托 → 子 Agent 阶段 → 主 Agent 汇总） */
 .orch-flow { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
 .orch-stage { flex: 1 1 160px; min-width: 150px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; }

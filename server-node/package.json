@@ -1,0 +1,13 @@
+{
+  "name": "issuepilot-node-server",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "description": "IssuePilot Node.js 20 dynamic server (auth + API + static hosting)",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

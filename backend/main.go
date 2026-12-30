@@ -11,11 +11,14 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 type App struct {
-	store *Store
+	store    *Store
+	authOnce sync.Once
+	auth     *AuthManager
 }
 
 func main() {
@@ -37,6 +40,9 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", app.handleHealth)
 	mux.HandleFunc("GET /api/ready", app.handleReady)
+	mux.HandleFunc("POST /api/auth/login", app.handleAuthLogin)
+	mux.HandleFunc("GET /api/auth/me", app.handleAuthMe)
+	mux.HandleFunc("POST /api/auth/logout", app.handleAuthLogout)
 	mux.HandleFunc("GET /api/stats", app.handleStats)
 	mux.HandleFunc("GET /api/issues", app.handleListIssues)
 	mux.HandleFunc("POST /api/issues", app.handleCreateIssue)
@@ -81,7 +87,7 @@ func main() {
 	}
 
 	port := getenvDefault("PORT", "8000")
-	handler := withCORS(mux)
+	handler := withCORS(app.requireAuth(mux))
 	log.Printf("IssuePilot Go backend listening on http://0.0.0.0:%s (mode=%s, dist=%s)", port, settings.Mode, distDir)
 	if err := http.ListenAndServe(":"+port, handler); err != nil {
 		log.Fatal(err)
@@ -145,8 +151,8 @@ func readJSON(r *http.Request, dst any) error {
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s := getSettings()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.3.0",
-		"storage": a.store.storageInfo(), "time": nowISO(),
+		"status": "ok", "mode": s.Mode, "llm": s.PublicInfo(), "version": "0.4.0",
+		"storage": a.store.storageInfo(), "authRequired": true, "server": "go", "time": nowISO(),
 	})
 }
 

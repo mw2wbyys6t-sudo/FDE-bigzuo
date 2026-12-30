@@ -27,6 +27,16 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div v-if="authState.user" class="user-card">
+          <div class="user-avatar">{{ userInitial }}</div>
+          <div class="user-meta">
+            <b>{{ authState.user.name }}</b>
+            <span>{{ authState.user.role }} · {{ authState.user.username }}</span>
+          </div>
+          <button class="user-logout" type="button" title="退出登录" aria-label="退出登录" @click="logout">
+            <el-icon :size="15"><SwitchButton /></el-icon>
+          </button>
+        </div>
         <div class="mode-card">
           <div class="mode-title">
             <span class="mode-dot" :class="modeClass" />
@@ -57,6 +67,10 @@
         </div>
       </div>
       <span class="badge" :class="modeBadge">{{ modeLabel }}</span>
+      <div v-if="authState.user" class="mobile-account">
+        <span>{{ authState.user.name }} · {{ authState.user.role }}</span>
+        <button type="button" class="mobile-logout" @click="logout">退出登录</button>
+      </div>
       <div class="mobile-nav">
         <router-link v-for="item in navItems" :key="item.to" :to="item.to" class="mobile-link" :class="{ active: isActive(item) }">
           {{ item.label }}
@@ -74,11 +88,19 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
+import { authState, logoutRequest } from '../auth'
 import type { LlmInfo } from '../types'
 
 const route = useRoute()
+const router = useRouter()
+const userInitial = computed(() => (authState.user?.name || authState.user?.username || '?').slice(0, 1).toUpperCase())
+
+async function logout() {
+  await logoutRequest()
+  await router.replace('/login')
+}
 const llm = ref<LlmInfo | null>(null)
 const storage = ref<{ engine: string; persistent: boolean; file?: string } | null>(null)
 
