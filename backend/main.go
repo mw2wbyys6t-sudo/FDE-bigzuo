@@ -164,6 +164,21 @@ func (a *App) handleReady(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *App) handleReady(w http.ResponseWriter, r *http.Request) {
+	s := getSettings()
+	status := http.StatusOK
+	state := "ready"
+	if s.Mode == "api" && !s.Configured() {
+		status = http.StatusServiceUnavailable
+		state = "not_ready"
+	}
+	writeJSON(w, status, map[string]any{
+		"status": state,
+		"mode":   s.Mode,
+		"llm":    s.PublicInfo(),
+	})
+}
+
 func (a *App) handleStats(w http.ResponseWriter, r *http.Request) {
 	a.store.mu.RLock()
 	defer a.store.mu.RUnlock()
