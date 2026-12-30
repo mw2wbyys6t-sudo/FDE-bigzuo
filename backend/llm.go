@@ -40,8 +40,8 @@ func (c *LLMClient) ChatJSON(systemPrompt, userPrompt string, maxTokens int) (ma
 	}
 	client := &http.Client{Timeout: time.Duration(c.settings.TimeoutSecond) * time.Second}
 	var lastErr error
+	started := time.Now()
 	for attempt := 0; attempt < 2; attempt++ {
-		started := time.Now()
 		bodyBytes, err := json.Marshal(payload)
 		if err != nil {
 			return nil, nil, errors.New("无法构造模型请求，请检查生成参数")
