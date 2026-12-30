@@ -112,6 +112,8 @@ func toFloat(v any, def float64) float64 {
 		return x
 	case int:
 		return float64(x)
+	case int64:
+		return float64(x)
 	case json.Number:
 		f, err := x.Float64()
 		if err == nil {
@@ -1295,7 +1297,6 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 	events := []map[string]any{}
 	audit := []map[string]any{}
 	addEvent := func(agent, title, owner, action, status, inputSummary string, output map[string]any, matched []string, durationMs int, contractValid bool, phase string) {
-		cursor = cursor.Add(time.Duration(durationMs) * time.Millisecond)
 		id := shortID("evt")
 		ev := map[string]any{
 			"id": id, "agent": agent, "title": title, "owner": owner, "phase": phase,
@@ -1304,6 +1305,7 @@ func runPipeline(issue map[string]any, settings Settings) (map[string]any, map[s
 			"matchedRules": matched, "contractValid": contractValid,
 		}
 		events = append(events, ev)
+		cursor = cursor.Add(time.Duration(durationMs) * time.Millisecond)
 		issueType := "—"
 		if v, ok := output["type"]; ok {
 			issueType = str(v)
@@ -1528,13 +1530,12 @@ func buildMainPlanMock(issue map[string]any) map[string]any {
 }
 
 func durationFrom(result map[string]any, def int) int {
-	if meta, ok := result["_llm"].(map[string]any); ok {
-		if v, ok := meta["latency_ms"]; ok {
-			n := int(toFloat(v, float64(def)))
-			if n > 0 {
-				return n
-			}
-		}
+	// Harness 耗时包含重试和校验，模型延迟仅覆盖单次请求。
+	if ms := toFloat(toMap(result["_harness"])["duration_ms"], -1); ms >= 0 {
+		return int(ms)
+	}
+	if ms := toFloat(toMap(result["_llm"])["latency_ms"], -1); ms >= 0 {
+		return int(ms)
 	}
 	return def
 }
