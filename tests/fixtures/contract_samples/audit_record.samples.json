@@ -1,0 +1,55 @@
+{
+  "schema": "audit_record.schema.json",
+  "samples": [
+    {
+      "name": "valid",
+      "valid": true,
+      "data": {
+        "id": "AUD-9001",
+        "traceId": "tr_test",
+        "issueId": "ISS-9001",
+        "issueNumber": 9001,
+        "agent": "type_triage",
+        "owner": "P4",
+        "action": "classify_issue",
+        "timestamp": "2026-12-23T10:00:00Z",
+        "matchedRules": [
+          "报错 / 异常"
+        ]
+      }
+    },
+    {
+      "name": "missing_owner",
+      "valid": false,
+      "data": {
+        "id": "AUD-9001",
+        "traceId": "tr_test",
+        "issueId": "ISS-9001",
+        "issueNumber": 9001,
+        "agent": "type_triage",
+        "action": "classify_issue",
+        "timestamp": "2026-12-23T10:00:00Z",
+        "matchedRules": [
+          "报错 / 异常"
+        ]
+      }
+    },
+    {
+      "name": "bad_timestamp",
+      "valid": false,
+      "data": {
+        "id": "AUD-9001",
+        "traceId": "tr_test",
+        "issueId": "ISS-9001",
+        "issueNumber": 9001,
+        "agent": "type_triage",
+        "owner": "P4",
+        "action": "classify_issue",
+        "timestamp": "yesterday",
+        "matchedRules": [
+          "报错 / 异常"
+        ]
+      }
+    }
+  ]
+}

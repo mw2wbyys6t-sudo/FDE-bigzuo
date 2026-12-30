@@ -1,0 +1,163 @@
+{
+  "schema": "delegation.schema.json",
+  "samples": [
+    {
+      "name": "valid",
+      "valid": true,
+      "data": {
+        "ticket_id": "DELEG-9001-tr_test-type_triage",
+        "trace_id": "tr_test",
+        "agent": "type_triage",
+        "goal": "识别 Issue 类型并给出证据片段",
+        "context": {
+          "issue_id": "ISS-9001",
+          "type": null,
+          "untrusted_content_ref": "ISS-9001.body"
+        },
+        "permission": {
+          "mode": "read_only",
+          "allowed_inputs": [
+            "issue.title",
+            "issue.body"
+          ]
+        },
+        "expected_output": {
+          "schema": "type_triage_result.schema.json"
+        },
+        "done_criteria": [
+          "输出合法类型枚举",
+          "给出证据片段与置信度"
+        ],
+        "failure_behavior": {
+          "on_insufficient": "unknown + human_triage",
+          "on_timeout": "human_triage",
+          "on_contract_invalid": "human_triage"
+        }
+      }
+    },
+    {
+      "name": "missing_failure_behavior",
+      "valid": false,
+      "data": {
+        "ticket_id": "DELEG-9001-tr_test-type_triage",
+        "trace_id": "tr_test",
+        "agent": "type_triage",
+        "goal": "识别 Issue 类型并给出证据片段",
+        "context": {
+          "issue_id": "ISS-9001",
+          "type": null,
+          "untrusted_content_ref": "ISS-9001.body"
+        },
+        "permission": {
+          "mode": "read_only",
+          "allowed_inputs": [
+            "issue.title",
+            "issue.body"
+          ]
+        },
+        "expected_output": {
+          "schema": "type_triage_result.schema.json"
+        },
+        "done_criteria": [
+          "输出合法类型枚举",
+          "给出证据片段与置信度"
+        ]
+      }
+    },
+    {
+      "name": "missing_context_issue_id",
+      "valid": false,
+      "data": {
+        "ticket_id": "DELEG-9001-tr_test-type_triage",
+        "trace_id": "tr_test",
+        "agent": "type_triage",
+        "goal": "识别 Issue 类型并给出证据片段",
+        "context": {},
+        "permission": {
+          "mode": "read_only",
+          "allowed_inputs": [
+            "issue.title",
+            "issue.body"
+          ]
+        },
+        "expected_output": {
+          "schema": "type_triage_result.schema.json"
+        },
+        "done_criteria": [
+          "输出合法类型枚举",
+          "给出证据片段与置信度"
+        ],
+        "failure_behavior": {
+          "on_insufficient": "unknown + human_triage",
+          "on_timeout": "human_triage",
+          "on_contract_invalid": "human_triage"
+        }
+      }
+    },
+    {
+      "name": "permission_not_read_only",
+      "valid": false,
+      "data": {
+        "ticket_id": "DELEG-9001-tr_test-type_triage",
+        "trace_id": "tr_test",
+        "agent": "type_triage",
+        "goal": "识别 Issue 类型并给出证据片段",
+        "context": {
+          "issue_id": "ISS-9001",
+          "type": null,
+          "untrusted_content_ref": "ISS-9001.body"
+        },
+        "permission": {
+          "mode": "write",
+          "allowed_inputs": []
+        },
+        "expected_output": {
+          "schema": "type_triage_result.schema.json"
+        },
+        "done_criteria": [
+          "输出合法类型枚举",
+          "给出证据片段与置信度"
+        ],
+        "failure_behavior": {
+          "on_insufficient": "unknown + human_triage",
+          "on_timeout": "human_triage",
+          "on_contract_invalid": "human_triage"
+        }
+      }
+    },
+    {
+      "name": "unknown_agent",
+      "valid": false,
+      "data": {
+        "ticket_id": "DELEG-9001-tr_test-type_triage",
+        "trace_id": "tr_test",
+        "agent": "unknown_agent",
+        "goal": "识别 Issue 类型并给出证据片段",
+        "context": {
+          "issue_id": "ISS-9001",
+          "type": null,
+          "untrusted_content_ref": "ISS-9001.body"
+        },
+        "permission": {
+          "mode": "read_only",
+          "allowed_inputs": [
+            "issue.title",
+            "issue.body"
+          ]
+        },
+        "expected_output": {
+          "schema": "type_triage_result.schema.json"
+        },
+        "done_criteria": [
+          "输出合法类型枚举",
+          "给出证据片段与置信度"
+        ],
+        "failure_behavior": {
+          "on_insufficient": "unknown + human_triage",
+          "on_timeout": "human_triage",
+          "on_contract_invalid": "human_triage"
+        }
+      }
+    }
+  ]
+}

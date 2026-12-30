@@ -1,0 +1,68 @@
+{
+  "schema": "issue.schema.json",
+  "samples": [
+    {
+      "name": "valid",
+      "valid": true,
+      "data": {
+        "id": "ISS-9001",
+        "number": 9001,
+        "title": "登录页崩溃",
+        "body": "复现步骤：1. 点击登录；环境 Chrome 125。",
+        "author": "tester",
+        "repo": "issuepilot/demo-repo",
+        "status": "pending",
+        "labels": [
+          "bug"
+        ]
+      }
+    },
+    {
+      "name": "missing_required_status",
+      "valid": false,
+      "data": {
+        "id": "ISS-9001",
+        "number": 9001,
+        "title": "登录页崩溃",
+        "body": "复现步骤：1. 点击登录；环境 Chrome 125。",
+        "author": "tester",
+        "repo": "issuepilot/demo-repo",
+        "labels": [
+          "bug"
+        ]
+      }
+    },
+    {
+      "name": "bad_id_pattern",
+      "valid": false,
+      "data": {
+        "id": "ISS-abc",
+        "number": 9001,
+        "title": "登录页崩溃",
+        "body": "复现步骤：1. 点击登录；环境 Chrome 125。",
+        "author": "tester",
+        "repo": "issuepilot/demo-repo",
+        "status": "pending",
+        "labels": [
+          "bug"
+        ]
+      }
+    },
+    {
+      "name": "bad_status_enum",
+      "valid": false,
+      "data": {
+        "id": "ISS-9001",
+        "number": 9001,
+        "title": "登录页崩溃",
+        "body": "复现步骤：1. 点击登录；环境 Chrome 125。",
+        "author": "tester",
+        "repo": "issuepilot/demo-repo",
+        "status": "closed",
+        "labels": [
+          "bug"
+        ]
+      }
+    }
+  ]
+}

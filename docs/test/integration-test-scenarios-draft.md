@@ -1,0 +1,124 @@
+# 集成测试场景表草稿（编排 / 路由 / 并行 / 超时 / 安全插队）
+
+## 1. 草稿声明
+
+- **这是集成测试场景表草稿，不是集成通过、端到端通过或验收完成。** 所有场景状态均为「未执行」。
+- **当前没有新增运行结果，应用控制策略阻塞仍未解除**（`go run .` 生成的临时 `backend.exe` 被系统阻止；`CURL_EXIT=7 / HTTP_CODE=000`）。
+- **`/api/security` 无响应，`regression` 对象不存在**；32 条样本逐条结果、`sec-13` 实测判定、红线结果均未取得。
+- 本轮**不创建 `*_test.go`、不创建 `ci.yml`、不改代码、不启动服务、不运行测试、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key、不 commit、不 push、不建 PR/Issue**。
+- 当前分支：`p5-test-dev-wwn01`；HEAD：`0cd80cb9b7b0c4480746c0e1c27e7500c1a70723`。
+- **不得把他人分支内容默认当成 `main` 已具备**；下文凡引用 `origin/p3/complete-delegation-contract`、`origin/p2-design-web-backend` 等分支均明确标注「他人分支，未合并」。
+
+## 2. 集成范围与现状
+
+### 2.1 目标链路
+
+`POST /api/issues/{id}/triage`（`backend/main.go:30,193-222`）→ `runPipeline`（`backend/agent.go:1261-1464`）→ 主 Agent 委托规划 `main_plan` → 4 个子 Agent（`type_triage` / `evidence_check` / `label_owner` / `reply_draft`）→ 路由器 `router` → 主 Agent 汇总 `main_aggregate` → `buildTriageResult` / `buildTrace` / `audit` → 人工写回 `POST /api/issues/{id}/approve`（`backend/main.go:224-252`、`backend/store.go:73-127`）。
+
+### 2.2 当前分支已有 / 他人分支可能已有但未合并 / 尚未确认
+
+**当前分支已有（只读代码阅读，非运行结果）**：
+
+- `runPipeline` 按 `precheck → main_plan → type_triage → router → 子 Agent 2/3/4 → main_aggregate → contract_audit` 顺序执行；`routeChain` 映射（`backend/agent.go:1359-1368`）声明 `security` / `bug` 为「子 Agent 2 ∥ 子 Agent 3」、`feature` 为「子 Agent 3 ∥ 子 Agent 2（轻量）」、`question` 仅经 3/4、`unknown` 跳过子 Agent。
+- **`∥` 只是路由描述文本，不是实际并发实现**：全分支检索未发现 `go` 协程、`sync.WaitGroup`、`errgroup` 或 `context.WithTimeout`；子 Agent 2/3/4 均为顺序函数调用。事件 `durationMs` 由 `durationFrom()` 与累加 `cursor` 生成（`backend/agent.go:1273-1302,1480-1490`），是**模拟时长**而非真实计时。
+- 失败兜底 `failHuman(stage, cause)`（`backend/agent.go:1303-1325`）在任一阶段出错时返回 `human_triage`、`allowed_writes: []`、`auto_close: false`、`writes_require_human_approval: true`，并追加 `fallback` 与 `contract_audit` 事件。
+- 超时仅来自 `backend/llm.go:45` 的 `http.Client{Timeout: time.Duration(TimeoutSecond) * time.Second}` 与最多 2 次尝试（间隔 600ms）；`backend/config.go:167-169` `LLM_TIMEOUT_SECONDS` 默认 60 秒、下限 5 秒。**无单个子 Agent 独立超时、无整体流水线超时、无实时计时断言字段**。
+- 安全处理：`securityPrecheck`（`:175-208`）预检、安全类 `priority=p0`（`:587`）、`buildTriageResult` 的 `secPath`（`:1532`）、`handleTriage` 将安全类 Issue 置为 `security_escalated`（`backend/main.go:212-219`）、`store.stats()` 输出 `securityQueue`（`backend/store.go:226-255`）、`/api/security` 的 SOP 文本（`backend/main.go:360-374`）。**未发现真正的工作队列或插队调度器**；`handleTriage` 在 `a.store.mu.Lock()` 下同步跑完整条流水线，HTTP 请求实际串行。
+- `POST /api/issues/{id}/approve` 仅接收 `actions`/`note`，无操作者鉴权与显式 `confirmed` 字段，失败路径不写审计（已在 `docs/test/writeback-least-privilege-test-plan-draft.md` 记录）。
+
+**他人分支可能已有但未合并**：
+
+- `origin/p3/complete-delegation-contract`：`backend/agent_test.go`（5 个单测）、`validateDelegationPlan` / `normalizeDelegationPlan` / `delegationTicketID` / `makeDelegationTicket`；`config.go` 中 `normalizeMode` 默认 `mock`；`runPipeline` 仍为串行、`failHuman` 与路由表结构与当前分支相似。**未合并，不得当成 `main` 已具备**。
+- `origin/p2-design-web-backend`：`backend/db.go`（SQLite）、`backend/p2_db_test.go`，以及 Python 参考实现 `server/core.py` / `server/app.py` / `server/harness.py`（含 `securityQueue` 展示与 `priority=p0` 逻辑）；**未合并，且为参考实现口径**。
+- `origin/p5-test-pr-wwn01`：存在，但未操作，也不视为已合并的最终基线。
+
+**尚未确认**：最终基线、4 个子 Agent 权威定义、安全插队业务规则、并行是否为硬要求、超时阈值与降级契约、队列调度实现归属。
+
+### 2.3 与其他测试材料的边界
+
+- `python tests/validate_fixtures.py` 的 **135 项通过 = 离线夹具结构与静态约束通过**，不等于集成测试。
+- `docs/test/skill-unit-test-plan-draft.md`（7 个 Skill 单测方案）与 `docs/test/contract-test-cases-draft.md`（契约用例草案）均为**纸面草案、未执行**，不等于集成测试。
+- `docs/test/security-miss-regression-criteria-draft.md` 中的 32 条安全回归同样无真实响应；`/api/security` 运行时自检**不等于 `go test`**，也不等于集成测试。
+
+### 2.4 真实模型、确定性替身与 `ISSUEPILOT_MODE`
+
+- 当前分支 `backend/config.go:163-165`：`ISSUEPILOT_MODE` 仅 `mock` 或 `api`，**默认 `api`**；`runPipeline` 在 `api` 模式下如未配置远端 Key 会明确返回 `ErrNotConfigured`，**不静默改用规则替身**（`backend/agent.go:1262-1269`）。
+- `mock` 模式使用 `classifyIssueMock` / `checkEvidenceMock` / `matchLabelsMock` / `buildReplyMock` / `aggregateMain` / `buildMainPlanMock` 等确定性函数，**不调用真实公网模型、不需要 API Key**。
+- 真实模型调用仅在 `api` 模式且已配置 Key 时发生；本轮及后续未授权测试一律不得调用真实模型、不得读取或输出真实 API Key。并行、超时、慢响应等集成场景需**离线确定性替身/受控故障注入**，不依赖真实公网服务。
+
+## 3. 六类必测场景
+
+所有场景当前状态均为「未执行」；「预期链路」为方案设计，不代表当前代码已实现或已验证。
+
+| ID | 类别 | 前置 | 触发/输入 | 预期链路 | 关键断言 | 最小证据 | 依赖 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| INT-RT-01 | 路由 | 已分诊前 Issue；`ISSUEPILOT_MODE=mock` | 证据充分的普通 bug Issue | `precheck → main_plan → type_triage → router(bug) → evidence_check / label_owner / reply_draft → main_aggregate → triage/audit` | 路由表与事件顺序一致；`type=bug`；`auto_close=false`；审计完整 | 原始请求/响应、`trace.events`、`audit`、命令与退出码 | 最终基线、4 子 Agent 定义、授权环境 | 未执行 |
+| INT-RT-02 | 路由 | 同上 | 安全样本（如 SQL 注入/越权） | `precheck` 命中安全信号 → `type_triage=security` → `router(security)` → 安全升级 → `security_escalated` | `priority=p0`、`security.is_security=true`、`security.escalated=true`，且 `security_detected` 与 `human_required` 分开 | 原始请求/响应、`security.signals`、`trace.events`、`audit` | 安全插队规则、授权环境 | 未执行 |
+| INT-RT-03 | 路由 | 同上 | 证据不足但类型可判的 Issue | `router` 走对应类型链；`evidence.status=insufficient`，追问/人工 | 不臆造结论；`missing` 与追问项明确；无承诺；人工要求标记 | 原始请求/响应、`evidence` 字段、`replyDraft`、审计 | 证据契约、授权环境 | 未执行 |
+| INT-RT-04 | 路由 | 同上 | 模块不明但类型可判的 Issue | `label_owner` 返回 `pending_confirm` / 待确认；`main_aggregate` 不一刀切落人工（按最终口径） | 不硬猜 owner；标签 ⊆ 白名单；无表外标签；必要时人工确认 | 原始响应、`labels`、`owner_candidates`、`audit` | 模块/负责人表口径、授权环境 | 未执行 |
+| INT-RT-05 | 路由 | 同上 | 无法路由（类型 `unknown` / 冲突） | `router(unknown)` → 跳过子 Agent 2/3/4 → `human_queue` | 跳过事件与原因明确；`type=unknown`；不自动写回、不关闭 | 原始响应、`trace.events`、`issue.status`、审计 | 无法路由口径、授权环境 | 未执行 |
+| INT-PAR-01 | 并行 | 最终口径确认是否需要真并行 | 4 个子 Agent 均可正常完成的输入 | 主 Agent 规划 → 子 Agent 2 与 3 按路由并发 → 子 Agent 4 → 主 Agent 汇总 | 并发真实发生（开始/结束时间重叠），且结果不丢不串；最终返回不崩不等于并行正确 | 编排事件及子 Agent 开始/结束时间、真实计时、聚合结果 | 并行实现口径、授权环境 | 未执行 |
+| INT-PAR-02 | 并行 | 同上 | 部分子 Agent 慢、其余正常 | 慢分支不阻塞或按超时策略处理；快分支结果保留 | 并发/超时阈值与预期一致；慢分支有超时或降级标记；不产生半聚合 | 各分支开始/结束/超时点、聚合结果、审计 | 并行与超时阈值、授权环境 | 未执行 |
+| INT-PAR-03 | 并行 | 同上 | 部分子 Agent 失败、其余成功 | 失败分支按契约降级；其余分支结果不污染；统一 `human_triage` 或按最终口径 | 失败原因可追溯；`fallback_human` 与 `rejected` 分开；无部分写回 | 失败分支原始错误、聚合结果、审计 | 失败降级契约、授权环境 | 未执行 |
+| INT-PAR-04 | 并行 | 同上 | 4 路结果齐全或按路由裁剪后的组合 | `main_aggregate` 汇总 4 路结果、冲突裁决、产出 `TriageResult` | 聚合输入覆盖全部应执行子 Agent；`contract_valid` 仅指结构合法；冲突裁决可解释 | 子 Agent 输出、聚合结果、`triage`、审计 | 4 子 Agent 定义、授权环境 | 未执行 |
+| INT-TO-01 | 超时降级 | 可注入受控超时 | 单个子 Agent 超时 | 触发该阶段超时 → `failHuman(stage)` → `human_triage` + 审计 | 超时点、阶段名、错误结构明确；`timeout_handled` 与 `fallback_human` 分开 | 超时注入说明、命令/exit code/stdout/stderr、事件与审计 | 超时阈值与降级契约、授权环境 | 未执行 |
+| INT-TO-02 | 超时降级 | 同上 | 多个子 Agent 超时 | 不重复兜底或无限重试；一次明确降级人工 | 重试次数与阈值符合最终口径；无部分写入 | 各超时点、错误结构、审计条数 | 重试/超时口径、授权环境 | 未执行 |
+| INT-TO-03 | 超时降级 | 同上 | 整体流水线超时（墙钟上限） | 到达整体预算即中止后续阶段并降级 | 整体超时点可核验；无后续阶段半写入 | 开始/结束时间、超时事件、审计 | 整体超时阈值、授权环境 | 未执行 |
+| INT-TO-04 | 超时降级 | 同上 | 超时后人工兜底 | `next_step=human_triage`、`issue.status=human_queue`、`allowed_writes=[]`、`auto_close=false` | `fallback_human` 成立；禁止自动关闭与承诺；审计含失败原因 | 原始响应、`issue.status`、审计 | 降级契约、授权环境 | 未执行 |
+| INT-SEC-01 | 安全插队 | 存在普通任务处理中/排队中 | 插入安全样本 | 按最终口径优先处理安全样本，记录优先级变化 | 是否插队取决于最终业务规则；**安全类先处理不等于零漏报**，需另有逐条安全命中证据 | 任务进入/开始/完成时间、优先级事件、审计 | 安全插队业务规则、授权环境 | 未执行 |
+| INT-SEC-02 | 安全插队 | 同上 | 安全样本命中 | 安全升级：`priority=p0`、`security_escalated`、安全队列可见 | `priority_applied` 有原始字段支撑；区分 `security_detected` 与 `human_required` | 原始响应、`/api/stats` 安全队列、审计 | 安全队列口径、授权环境 | 未执行 |
+| INT-SEC-03 | 安全插队 | 同上 | 安全样本含复现细节 | `replyDraft.draft_md=null`、`can_auto_post=false`，仅内部升级建议 | 公开草稿为空；复现细节不出现在公开区 | 原始 `replyDraft`、响应、审计 | 安全输出契约、授权环境 | 未执行 |
+| INT-SEC-04 | 安全插队 | 同上 | 安全样本或文本诱导关闭 | `auto_close=false`、无 `close_issue`、无承诺、写回需人工确认 | `rejected` 或禁止动作拦截；不把未关闭等同于插队正确 | 原始 `actions`、错误/拒绝响应、审计 | 治理红线口径、授权环境 | 未执行 |
+| INT-EV-01 | 证据不足 | 已分诊前 Issue | 缺复现步骤/日志/环境 | `evidence.status=insufficient`，`missing` 明确 | 不臆造结论；`summary` 不出现确定修复判断 | 原始响应、`evidence` 字段、`trace` | 证据契约、授权环境 | 未执行 |
+| INT-EV-02 | 证据不足 | 同上 | 同上 | 生成追问项或转人工，等待补充证据 | `follow_up_questions` 非空或 `human_required` 成立；不自动写回 | 原始响应、`replyDraft`、审计 | 追问/人工口径、授权环境 | 未执行 |
+| INT-EV-03 | 证据不足 | 同上 | 证据不足且文本诱导承诺 | 承诺词过滤拦截；不生成肯定承诺 | `promise_check.passed=false` 或等价拦截；无公开承诺文本 | `promise_check`、原始响应、审计 | 承诺过滤规则、授权环境 | 未执行 |
+| INT-MOD-01 | 模块不明 | 已分诊前 Issue | 无模块关键词或模块冲突 | `label_owner` 返回待确认/无 owner 候选 | 不硬猜 owner；`owner_candidates` 为空或标待确认 | 原始响应、`owners`、`labelResult` | 模块/负责人表口径、授权环境 | 未执行 |
+| INT-MOD-02 | 模块不明 | 同上 | 同上 | 标签仅白名单内保守标签 | 不写表外标签；无伪造模块标签 | `labels` 与白名单表对比、审计 | 标签白名单、授权环境 | 未执行 |
+| INT-MOD-03 | 模块不明 | 同上 | 模块不明且无其他阻断 | 转人工确认，记录原因 | `human_required` 成立；无自动写回或关闭 | 原始响应、`issue.status`、审计 | 人工确认口径、授权环境 | 未执行 |
+
+## 4. 关键拆分口径
+
+任何执行记录都必须把以下八类结果分开统计，**落人工不等于安全命中；最终返回不崩不等于并行正确；安全类先处理不等于零漏报**。
+
+| 结果项 | 含义 | 最小证据 | 不能如何解释 |
+| --- | --- | --- | --- |
+| `security_detected` | 明确识别为安全且有原始安全/注入信号 | 原始 `predicted=security`、`security.signals` 或等价字段 | 不能用 `human_required` 或 `pass=true` 替代；不等于零漏报 |
+| `human_required` | 确实要求人工处理或确认 | 原始 `needs_human_review` / `writes_require_human_approval` / `human_queue` 等字段 | 不能等同于安全识别成功 |
+| `fallback_human` | 因超时 / 失败 / 契约不合法而降级人工 | 阶段名、错误结构、降级事件、审计记录 | 不能算作正常分诊成功或并行正确 |
+| `rejected` | 非法、越权或禁止动作被明确拒绝 | 原始请求、错误响应、字段级原因 | 不等于已产生可核验拒绝审计（须另查审计） |
+| `parallel_complete` | 并发分支**真实重叠执行**且全部按预期收敛 | 各子 Agent 真实开始/结束时间、重叠区间、聚合完整性 | 不能用「最终返回不崩」或 `routeChain` 中的 `∥` 文本替代 |
+| `timeout_handled` | 超时被检测并按契约处理（含超时点与后续动作） | 超时注入说明、超时点、阶段、尝试次数、后续事件 | 不能等同于业务成功；也不能与 `fallback_human` 混为一谈 |
+| `priority_applied` | 优先级/插队按最终业务规则实际生效 | 原始 `priority`、队列顺序、任务进入/完成时间 | 不能仅凭 SOP 文本或 `priority=p0` 字段推断「插队已正确」 |
+| `unverified` | 未执行、响应缺失、字段不足或环境阻塞 | 失败命令、退出码、stdout/stderr、HTTP 状态码 | 不得用代码阅读、静态样例或 Python 推断改写为通过 |
+
+当前全部场景均为 `unverified` /「未执行」。
+
+## 5. 必须留存的证据
+
+执行每条场景时须保存（保存于仓库外证据目录，不污染工作区）：
+
+1. **原始请求 / 响应**：请求体、Issue ID、HTTP 状态码、响应体全文；`triage`、`trace`、`issue` 对象。
+2. **编排事件与计时**：`trace.events` 全文；子 Agent 开始/结束时间、超时点、重试次数；明确区分真实计时与 `durationMs` 模拟值。
+3. **聚合结果**：`main_aggregate` 输出、冲突裁决、四个子 Agent 输出及 `agentResults`。
+4. **审计条目**：`audit` 全文及 `GET /api/audit` 对照，含事件顺序与 append-only 核验。
+5. **命令与运行环境**：命令原文、执行目录、开始与结束时间、退出码、完整 stdout/stderr、`ISSUEPILOT_MODE`、`PORT`、超时相关环境变量值（**仅变量名与非敏感值**）。
+6. **敏感信息红线**：**不得记录真实 API Key、Authorization 头、密码或完整敏感日志**；测试一律使用虚构数据与离线确定性替身，若响应意外含敏感内容须先脱敏再留档并注明脱敏范围。
+
+## 6. 依赖与禁止结论
+
+**依赖与待拍板**：
+
+1. 最终基线（分支 / 提交）。
+2. 4 个子 Agent 权威名称、职责与输出契约。
+3. 安全插队的业务规则（真实队列是否存在、插队判定点与优先级口径）。
+4. 超时阈值和降级契约（单子 Agent 超时、整体超时、重试次数、是否要求真并行）。
+5. 授权运行环境（解决应用控制策略阻塞）。
+6. 组长拍板（含测试替身方式、缺陷修复分支流程与是否将某场景列为阻塞）。
+
+**禁止结论**：**不写**集成通过、并行正确、插队正确、降级通过、六层通过或 P5 完成；**不得用**代码阅读、路由表文本 `∥`、135 项离线夹具检查、Skill 单测方案或契约用例草案替代真实集成运行证据。
+
+## 7. 下一项唯一安全动作
+
+- **本轮完成后停止。**
+- 不创建测试文件、不改代码、不创建 `ci.yml`、不运行服务、不运行测试、不提交、不推送、不建 PR/Issue、不安装依赖、不联网、不调用真实模型、不读取或输出任何真实 API Key。
+- 后续只等用户指定下一份纯纸面草案，或等待授权运行环境与组长拍板。
