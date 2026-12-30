@@ -37,6 +37,38 @@
         </div>
       </div>
 
+      <div v-if="trace.orchestration" class="card" style="padding: 16px 18px; margin-bottom: 16px">
+        <div class="section-head" style="margin-bottom: 10px">
+          <div>
+            <h2 class="section-title" style="font-size: 16px">编排执行 · {{ trace.orchestration.route }} 路由</h2>
+            <p class="section-sub">{{ trace.orchestration.framework }} · {{ trace.orchestration.summary }}</p>
+          </div>
+          <span class="badge badge-teal">{{ trace.orchestration.mode }}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div v-for="(st, idx) in trace.orchestration.stages" :key="st.id" class="card-soft" style="padding: 10px 12px">
+            <div class="tag-row" style="align-items: center">
+              <span class="badge badge-gray mono">{{ idx + 1 }}</span>
+              <b style="font-size: 12.5px">{{ st.title }}</b>
+              <span class="badge" :class="st.parallel ? 'badge-teal' : 'badge-gray'">{{ st.parallel ? '并行' : '顺序' }}</span>
+              <span v-if="st.status === 'skipped'" class="badge badge-gray">已跳过</span>
+              <span v-if="st.owner" class="badge badge-violet">{{ st.owner }}</span>
+              <span style="margin-left: auto; font-size: 11px; color: var(--muted)">{{ st.durationMs ?? 0 }} ms</span>
+            </div>
+            <div class="tag-row" style="margin-top: 6px">
+              <span v-for="ag in st.agents" :key="ag" class="harness-chip mono">{{ ag }}<template v-if="st.agentStatuses?.[ag] && st.agentStatuses[ag] !== 'completed'"> · {{ st.agentStatuses[ag] }}</template></span>
+              <span v-if="st.depends_on?.length" style="font-size: 10.5px; color: var(--muted)">依赖：{{ st.depends_on.join('、') }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="tag-row" style="margin-top: 10px; gap: 8px">
+          <span class="badge badge-green">已执行 {{ trace.orchestration.executedAgents.length }}</span>
+          <span v-if="trace.orchestration.skippedAgents.length" class="badge badge-gray">已跳过 {{ trace.orchestration.skippedAgents.length }}</span>
+          <span v-if="trace.orchestration.parallelSavedMs > 0" class="badge badge-teal">并行节省 {{ trace.orchestration.parallelSavedMs }} ms</span>
+          <span style="font-size: 11px; color: var(--muted)">串行 {{ trace.orchestration.serialMs }} ms → 关键路径 {{ trace.orchestration.criticalMs }} ms</span>
+        </div>
+      </div>
+
       <div class="detail-grid">
         <div class="card" style="padding: 18px">
           <div class="section-head">

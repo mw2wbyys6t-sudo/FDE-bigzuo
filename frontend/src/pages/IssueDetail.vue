@@ -58,6 +58,18 @@
                 <span class="badge badge-violet">next: {{ triage.mainAgent?.nextStep || triage.status }}</span>
               </div>
               <div style="border-radius: 12px; padding: 14px; background: linear-gradient(110deg, #f6f2fd, #fffdf8); font-size: 13.5px; line-height: 1.75; color: #2d2440">{{ triage.summary }}</div>
+              <div v-if="triage.orchestration" class="card-soft" style="padding: 10px 12px; margin-top: 10px">
+                <div class="tag-row" style="align-items: center">
+                  <span class="badge badge-teal">编排 · {{ triage.orchestration.mode }}</span>
+                  <span class="badge badge-gray">route: {{ triage.orchestration.route }}</span>
+                  <span style="font-size: 11.5px; color: var(--muted)">{{ triage.orchestration.summary }}</span>
+                </div>
+                <div class="tag-row" style="margin-top: 6px">
+                  <span v-for="st in triage.orchestration.stages" :key="st.id" class="harness-chip" :class="st.status === 'skipped' ? 'failed' : ''">
+                    <template v-if="st.parallel">∥ </template>{{ st.title }}
+                  </span>
+                </div>
+              </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px">
                 <div v-for="d in triage.mainAgent?.decisions || []" :key="d.key" class="card-soft" style="padding: 10px 12px">
                   <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px"><span style="color: var(--muted)">{{ d.label }}</span><b>{{ d.value }}</b></div>
@@ -75,6 +87,11 @@
                       </div>
                     </div>
                     <div v-if="p.skill" style="margin: 9px 0 0 28px; color: var(--muted)"><b>Skill</b> · <span class="mono">{{ p.skill }}</span></div>
+                    <div v-if="p.stage || p.parallel_group || p.depends_on?.length" style="margin: 6px 0 0 28px; font-size: 11px; color: var(--muted)">
+                      <span v-if="p.stage">阶段 {{ p.stage }}</span>
+                      <span v-if="p.parallel_group"> · 并行组 {{ p.parallel_group }}</span>
+                      <span v-if="p.depends_on?.length"> · 依赖 {{ p.depends_on.join('、') }}</span>
+                    </div>
                   </div>
                 </el-collapse-item>
               </el-collapse>

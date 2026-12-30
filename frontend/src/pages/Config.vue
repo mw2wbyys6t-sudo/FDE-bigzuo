@@ -51,6 +51,7 @@
                   <div class="card-soft" style="padding: 10px"><b>失败升级：</b>{{ config.harness.failure }}</div>
                   <div class="card-soft" style="padding: 10px"><b>模型层：</b>{{ config.harness.modelLayer }}</div>
                 </div>
+                <div v-if="config.framework?.orchestration" class="card-soft" style="margin-top: 10px; padding: 10px; font-size: 11.5px; line-height: 1.65"><b>编排策略：</b>{{ config.framework.orchestration }}</div>
               </div>
 
               <div v-if="config.framework">

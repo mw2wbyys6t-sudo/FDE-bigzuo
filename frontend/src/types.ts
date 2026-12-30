@@ -66,12 +66,50 @@ export interface DelegationTicket {
   owner?: string
   goal: string
   skill: string
+  stage?: number
+  parallel_group?: string
+  depends_on?: string[]
 }
 
 export interface MainAgentPlan {
   plan: DelegationTicket[]
   delegation_check: string
   note: string
+}
+
+export interface OrchestrationStage {
+  id: string
+  title: string
+  agents: string[]
+  parallel: boolean
+  depends_on?: string[]
+  status?: string
+  agentStatuses?: Record<string, string>
+  durationMs?: number
+  serialMs?: number
+  savedMs?: number
+  reconciledLabels?: string[]
+  owner?: string
+}
+
+export interface OrchestrationInfo {
+  framework: string
+  mode: string
+  route: string
+  summary: string
+  stages: OrchestrationStage[]
+  executedAgents: string[]
+  skippedAgents: string[]
+  parallelGroups: string[][]
+  serialMs: number
+  criticalMs: number
+  parallelSavedMs: number
+  mainAgent?: {
+    plan: string
+    aggregate: string
+    consumedAgents: string[]
+    governanceHeld: boolean
+  }
 }
 
 export interface MainAgentResult {
@@ -148,6 +186,7 @@ export interface TriageFull extends TriageSummary {
   replyDraft: ReplyDraftResult
   mainAgent: MainAgentResult
   agentResults: AgentResult[]
+  orchestration?: OrchestrationInfo
 }
 
 export interface Issue {
@@ -265,6 +304,7 @@ export interface TraceFull {
   model?: string
   events: TraceEvent[]
   audit: AuditItem[]
+  orchestration?: OrchestrationInfo
 }
 
 export interface TraceSummary {
@@ -308,6 +348,7 @@ export interface FrameworkSkill {
 export interface HarnessInfo {
   name: string
   description: string
+  orchestration?: string
   loop: string[]
   maxSteps: number
   modelLayer: string
