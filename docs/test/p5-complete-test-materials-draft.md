@@ -1,5 +1,8 @@
 # P5 完整测试材料（待执行 / 待授权版 · 纯纸面草稿）
 
+> 【纸面准备，待环境可用后再实测】本文件按仓库 README「7. 五人分工」与上游设计 / P2 / P3 / P4 已提交内容完成 P5 纸面对齐；当前无可用运行环境，未执行任何测试命令或接口请求，所有结果均为「未执行 / 未取得」，不含真实执行结论。
+
+
 ## 0. 声明与四态标签
 
 - **这是「待执行 / 待授权」完整测试材料，不是测试报告、不是执行记录、不是验收或签字材料。** 所有用例当前结果一律「**未执行**」，没有真实命令、退出码、stdout/stderr、时间与原始响应；不得写「通过 / 全绿 / 零漏报 / 红线 5/5」。
@@ -165,3 +168,20 @@
 | 阻塞记录 | `docs/test/p5-progress-and-blockers-draft.md`、`docs/test/security-regression-environment-blocker-draft.md`、`docs/test/p5-hard-blocker-record-draft.md` | 应用控制策略、无授权环境、口径未拍板、依赖未许可四项台账；解除条件待管理员与组长 | ✓ | — | — | ✓ | 未执行 |
 
 **统一禁止结论**：在上述模板未由真实命令、退出码、stdout/stderr、时间、原始结果与 SHA-256 对账前，不得写「测试全绿」「32/32」「零漏报」「红线 5/5」「六层通过」「阻塞清零」「P5 完成」或任何签字结论。
+
+## 11. 上游对齐：新增测试对象与四态复核（纸面准备，待环境可用后再实测）
+
+**基线与分工更新**：第 0 节记录的 `0cd80cb` 为撰写时基线；当前 `p5-test-dev-wwn01` 已推进至 `650f71a2063944ed14393ecef395842621ce0776`（29 文件 / 4429 insertions，普通快进推送，未建 PR）。分工依据仍为 README「7. 五人分工」与《IssuePilot-项目分析与五人分工报告》：P5 独立验证，P1–P4 只读参考、绝不修改。
+
+**上游已出现但尚未合入最终基线的测试对象（只读核对）**：
+
+| 上游对象 | 来源分支 / 文件 | 对应 P5 章节 | A纸面 | B等上传/合入 | C授权环境 | D硬阻塞 | 当前结果 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 第 5 份契约 `agent_result.schema.json`（5 变体 + `_p4`） | `origin/tty的代码:contracts/agent_result.schema.json` | 第 8 节契约测试 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+| 第 14 条 API `POST /api/p4/agents/{agentKey}/run` | `origin/tty的代码:backend/p4_run_api.go` | 第 6、9 节 API / 集成 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+| P4 8 个 `*_test.go` 与 `tools/validate_p4_schemas.py` | `origin/tty的代码` | 第 3、4、8 节 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+| `.github/workflows/tty-ci.yml`（仅 tty 工作流） | `origin/tty的代码` | 第 10 节证据/总账 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+| P3 委托与本地 Skill 测试、轨迹 Agent 计数 | `origin/p3/complete-delegation-contract`、`origin/p3/accurate-trace-agent-count` | 第 1、2、9 节 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+| P2 SQLite 持久化、分页与安全置顶测试 | `origin/p2-design-web-backend:backend/p2_db_test.go` | 第 6、7、9 节 | ✓ | ✓ | ✓ | ✓ | 未执行 |
+
+**仍缺失（对方尚未交付）**：Playwright / 6–7 页面 E2E 用例、登录/角色/鉴权、安全 `pass` 拆分指标、写回显式 `confirmed` / 操作者身份 / 拒绝审计、真并行与整体/单子 Agent 超时、P5 最终基线拍板与授权运行环境。上述补充仅登记对象与四态，**不预填任何通过结论**；所有用例结果维持「未执行」。
