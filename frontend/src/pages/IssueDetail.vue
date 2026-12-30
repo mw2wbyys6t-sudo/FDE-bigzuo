@@ -105,6 +105,12 @@
                         <span class="badge" :class="typeBadge(agentOf(key)!.data.type)">{{ typeLabel(agentOf(key)!.data.type) }}</span>
                         <span class="pill">置信度 {{ agentOf(key)!.data.confidence }}</span>
                       </div>
+                      <div
+                        v-if="agentOf(key)!.data.type === 'unknown' && agentOf(key)!.data.suggested_type && agentOf(key)!.data.suggested_type !== 'unknown'"
+                        class="notice info"
+                      >
+                        模型建议归为「{{ typeLabel(agentOf(key)!.data.suggested_type) }}」，但置信度不足或无效，已转人工分诊。
+                      </div>
                       <div v-for="(s, i) in agentOf(key)!.data.evidence_spans || []" :key="i" class="card-soft" style="padding: 8px 10px; font-size: 11.5px">
                         <span class="badge badge-violet" style="margin-right: 6px">{{ s.rule }}</span>{{ s.text || '—' }}
                       </div>

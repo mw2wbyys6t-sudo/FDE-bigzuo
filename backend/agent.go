@@ -887,12 +887,11 @@ func llmClassify(issue, pre map[string]any, client *LLMClient) (map[string]any, 
 	if t != "bug" && t != "feature" && t != "question" && t != "security" && t != "unknown" {
 		return nil, fmt.Errorf("类型识别返回了非法类型：%s，未通过契约校验", t)
 	}
-	conf := toFloat(data["confidence"], 0.7)
-	if conf < 0 {
+	suggestedType := t
+	conf := toFloat(data["confidence"], -1)
+	invalidConfidence := conf < 0 || conf > 1
+	if invalidConfidence {
 		conf = 0
-	}
-	if conf > 1 {
-		conf = 1
 	}
 	spans := []map[string]any{}
 	for _, s := range toMaps(data["evidence_spans"]) {
@@ -929,12 +928,23 @@ func llmClassify(issue, pre map[string]any, client *LLMClient) (map[string]any, 
 		addSig("LLM 判定为安全", "model judgement", "")
 	}
 	inj := toMaps(pre["injection_signals"])
+	matched := []string{}
+	// 路由、回复草稿和写回权限都由最终类型决定。安全升级优先于低置信度分流。
+	if t != "security" && conf < 0.5 {
+		t = "unknown"
+		if invalidConfidence {
+			matched = append(matched, "置信度缺失或无效，转人工分诊")
+		} else {
+			matched = append(matched, "置信度低于 0.5，转人工分诊")
+		}
+	}
 	requiresHuman := len(inj) > 0 || t == "unknown" || conf < 0.5
 	var fallback any = nil
-	if t == "unknown" || requiresHuman {
+	if requiresHuman && t == "security" {
+		fallback = "security_escalation"
+	} else if requiresHuman {
 		fallback = "human_triage"
 	}
-	matched := []string{}
 	for _, s := range spans {
 		matched = append(matched, str(s["rule"]))
 	}
@@ -946,7 +956,7 @@ func llmClassify(issue, pre map[string]any, client *LLMClient) (map[string]any, 
 		matched = []string{"LLM 判定：" + t}
 	}
 	return map[string]any{
-		"type": t, "confidence": float64(int(conf*100+0.5)) / 100, "evidence_spans": spans,
+		"type": t, "suggested_type": suggestedType, "confidence": conf, "evidence_spans": spans,
 		"security_signals": signals, "injection_signals": inj, "matched_rules": matched,
 		"fallback": fallback, "requires_human": requiresHuman, "_llm": meta,
 	}, nil
