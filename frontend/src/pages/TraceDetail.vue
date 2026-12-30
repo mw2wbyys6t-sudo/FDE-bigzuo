@@ -22,7 +22,7 @@
               <span class="badge badge-gray mono">#{{ trace.issueNumber }}</span>
               <span class="badge" :class="(TYPE_META as any)[trace.type]?.badge || 'badge-gray'">{{ (TYPE_META as any)[trace.type]?.label || trace.type }}</span>
               <span v-if="issue" class="badge badge-blue">{{ statusLabel(issue.status) }}</span>
-              <span class="badge badge-green">轨迹完成</span>
+              <span class="badge" :class="traceStatusBadge(trace.status)">{{ traceStatusLabel(trace.status) }}</span>
             </div>
             <h2 class="section-title" style="font-size: 20px; margin-top: 8px">{{ trace.issueTitle }}</h2>
             <div class="meta-line">
@@ -44,14 +44,14 @@
           </div>
           <div class="timeline">
             <div v-for="ev in trace.events" :key="ev.id" class="timeline-item">
-              <span class="timeline-dot" :class="ev.status === 'skipped' ? 'skip' : ev.owner === 'P3' ? 'p3' : ev.owner === 'P4' ? 'p4' : 'p1'" />
-              <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'skipped' ? 'var(--line)' : 'var(--line)' }">
+              <span class="timeline-dot" :class="ev.status === 'skipped' ? 'skip' : ev.owner === 'P3' ? 'p3' : ev.owner === 'P4' ? 'p4' : 'p1'" :style="ev.status === 'failed' ? { background: 'var(--red)' } : undefined" />
+              <div class="card-soft" style="padding: 14px; border-style: solid" :style="{ borderColor: ev.status === 'failed' ? '#f0c9c4' : 'var(--line)' }">
                 <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap">
                   <div class="tag-row">
                     <b style="font-size: 13.5px">{{ ev.title }}</b>
                     <span class="badge" :class="ownerBadge(ev.owner)">{{ ev.owner }}</span>
-                    <span class="badge" :class="ev.status === 'skipped' ? 'badge-gray' : 'badge-green'">{{ ev.status === 'skipped' ? '已跳过' : '已完成' }}</span>
-                    <span style="font-size: 11px; color: var(--green)">契约通过</span>
+                    <span class="badge" :class="eventStatusBadge(ev.status)">{{ eventStatusLabel(ev.status) }}</span>
+                    <span class="badge" :class="ev.contractValid === false ? 'badge-red' : 'badge-green'">{{ ev.contractValid === false ? '契约未通过' : '契约通过' }}</span>
                   </div>
                   <span style="font-size: 11px; color: var(--muted)">{{ ev.durationMs }} ms</span>
                 </div>
@@ -119,6 +119,28 @@ const error = ref('')
 
 function ownerBadge(owner: string) {
   return { P1: 'badge-green', P2: 'badge-blue', P3: 'badge-violet', P4: 'badge-teal', P5: 'badge-orange', human: 'badge-gray' }[owner] || 'badge-gray'
+}
+// 事件状态与契约校验结果按真实字段展示，不再一律显示「已完成 / 契约通过」。
+function eventStatusLabel(status: string) {
+  if (status === 'skipped') return '已跳过'
+  if (status === 'failed') return '失败'
+  if (status === 'completed') return '已完成'
+  return status || '—'
+}
+function eventStatusBadge(status: string) {
+  if (status === 'skipped') return 'badge-gray'
+  if (status === 'failed') return 'badge-red'
+  return 'badge-green'
+}
+function traceStatusLabel(status?: string) {
+  if (status === 'failed') return '轨迹失败'
+  if (status === 'partial') return '轨迹部分完成'
+  return '轨迹完成'
+}
+function traceStatusBadge(status?: string) {
+  if (status === 'failed') return 'badge-red'
+  if (status === 'partial') return 'badge-amber'
+  return 'badge-green'
 }
 
 async function load() {

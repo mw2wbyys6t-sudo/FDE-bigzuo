@@ -30,7 +30,18 @@
           <div class="section-head"><div><h2 class="section-title" style="font-size: 17px">安全队列</h2><p class="section-sub">安全类始终置顶；只出内部升级建议，不生成公开回复草稿</p></div><span class="badge badge-red">P0</span></div>
           <div v-if="data.issues.length === 0" class="card-soft" style="padding: 20px; text-align: center; color: var(--muted); font-size: 12.5px">暂无安全类 Issue</div>
           <div v-else style="display: flex; flex-direction: column; gap: 10px">
-            <div v-for="issue in data.issues" :key="issue.id" class="card-soft" style="padding: 13px; border-color: #f0c9c4; background: linear-gradient(100deg, #fffafa, #fffdf8 45%); cursor: pointer" @click="$router.push(`/issues/${issue.id}`)">
+            <div
+              v-for="issue in data.issues"
+              :key="issue.id"
+              class="card-soft"
+              role="button"
+              tabindex="0"
+              :aria-label="`查看安全 Issue #${issue.number} ${issue.title}`"
+              style="padding: 13px; border-color: #f0c9c4; background: linear-gradient(100deg, #fffafa, #fffdf8 45%); cursor: pointer"
+              @click="$router.push(`/issues/${issue.id}`)"
+              @keydown.enter.prevent="$router.push(`/issues/${issue.id}`)"
+              @keydown.space.prevent="$router.push(`/issues/${issue.id}`)"
+            >
               <div class="tag-row"><span class="badge badge-red">{{ (issue.triage?.priority || 'p0').toUpperCase() }}</span><el-tag size="small" type="danger">{{ statusLabel(issue.status) }}</el-tag><span class="mono" style="font-size: 11px; color: var(--muted)">#{{ issue.number }}</span></div>
               <b style="display: block; margin-top: 6px; font-size: 13.5px">{{ issue.title }}</b>
               <div style="font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.6">{{ issue.triage?.summary }}</div>
