@@ -19,21 +19,21 @@
       <template #title>分诊未完成</template>{{ actionError }}
     </el-alert>
 
-    <div class="card" style="padding: 16px; margin-bottom: 16px">
-      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
-        <el-input v-model="q" placeholder="搜索标题、正文、编号或提交者…" clearable style="flex: 1; min-width: 220px">
+    <div class="card filter-bar-card">
+      <div class="filter-row">
+        <el-input v-model="q" size="large" placeholder="搜索标题、正文、编号或提交者…" clearable style="flex: 1; min-width: 240px" aria-label="搜索 Issue">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <div style="display: flex; gap: 6px; flex-wrap: wrap">
-          <el-button v-for="f in typeFilters" :key="f.value" size="small" :type="type === f.value ? 'primary' : 'default'" round @click="type = f.value">{{ f.label }}</el-button>
+        <div class="filter-chips" role="group" aria-label="按类型筛选">
+          <button v-for="f in typeFilters" :key="f.value" type="button" class="filter-chip" :class="{ active: type === f.value }" @click="type = f.value">{{ f.label }}</button>
         </div>
-        <el-select v-model="status" style="width: 140px">
+        <el-select v-model="status" size="large" style="width: 146px" aria-label="按状态筛选">
           <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--muted)">
+      <div class="filter-foot">
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-          <span>共 {{ total }} 条</span>
+          <span>共 <b>{{ total }}</b> 条</span>
           <span v-if="securityCount" class="badge badge-red">{{ securityCount }} 条安全置顶</span>
           <span v-if="hasTypeOrStatusFilter" style="display: inline-flex; align-items: center; gap: 4px">
             <el-icon :size="12"><Lock /></el-icon>安全类始终置顶，不受类型 / 状态筛选影响
@@ -43,9 +43,40 @@
       </div>
     </div>
 
-    <div v-if="loading && items.length === 0" style="padding: 60px 0; text-align: center"><el-icon class="is-loading" :size="24"><Loading /></el-icon></div>
-    <el-empty v-else-if="error" :description="error"><el-button @click="load">重试</el-button></el-empty>
-    <el-empty v-else-if="items.length === 0" :description="!repoState.status?.connected ? '尚未接入代码托管平台仓库，请先到分诊总览页登录 GitHub / GitLab / Gitee 账号并选择仓库同步 Issues' : '没有匹配的 Issue，换一个关键词或清除筛选条件'" />
+    <div v-if="loading && items.length === 0" class="skeleton-list" aria-busy="true">
+      <div v-for="n in 3" :key="n" class="card skeleton-row">
+        <div class="sk sk-tile" />
+        <div class="sk-lines">
+          <div class="sk sk-line w48" />
+          <div class="sk sk-line w82" />
+          <div class="sk sk-line w64" />
+          <div class="sk sk-line w32" />
+        </div>
+      </div>
+    </div>
+    <EmptyState v-else-if="error" variant="issues" title="Issue 加载失败" :description="error">
+      <el-button type="primary" @click="load"><el-icon><Refresh /></el-icon>重试</el-button>
+    </EmptyState>
+    <EmptyState
+      v-else-if="items.length === 0"
+      variant="issues"
+      :title="emptyCopy.title"
+      :description="emptyCopy.description"
+      :steps="emptyCopy.steps"
+    >
+      <template v-if="!repoState.status?.connected">
+        <el-button type="primary" @click="$router.push('/')"><el-icon><Connection /></el-icon>去接入代码托管仓库</el-button>
+        <el-button @click="showNew = true"><el-icon><Plus /></el-icon>新建本地 Issue</el-button>
+      </template>
+      <template v-else-if="hasFilter">
+        <el-button type="primary" @click="reset">清除筛选条件</el-button>
+        <el-button @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
+      </template>
+      <template v-else>
+        <el-button @click="load"><el-icon><Refresh /></el-icon>刷新</el-button>
+        <el-button type="primary" @click="showNew = true"><el-icon><Plus /></el-icon>新建本地 Issue</el-button>
+      </template>
+    </EmptyState>
     <div v-else style="display: flex; flex-direction: column; gap: 10px" :aria-busy="loading">
       <div
         v-for="issue in items"
@@ -133,6 +164,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api } from '../api'
+import EmptyState from '../components/EmptyState.vue'
 import { loadRepoStatus, repoState, syncRepo } from '../repo'
 import type { Issue } from '../types'
 import { labelBadgeClass, priorityBadge, statusLabel, timeAgo, TYPE_META } from '../utils'
@@ -169,6 +201,27 @@ const statusOptions = [
 
 const hasFilter = computed(() => q.value !== '' || type.value !== 'all' || status.value !== 'all')
 const hasTypeOrStatusFilter = computed(() => type.value !== 'all' || status.value !== 'all')
+const emptyCopy = computed(() => {
+  if (repoState.status?.connected) {
+    if (hasFilter.value) {
+      return {
+        title: '没有找到匹配的 Issue',
+        description: '换一个关键词或调整类型 / 状态筛选；安全类 Issue 始终置顶，不受筛选影响。',
+        steps: undefined as string[] | undefined,
+      }
+    }
+    return {
+      title: '这个仓库暂时没有待处理的 Issue',
+      description: '仓库已连接并同步完成，当前没有开放中的 Issue。有新动态时可刷新同步，或先新建一条本地 Issue 体验分诊。',
+      steps: undefined as string[] | undefined,
+    }
+  }
+  return {
+    title: '还没有可处理的 Issue',
+    description: '登录 GitHub / GitLab / Gitee 账号并选择一个仓库，IssuePilot 会把真实 Issues 同步进工作台，交给 Yuyi 与 dak 协作分诊。',
+    steps: ['登录代码托管平台账号', '选择仓库并同步 Issues', '运行 Yuyi × dak 分诊'],
+  }
+})
 
 function typeLabel(t: string) { return (TYPE_META as any)[t]?.label ?? t }
 function typeBadge(t: string) { return (TYPE_META as any)[t]?.badge ?? 'badge-gray' }
