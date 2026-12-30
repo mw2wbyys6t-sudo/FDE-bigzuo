@@ -9,6 +9,7 @@ import Security from './pages/Security.vue'
 import Login from './pages/Login.vue'
 import Loading from './pages/Loading.vue'
 import SharedIssue from './pages/SharedIssue.vue'
+import TeamCenter from './pages/TeamCenter.vue'
 import { authState } from './auth'
 
 const router = createRouter({
@@ -20,6 +21,7 @@ const router = createRouter({
     { path: '/', component: Dashboard, meta: { title: '分诊总览' } },
     { path: '/issues', component: Issues, meta: { title: 'Issue 工作台' } },
     { path: '/issues/:id', component: IssueDetail, meta: { title: '分诊详情' } },
+    { path: '/team', component: TeamCenter, meta: { title: '团队协作' } },
     { path: '/traces', component: Traces, meta: { title: '运行轨迹' } },
     { path: '/traces/:traceId', component: TraceDetail, meta: { title: '轨迹详情' } },
     { path: '/config', component: ConfigPage, meta: { title: '规则与数据' } },

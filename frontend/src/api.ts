@@ -1,5 +1,7 @@
 import type {
+  AuditItem,
   CollabComment,
+  CollabOverview,
   CollabSnapshot,
   ConfigResponse,
   Issue,
@@ -121,7 +123,7 @@ export const api = {
     if (demoMode && demoData) return demoData.stats
     return request<StatsResponse>('/stats')
   },
-  async issues(params?: { q?: string; type?: string; status?: string; page?: number; pageSize?: number }) {
+  async issues(params?: { q?: string; type?: string; status?: string; assignee?: string; page?: number; pageSize?: number }) {
     await detectMode()
     if (demoMode && demoData) {
       // 与 Go 后端保持同一口径：安全类始终置顶，且不被类型/状态筛选掉；搜索仍作用于全部 Issue。
@@ -160,6 +162,7 @@ export const api = {
     if (params?.q) search.set('q', params.q)
     if (params?.type && params.type !== 'all') search.set('type', params.type)
     if (params?.status && params.status !== 'all') search.set('status', params.status)
+    if (params?.assignee && params.assignee !== 'all') search.set('assignee', params.assignee)
     if (params?.page) search.set('page', String(params.page))
     if (params?.pageSize) search.set('pageSize', String(params.pageSize))
     const qs = search.toString()
@@ -273,6 +276,16 @@ export const api = {
     await detectMode()
     if (demoMode) return { members: [] as TeamMember[], me: null as TeamMember | null, permissions: { canWrite: false, isViewer: true, role: '离线演示' } }
     return request<{ members: TeamMember[]; me: TeamMember | null; permissions: { canWrite: boolean; isViewer: boolean; role: string } }>('/team')
+  },
+  async collabOverview() {
+    await detectMode()
+    if (demoMode) throw new Error('当前处于离线演示模式，无法读取团队协作总览，请连接动态服务后操作。')
+    return request<CollabOverview>('/collab/overview')
+  },
+  async audit(scope?: string) {
+    await detectMode()
+    if (demoMode) return { items: [] as AuditItem[], total: 0 }
+    return request<{ items: AuditItem[]; total: number }>(`/audit${scope ? `?scope=${encodeURIComponent(scope)}` : ''}`)
   },
   async issueCollab(id: string) {
     await detectMode()

@@ -48,6 +48,9 @@
         <el-select v-model="status" size="large" style="width: 146px" aria-label="按状态筛选">
           <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
+        <el-select v-model="assigneeFilter" size="large" style="width: 146px" aria-label="按认领状态筛选">
+          <el-option v-for="a in assigneeOptions" :key="a.value" :label="a.label" :value="a.value" />
+        </el-select>
       </div>
       <div class="filter-foot">
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
@@ -130,6 +133,23 @@
               <span v-if="issue.triage?.evidence.status === 'insufficient' && issue.triage.type !== 'security'" style="font-size: 11px; color: var(--amber)">
                 缺：{{ issue.triage.evidence.missing_labels?.join('、') || '证据' }}
               </span>
+            </div>
+            <div class="issue-collab-meta">
+              <span v-if="issue.collabAssignee" class="issue-assignee">
+                <span class="mini-avatar" :style="{ background: issue.collabAssignee.color || '#0f6b4f' }">{{ initial(issue.collabAssignee.name) }}</span>
+                {{ issue.collabAssignee.name }} 跟进中
+              </span>
+              <el-button
+                v-else-if="repoState.status?.connected && writable"
+                size="small"
+                link
+                type="primary"
+                :loading="claimBusyId === issue.id"
+                @click.stop="claimIssue(issue)"
+              >认领此 Issue</el-button>
+              <span v-else class="issue-unassigned">暂未认领</span>
+              <span v-if="issue.commentCount" class="issue-collab-chip"><el-icon :size="12"><ChatDotRound /></el-icon>{{ issue.commentCount }} 条评论</span>
+              <span v-if="issue.shared" class="issue-collab-chip"><el-icon :size="12"><Share /></el-icon>已生成分享</span>
             </div>
             <div v-if="issue.triage?.type === 'security' && issue.triage.security.path" style="margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(253,240,238,.8); font-size: 11px; color: #8a3a33">
               升级路径：{{ issue.triage.security.path }}
@@ -256,6 +276,14 @@ const actionError = ref('')
 const q = ref('')
 const type = ref('all')
 const status = ref('all')
+const assigneeFilter = ref('all')
+const claimBusyId = ref('')
+const assigneeOptions = [
+  { value: 'all', label: '全部认领状态' },
+  { value: 'me', label: '我认领的' },
+  { value: 'unassigned', label: '待认领' },
+  { value: 'assigned', label: '已认领' },
+]
 const busyId = ref<string | null>(null)
 const showNew = ref(false)
 const newTitle = ref('')
@@ -278,7 +306,7 @@ const statusOptions = [
   { value: 'security_escalated', label: '安全升级 P0' }, { value: 'human_queue', label: '待人工' }, { value: 'approved', label: '已确认' },
 ]
 
-const hasFilter = computed(() => q.value !== '' || type.value !== 'all' || status.value !== 'all')
+const hasFilter = computed(() => q.value !== '' || type.value !== 'all' || status.value !== 'all' || assigneeFilter.value !== 'all')
 const hasTypeOrStatusFilter = computed(() => type.value !== 'all' || status.value !== 'all')
 const writable = computed(() => canWrite())
 const emptyCopy = computed(() => {
@@ -320,7 +348,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const data = await api.issues({ q: q.value, type: type.value, status: status.value, page: page.value, pageSize: pageSize.value })
+    const data = await api.issues({ q: q.value, type: type.value, status: status.value, assignee: assigneeFilter.value, page: page.value, pageSize: pageSize.value })
     if (version !== loadVersion) return
     items.value = data.items
     total.value = data.total
@@ -335,7 +363,23 @@ async function load() {
   }
 }
 
-function reset() { q.value = ''; type.value = 'all'; status.value = 'all' }
+function reset() { q.value = ''; type.value = 'all'; status.value = 'all'; assigneeFilter.value = 'all' }
+function initial(name?: string) { return String(name || '?').trim().slice(0, 1).toUpperCase() || '?' }
+
+async function claimIssue(issue: Issue) {
+  if (!writable.value || claimBusyId.value) return
+  claimBusyId.value = issue.id
+  actionError.value = ''
+  try {
+    const res = await api.assignIssue(issue.id, { self: true })
+    ElMessage.success(res.message)
+    await load()
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : '认领失败'
+  } finally {
+    claimBusyId.value = ''
+  }
+}
 function goDetail(issue: Issue) { router.push(`/issues/${issue.id}`) }
 function onPageChange(next: number) {
   if (next === page.value) return
@@ -466,7 +510,7 @@ async function actPull(pr: RepoPull, action: 'close' | 'reopen' | 'merge') {
   }
 }
 
-watch([q, type, status], () => {
+watch([q, type, status, assigneeFilter], () => {
   page.value = 1
   if (timer) clearTimeout(timer)
   timer = setTimeout(load, 180)
@@ -499,6 +543,11 @@ onMounted(async () => {
 .pr-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: none; }
 .pr-link { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--muted); text-decoration: none; }
 .pr-link:hover { color: var(--green); background: var(--surface-2); }
+.issue-collab-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line-soft); font-size: 11px; color: var(--muted); }
+.issue-assignee { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #0b4f3a; }
+.mini-avatar { width: 19px; height: 19px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-size: 9.5px; font-weight: 800; flex: none; }
+.issue-unassigned { color: var(--muted); }
+.issue-collab-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-soft); color: #4d5b52; font-size: 10px; }
 @media (max-width: 860px) {
   .pr-row { flex-wrap: wrap; }
   .pr-actions { width: 100%; justify-content: flex-end; }

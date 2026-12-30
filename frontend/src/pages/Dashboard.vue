@@ -150,6 +150,80 @@
         </div>
       </div>
 
+      <div v-if="stats.collab" class="grid-2" style="margin-bottom: 16px">
+        <div class="card" style="padding: 18px">
+          <div class="section-head">
+            <div><h2 class="section-title">我的协作待办</h2><p class="section-sub">我认领的 Issue 与 @我的团队评论</p></div>
+            <el-button link type="primary" @click="$router.push('/team')">进入团队协作 →</el-button>
+          </div>
+          <div class="collab-todo-counts">
+            <div class="collab-mini-stat"><span>我认领的</span><b>{{ stats.collab.stats.myAssignedCount }}</b></div>
+            <div class="collab-mini-stat"><span>@ 我的</span><b>{{ stats.collab.stats.myMentionCount }}</b></div>
+            <div class="collab-mini-stat"><span>待认领</span><b>{{ stats.collab.stats.unassignedCount }}</b></div>
+          </div>
+          <div v-if="stats.collab.myAssigned.length === 0 && stats.collab.mentions.length === 0" class="card-soft" style="padding: 18px; text-align: center; color: var(--muted); font-size: 12px">
+            暂无协作待办。可以在 Issue 详情认领任务，或在团队评论里 @ 同事。
+          </div>
+          <div v-else class="collab-todo-list">
+            <div
+              v-for="iss in stats.collab.myAssigned.slice(0, 4)"
+              :key="`a-${iss.id}`"
+              class="card-soft clickable collab-todo-item"
+              role="button"
+              tabindex="0"
+              @click="$router.push(`/issues/${iss.id}`)"
+              @keydown.enter.prevent="$router.push(`/issues/${iss.id}`)"
+            >
+              <span class="mini-avatar" :style="{ background: iss.collabAssignee?.color || '#0f6b4f' }">{{ (iss.collabAssignee?.name || '?').slice(0, 1) }}</span>
+              <div class="collab-todo-main">
+                <b>#{{ iss.number }} {{ iss.title }}</b>
+                <span>我认领的 · {{ iss.commentCount }} 条评论</span>
+              </div>
+              <span class="badge badge-green">进行中</span>
+            </div>
+            <div
+              v-for="m in stats.collab.mentions.slice(0, 4)"
+              :key="`m-${m.id}`"
+              class="card-soft clickable collab-todo-item mention"
+              role="button"
+              tabindex="0"
+              @click="$router.push(`/issues/${m.issueId}`)"
+              @keydown.enter.prevent="$router.push(`/issues/${m.issueId}`)"
+            >
+              <span class="mini-avatar" :style="{ background: m.author?.color || '#0f6b4f' }">{{ (m.author?.name || '?').slice(0, 1) }}</span>
+              <div class="collab-todo-main">
+                <b>{{ m.author?.name }} 在 #{{ m.issueNumber }} 中提到了你</b>
+                <span>{{ m.text.slice(0, 52) }}</span>
+              </div>
+              <span class="badge badge-amber">@我</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding: 18px">
+          <div class="section-head">
+            <div><h2 class="section-title">团队协作动态</h2><p class="section-sub">最近的评论、认领、转交与分享记录</p></div>
+            <span class="badge badge-teal">团队评审</span>
+          </div>
+          <div v-if="!stats.collab.recent.length" class="card-soft" style="padding: 18px; text-align: center; color: var(--muted); font-size: 12px">
+            还没有团队协作动态。认领 Issue 或发表评论后会出现在这里。
+          </div>
+          <div v-else class="collab-activity-list">
+            <div v-for="item in stats.collab.recent.slice(0, 6)" :key="item.id" class="collab-activity">
+              <span class="collab-activity-dot" :class="item.kind" />
+              <div class="collab-activity-main">
+                <div class="collab-activity-head">
+                  <b>{{ item.kind === 'system' ? '协作记录' : (item.author?.name || '成员') }}</b>
+                  <span>#{{ item.issueNumber }} {{ item.issueTitle }}</span>
+                  <time>{{ timeAgo(item.createdAt) }}</time>
+                </div>
+                <p :class="{ system: item.kind === 'system' }">{{ item.text }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="card" style="padding: 18px">
         <div class="section-head">
           <div><h2 class="section-title">最近活动</h2><p class="section-sub">按 Agent 记录，可倒查分诊依据</p></div>

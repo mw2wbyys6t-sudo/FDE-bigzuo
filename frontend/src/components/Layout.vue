@@ -84,6 +84,7 @@ async function logout() {
 const navItems = [
   { to: '/', label: '总览', icon: 'DataAnalysis', exact: true },
   { to: '/issues', label: 'Issue 工作台', icon: 'Tickets', exact: false },
+  { to: '/team', label: '团队协作', icon: 'ChatDotRound', exact: false },
   { to: '/traces', label: '运行轨迹', icon: 'Share', exact: false },
   { to: '/config', label: '规则与数据', icon: 'Setting', exact: false },
   { to: '/security', label: '安全中心', icon: 'Lock', exact: false },

@@ -238,6 +238,53 @@ export interface CollabSnapshot {
   share: ShareLink | null
 }
 
+export interface IssueBrief {
+  id: string
+  number: number
+  title: string
+  repo: string
+  status: string
+  type: string | null
+  collabAssignee: CollabAssignee | null
+  commentCount: number
+  shared: boolean
+}
+
+export interface CollabFeedItem extends CollabComment {
+  issueId: string
+  issueNumber: number
+  issueTitle: string
+  repo?: string
+}
+
+export interface CollabShareItem {
+  token: string
+  path: string
+  issueId: string
+  issueNumber: number
+  issueTitle: string
+  createdBy?: TeamMember
+  createdAt: string
+  expiresAt: string
+}
+
+export interface CollabOverview {
+  team: (TeamMember & { assignedCount?: number })[]
+  me: TeamMember
+  permissions: { canWrite: boolean; isViewer: boolean; role: string }
+  stats: {
+    myAssignedCount: number
+    myMentionCount: number
+    totalComments: number
+    activeSharesCount: number
+    unassignedCount: number
+  }
+  myAssigned: IssueBrief[]
+  mentions: CollabFeedItem[]
+  recent: CollabFeedItem[]
+  shares: CollabShareItem[]
+}
+
 export interface SharedIssuePayload {
   readOnly: boolean
   sharedAt: string
@@ -270,6 +317,8 @@ export interface Issue {
   triage: TriageSummary | null
   github?: GithubIssueMeta
   githubUrl?: string
+  commentCount?: number
+  shared?: boolean
 }
 
 export interface RepoStatus {
@@ -413,6 +462,7 @@ export interface StatsResponse {
   securityQueue: Issue[]
   humanQueue: Issue[]
   llm?: LlmInfo
+  collab?: CollabOverview | null
   generatedAt: string
 }
 

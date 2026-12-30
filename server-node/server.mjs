@@ -400,17 +400,110 @@ function serializeIssue(issue) {
   delete out.pre_triage
   const triage = issue.triageId ? state.triages.get(issue.triageId) : null
   out.triage = triage ? triageSummary(triage) : null
+  out.commentCount = (state.discussions.get(issue.id) || []).filter((c) => c.kind === 'comment').length
+  out.shared = Boolean(publicShareFor(issue.id))
+  if (out.collabAssignee === undefined) out.collabAssignee = null
   return out
 }
 
-function sortedIssues(q = '', type = '', status = '') {
+function briefIssue(issue) {
+  return {
+    id: issue.id,
+    number: issue.number,
+    title: issue.title,
+    repo: issue.repo,
+    status: issue.status,
+    type: issue.triageId ? (state.triages.get(issue.triageId)?.type || null) : null,
+    collabAssignee: issue.collabAssignee || null,
+    commentCount: (state.discussions.get(issue.id) || []).filter((c) => c.kind === 'comment').length,
+    shared: Boolean(publicShareFor(issue.id)),
+  }
+}
+
+function buildCollabOverview(user) {
+  const actor = actorFromUser(user)
+  const allComments = []
+  for (const [issueId, list] of state.discussions.entries()) {
+    const issue = state.issues.get(issueId)
+    if (!issue) continue
+    for (const entry of list) {
+      allComments.push({
+        ...entry,
+        issueId,
+        issueNumber: issue.number,
+        issueTitle: issue.title,
+        repo: issue.repo,
+      })
+    }
+  }
+  allComments.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  const issues = [...state.issues.values()]
+  const myAssigned = issues.filter((i) => i.collabAssignee && (i.collabAssignee.username === actor.username || i.collabAssignee.handle === actor.handle))
+  const mentions = allComments.filter((c) => c.kind === 'comment' && (c.mentions || []).some((m) => m.username === actor.username || m.handle === actor.handle))
+  const shares = []
+  const now = Date.now()
+  for (const rec of state.shareLinks.values()) {
+    if (rec.expiresAt && rec.expiresAt < now) continue
+    const issue = state.issues.get(rec.issueId)
+    if (!issue) continue
+    shares.push({
+      token: rec.token,
+      path: `/#/share/${rec.token}`,
+      issueId: issue.id,
+      issueNumber: issue.number,
+      issueTitle: issue.title,
+      createdBy: rec.createdBy,
+      createdAt: rec.createdAt,
+      expiresAt: new Date(rec.expiresAt).toISOString(),
+    })
+  }
+  shares.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  const assignedCounts = new Map()
+  for (const issue of issues) {
+    const a = issue.collabAssignee
+    if (!a) continue
+    assignedCounts.set(a.username, (assignedCounts.get(a.username) || 0) + 1)
+  }
+  return {
+    team: TEAM_MEMBERS.map((m) => ({ ...m, assignedCount: assignedCounts.get(m.username) || 0 })),
+    me: actor,
+    permissions: permissionsFor(user),
+    stats: {
+      myAssignedCount: myAssigned.length,
+      myMentionCount: mentions.length,
+      totalComments: allComments.filter((c) => c.kind === 'comment').length,
+      activeSharesCount: shares.length,
+      unassignedCount: issues.filter((i) => !i.collabAssignee).length,
+    },
+    myAssigned: myAssigned.map(briefIssue),
+    mentions: mentions.slice(0, 12),
+    recent: allComments.slice(0, 12),
+    shares: shares.slice(0, 20),
+  }
+}
+
+function sortedIssues(q = '', type = '', status = '', filterOptions = {}) {
   const keyword = q.toLowerCase().trim()
+  const assigneeFilter = String(filterOptions.assignee || '').trim()
+  const targetUsername = assigneeFilter === 'me' ? String(filterOptions.username || '').trim().toLowerCase() : assigneeFilter.toLowerCase()
   const items = []
   for (const issue of state.issues.values()) {
     const serialized = serializeIssue(issue)
     if (keyword) {
       const hay = `${serialized.number} ${serialized.title} ${serialized.body} ${serialized.author}`.toLowerCase()
       if (!hay.includes(keyword)) continue
+    }
+    if (assigneeFilter) {
+      const owner = serialized.collabAssignee
+      if (assigneeFilter === 'unassigned') {
+        if (owner) continue
+      } else if (assigneeFilter === 'assigned') {
+        if (!owner) continue
+      } else {
+        if (!owner) continue
+        const ownerNames = [owner.username, owner.handle].filter(Boolean).map((v) => String(v).toLowerCase())
+        if (!ownerNames.includes(targetUsername)) continue
+      }
     }
     const triage = serialized.triage
     const isSecurity = triage?.type === 'security'
@@ -433,8 +526,8 @@ function sortedIssues(q = '', type = '', status = '') {
   return items
 }
 
-function computeStats() {
-  const items = sortedIssues('', 'all', 'all')
+function computeStats(user = null) {
+  const items = sortedIssues('', '', '')
   const counts = { total: items.length, pending: 0, awaitingReview: 0, security: 0, humanQueue: 0, approved: 0 }
   const typeCounts = { bug: 0, feature: 0, question: 0, security: 0, unknown: 0 }
   const securityQueue = []
@@ -512,6 +605,7 @@ function computeStats() {
     securityQueue: securityQueue.slice(0, 4),
     humanQueue: humanQueue.slice(0, 4),
     llm: llmInfo(),
+    collab: user ? buildCollabOverview(user) : null,
     generatedAt: nowISO(),
   }
 }
@@ -744,6 +838,9 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && pathname === '/api/team') {
     return sendJson(res, 200, { members: TEAM_MEMBERS, me: actorFromUser(user), permissions: permissionsFor(user) })
   }
+  if (method === 'GET' && pathname === '/api/collab/overview') {
+    return sendJson(res, 200, buildCollabOverview(user))
+  }
 
   const collabMatch = pathname.match(/^\/api\/issues\/([^/]+)\/collab$/)
   if (method === 'GET' && collabMatch) {
@@ -858,13 +955,22 @@ async function handleApi(req, res, url) {
     if (existing && !payload.rotate) return sendJson(res, 200, { share: existing })
     if (existing) state.shareLinks.delete(existing.token)
     const shareToken = randomToken()
+    const actor = actorFromUser(user)
     state.shareLinks.set(shareToken, {
       token: shareToken,
       issueId: shareIssue.id,
-      createdBy: actorFromUser(user),
+      createdBy: actor,
       createdAt: nowISO(),
       expiresAt: Date.now() + 7 * 24 * 3600 * 1000,
     })
+    pushSystemNote(shareIssue.id, actor, existing ? `${actor.name} 重新生成了只读分享链接` : `${actor.name} 创建了只读分享链接`)
+    saveAudit([{
+      id: shortId('aud'), traceId: shareIssue.traceId || 'collab', triageId: shareIssue.triageId || 'collab',
+      issueId: shareIssue.id, issueNumber: shareIssue.number,
+      agent: 'team_share', agentTitle: '只读分享', owner: user.username, action: existing ? 'share_rotate' : 'share_create', status: 'completed',
+      matchedRules: ['human_confirm=true', 'readonly_share=true'], type: '—', evidence: '—', labels: [], ownerCandidate: '—',
+      timestamp: nowISO(), note: '只读分享链接（7 天有效，不含内部评论）', actions: ['share'],
+    }])
     return sendJson(res, 200, { share: publicShareFor(shareIssue.id) })
   }
   if (method === 'DELETE' && shareMatch) {
@@ -874,6 +980,15 @@ async function handleApi(req, res, url) {
     for (const [token, record] of state.shareLinks.entries()) {
       if (record.issueId === shareIssue.id) state.shareLinks.delete(token)
     }
+    const actor = actorFromUser(user)
+    pushSystemNote(shareIssue.id, actor, `${actor.name} 取消了只读分享`)
+    saveAudit([{
+      id: shortId('aud'), traceId: shareIssue.traceId || 'collab', triageId: shareIssue.triageId || 'collab',
+      issueId: shareIssue.id, issueNumber: shareIssue.number,
+      agent: 'team_share', agentTitle: '只读分享', owner: user.username, action: 'share_revoke', status: 'completed',
+      matchedRules: ['human_confirm=true', 'readonly_share=true'], type: '—', evidence: '—', labels: [], ownerCandidate: '—',
+      timestamp: nowISO(), note: '取消只读分享链接', actions: ['share'],
+    }])
     return sendJson(res, 200, { ok: true, share: null })
   }
 
@@ -1075,9 +1190,12 @@ async function handleApi(req, res, url) {
       return sendJson(res, 502, { detail: `${repoConfig.providerName || '仓库'} PR 操作失败：${e instanceof Error ? e.message : '未知错误'}` })
     }
   }
-  if (method === 'GET' && pathname === '/api/stats') return sendJson(res, 200, computeStats())
+  if (method === 'GET' && pathname === '/api/stats') return sendJson(res, 200, computeStats(user))
   if (method === 'GET' && pathname === '/api/issues') {
-    const all = sortedIssues(url.searchParams.get('q') || '', url.searchParams.get('type') || '', url.searchParams.get('status') || '')
+    const all = sortedIssues(url.searchParams.get('q') || '', url.searchParams.get('type') || '', url.searchParams.get('status') || '', {
+      assignee: url.searchParams.get('assignee') || '',
+      username: user.username,
+    })
     const securityCount = all.filter((i) => i.triage?.type === 'security').length
     const total = all.length
     const { page, pageSize } = parsePagination(url.searchParams.get('page'), url.searchParams.get('pageSize'))
@@ -1232,7 +1350,11 @@ async function handleApi(req, res, url) {
   if (method === 'GET' && pathname === '/api/audit') {
     const issueId = url.searchParams.get('issue_id') || ''
     const traceId = url.searchParams.get('trace_id') || ''
-    const items = [...state.audit].reverse().filter((a) => (!issueId || a.issueId === issueId) && (!traceId || a.traceId === traceId))
+    const scope = url.searchParams.get('scope') || ''
+    let items = [...state.audit].reverse().filter((a) => (!issueId || a.issueId === issueId) && (!traceId || a.traceId === traceId))
+    if (scope === 'collab') {
+      items = items.filter((a) => ['team_comment', 'team_assign', 'team_share', 'human_repo_action'].includes(a.agent))
+    }
     return sendJson(res, 200, { items, total: items.length })
   }
   if (method === 'GET' && pathname === '/api/config') {

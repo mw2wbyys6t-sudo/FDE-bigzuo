@@ -9,6 +9,16 @@
       <div class="page-actions"><el-button :loading="loading" @click="load"><el-icon><Refresh /></el-icon>刷新</el-button></div>
     </div>
 
+    <div class="repo-view-tabs" role="tablist" aria-label="轨迹与协作审计">
+      <button type="button" class="repo-view-tab" :class="{ active: tab === 'traces' }" role="tab" :aria-selected="tab === 'traces'" @click="switchTab('traces')">
+        <el-icon :size="14"><Share /></el-icon>分诊轨迹<span class="repo-view-count">{{ items.length }}</span>
+      </button>
+      <button type="button" class="repo-view-tab" :class="{ active: tab === 'collab' }" role="tab" :aria-selected="tab === 'collab'" @click="switchTab('collab')">
+        <el-icon :size="14"><ChatDotRound /></el-icon>协作审计<span class="repo-view-count">{{ auditItems.length }}</span>
+      </button>
+    </div>
+
+    <template v-if="tab === 'traces'">
     <div class="grid-3" style="margin-bottom: 16px">
       <div class="card kpi-card trace-kpi">
         <div class="trace-kpi-head">
@@ -147,15 +157,81 @@
         </el-table-column>
       </el-table>
     </div>
+    </template>
+
+    <template v-else>
+      <div class="card" style="padding: 18px">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title" style="font-size: 17px">团队协作审计</h2>
+            <p class="section-sub">团队评论、认领/转交、只读分享与人工仓库操作都会留下只读审计记录</p>
+          </div>
+          <el-button :loading="auditLoading" @click="loadAudit"><el-icon><Refresh /></el-icon>刷新审计</el-button>
+        </div>
+        <div class="filter-row" style="margin-bottom: 12px">
+          <el-select v-model="auditAction" size="large" style="width: 176px" aria-label="按协作动作筛选">
+            <el-option label="全部协作动作" value="all" />
+            <el-option v-for="a in auditActionOptions" :key="a.value" :label="a.label" :value="a.value" />
+          </el-select>
+          <el-input v-model="auditKeyword" size="large" placeholder="搜索 Issue 编号、操作人或内容…" clearable :prefix-icon="Search" style="flex: 1; min-width: 220px" />
+          <span class="badge badge-teal">共 {{ filteredAudit.length }} 条</span>
+        </div>
+        <el-alert v-if="auditError" :title="auditError" type="error" show-icon :closable="false" style="margin-bottom: 12px" />
+        <div v-if="auditLoading && auditItems.length === 0" class="skeleton-list" aria-busy="true">
+          <div v-for="n in 3" :key="n" class="card skeleton-row" style="box-shadow: none">
+            <div class="sk sk-tile" />
+            <div class="sk-lines"><div class="sk sk-line w48" /><div class="sk sk-line w64" /></div>
+          </div>
+        </div>
+        <EmptyState
+          v-else-if="filteredAudit.length === 0"
+          variant="traces"
+          title="还没有协作审计记录"
+          description="在 Issue 详情发表团队评论、认领/转交任务、创建分享链接或执行仓库操作后，会在这里留下只读审计记录。"
+        >
+          <el-button type="primary" @click="$router.push('/issues')"><el-icon><Tickets /></el-icon>前往 Issue 工作台</el-button>
+        </EmptyState>
+        <div v-else style="border: 1px solid var(--line-soft); border-radius: 14px; overflow: hidden">
+          <el-table class="trace-table" :data="filteredAudit" style="width: 100%" @row-click="openAuditIssue">
+            <el-table-column label="时间" width="128">
+              <template #default="{ row }"><span class="trace-time">{{ formatDateTime(row.timestamp) }}</span></template>
+            </el-table-column>
+            <el-table-column label="操作人 / 来源" width="142">
+              <template #default="{ row }">
+                <div class="audit-actor"><b>{{ row.agentTitle || row.agent }}</b><span>{{ row.owner || '—' }}</span></div>
+              </template>
+            </el-table-column>
+            <el-table-column label="动作" width="106">
+              <template #default="{ row }"><span class="badge" :class="auditActionBadge(row)">{{ auditActionLabel(row) }}</span></template>
+            </el-table-column>
+            <el-table-column label="Issue" min-width="200">
+              <template #default="{ row }">
+                <div class="trace-issue-cell">
+                  <span class="trace-issue-num mono">#{{ row.issueNumber }}</span>
+                  <span class="trace-issue-title">{{ auditIssueTitle(row) }}</span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="详情" min-width="240">
+              <template #default="{ row }"><span class="audit-note">{{ row.note || '—' }}</span></template>
+            </el-table-column>
+            <el-table-column label="命中规则" min-width="170">
+              <template #default="{ row }"><span class="audit-rules mono">{{ (row.matchedRules || []).join(' · ') || '—' }}</span></template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import { api } from '../api'
 import EmptyState from '../components/EmptyState.vue'
-import type { TraceSummary } from '../types'
+import type { AuditItem, TraceSummary } from '../types'
 import { formatDateTime, statusLabel, STATUS_META, TYPE_META } from '../utils'
 
 const route = useRoute()
@@ -165,6 +241,19 @@ const error = ref('')
 const keyword = ref(String(route.query.q || route.query.issue || '').trim())
 const type = ref('all')
 const status = ref('all')
+const router = useRouter()
+const tab = ref<'traces' | 'collab'>('traces')
+const auditItems = ref<AuditItem[]>([])
+const auditLoading = ref(false)
+const auditError = ref('')
+const auditAction = ref('all')
+const auditKeyword = ref('')
+const auditActionOptions = [
+  { value: 'team_comment', label: '团队评论' },
+  { value: 'team_assign', label: '认领与转交' },
+  { value: 'team_share', label: '只读分享' },
+  { value: 'human_repo_action', label: '仓库操作' },
+]
 
 const totalEvents = computed(() => items.value.reduce((s, i) => s + i.eventCount, 0))
 const avg = computed(() => items.value.length ? Math.round(items.value.reduce((s, i) => s + i.durationMs, 0) / items.value.length) : 0)
@@ -188,6 +277,73 @@ function reset() {
   keyword.value = ''
   type.value = 'all'
   status.value = 'all'
+}
+
+const filteredAudit = computed(() => {
+  const kw = auditKeyword.value.trim().toLowerCase().replace(/^#/, '')
+  return auditItems.value.filter((item) => {
+    if (auditAction.value !== 'all' && item.agent !== auditAction.value) return false
+    if (kw) {
+      const hay = `${item.issueNumber} #${item.issueNumber} ${item.issueId} ${item.owner} ${item.note || ''} ${item.agentTitle || ''}`.toLowerCase()
+      if (!hay.includes(kw)) return false
+    }
+    return true
+  })
+})
+
+const ACTION_LABELS: Record<string, string> = {
+  comment: '追加评论',
+  assign: '认领任务',
+  transfer: '转交任务',
+  unassign: '取消认领',
+  share_create: '创建分享',
+  share_rotate: '重新生成分享',
+  share_revoke: '取消分享',
+  close: '关闭 Issue',
+  reopen: '打开 Issue',
+  merge: '合并 PR',
+  pr_comment: '评论 PR',
+  pr_close: '关闭 PR',
+  pr_reopen: '打开 PR',
+  pr_merge: '合并 PR',
+}
+function auditActionLabel(row: AuditItem) {
+  return ACTION_LABELS[row.action] || row.action || '协作操作'
+}
+function auditActionBadge(row: AuditItem) {
+  if (row.agent === 'team_comment') return 'badge-teal'
+  if (row.agent === 'team_assign') return 'badge-violet'
+  if (row.agent === 'team_share') return 'badge-amber'
+  if (row.agent === 'human_repo_action') return 'badge-green'
+  return 'badge-gray'
+}
+function auditIssueTitle(row: AuditItem) {
+  const issue = items.value.find((t) => t.issueId === row.issueId)
+  if (row.agent === 'team_comment' || row.agent === 'team_assign' || row.agent === 'team_share') {
+    return issue ? issue.issueTitle : `Issue ${row.issueId}`
+  }
+  return issue ? issue.issueTitle : (row.note ? row.note.slice(0, 30) : row.issueId || '—')
+}
+function openAuditIssue(row: AuditItem) {
+  if (/^ISS-/.test(String(row.issueId || ''))) void router.push(`/issues/${row.issueId}`)
+}
+
+async function loadAudit() {
+  auditLoading.value = true
+  auditError.value = ''
+  try {
+    const data = await api.audit('collab')
+    auditItems.value = data.items
+  } catch (e) {
+    auditError.value = e instanceof Error ? e.message : '读取协作审计失败'
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+function switchTab(next: 'traces' | 'collab') {
+  tab.value = next
+  if (next === 'collab' && auditItems.value.length === 0) void loadAudit()
 }
 
 function statusTagType(s: string) { return s === 'security_escalated' ? 'danger' : s === 'approved' ? 'success' : s === 'human_queue' ? 'warning' : 'primary' }
@@ -244,6 +400,11 @@ onMounted(load)
 .trace-num { font-family: "Songti SC", "Noto Serif SC", Georgia, serif; font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .trace-duration { font-size: 11.5px; color: var(--ink); font-weight: 600; }
 .trace-time { font-size: 11.5px; color: var(--muted); }
+.audit-actor { display: flex; flex-direction: column; gap: 1px; }
+.audit-actor b { font-size: 11.5px; color: var(--ink); line-height: 1.35; }
+.audit-actor span { font-size: 10px; color: var(--muted); }
+.audit-note { font-size: 11.5px; line-height: 1.6; color: #36463d; word-break: break-word; }
+.audit-rules { font-size: 10px; color: var(--muted); line-height: 1.5; word-break: break-all; }
 @media (max-width: 900px) {
   .trace-table-head { flex-direction: column; align-items: flex-start; }
 }
