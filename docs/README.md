@@ -6,10 +6,10 @@
 
 | 文件 | 说明 |
 |---|---|
-| `第6组_IssuePilot_项目报告.docx` | 完整版小组项目报告（Word，V1.3） |
-| `第6组_IssuePilot_项目报告.pdf` | 完整版小组项目报告（PDF，V1.3，70 页） |
-| `第6组_IssuePilot_项目报告_精简版.docx` | 精简版项目报告（Word） |
-| `第6组_IssuePilot_项目报告_精简版.pdf` | 精简版项目报告（PDF） |
+| `第6组_IssuePilot_项目报告.docx` | 完整版小组项目报告（Word，V1.4） |
+| `第6组_IssuePilot_项目报告.pdf` | 完整版小组项目报告（PDF，V1.4，74 页） |
+| `第6组_IssuePilot_项目报告_精简版.docx` | 精简版项目报告（Word，V1.1） |
+| `第6组_IssuePilot_项目报告_精简版.pdf` | 精简版项目报告（PDF，V1.1，6 页） |
 | `IssuePilot-项目分析与五人分工报告.html` | 项目分析、方案设计与五人分工 HTML 报告 |
 
 ## 智能体与架构（`docs/agents/`）
@@ -28,13 +28,21 @@
 
 ## 测试材料（`docs/test/`）
 
-- `p5/`：P5 测试计划、契约测试、E2E 场景、安全漏报回归、缺陷记录、发布检查清单与交接文档；
-- `p5/local-measured-records/`：本地实测记录；
-- `fixtures/`：v0 Issue / 安全回归用例目录草稿。
+当前只保留正式、可执行的测试文档（索引见 `docs/test/README.md`）：
+
+- `test-plan.md`：测试分层、环境、通过标准与责任分工；
+- `contract-and-fixtures.md`：5 份 Schema、18 个契约样例、60 条 Issue 用例与 50 条安全用例；
+- `security-regression.md`：32 条基线、18 条扩展、红线与承诺词校验；
+- `e2e-test-plan.md`：Playwright 端到端场景与 CI 集成；
+- `test-results.md`：实测结果与 CI 记录；
+- `release-checklist.md`：发布检查与已知限制。
+
+真实测试代码与数据位于 `frontend/e2e/`、`frontend/src/utils.test.ts`、`backend/*_test.go`、`contracts/`、`tests/fixtures/`。
 
 ## 历史归档（`docs/archive/`）
 
 - `tty-workstream/`：P4 阶段旧分支硬规则（已过时，仅追溯）；
-- `legacy-branch-docs/`：旧分支独有 P5 过程草稿（仅追溯）。
+- `legacy-branch-docs/`：旧分支独有 P5 过程草稿（仅追溯）；
+- `test-drafts/`：旧 `docs/test/p5` 测试草稿与本地过程记录（仅追溯，不再作为验收依据）。
 
 当前代码基线为 `main`；运行时技术栈统一为 Vue 3 + Node.js 20 动态服务端 + Go 后端。

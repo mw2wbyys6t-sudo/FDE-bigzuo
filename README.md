@@ -33,8 +33,8 @@
 - **报告导出**：分诊详情与只读分享页均可下载 PDF / Markdown / JSON 报告。
 - **团队协作落地**：Issue 详情团队协作面板、Issue 列表认领人 / 评论数 / 分享状态与快捷认领筛选、首页我的待办与协作动态、运行轨迹页协作审计页签、团队协作中心与只读分享页。
 - **安全与体验加固**：强随机会话令牌、API `no-store` 安全响应头、静态路径穿越拦截、PR / 评论 / 合并方式输入校验、只读访客服务端强制拦截、报告 HTML 转义。
-- **工程与测试**：Vitest 前端单测 25/25 通过；Go 测试 58 项中 57 通过、1 跳过、0 失败；P4 Schema 48/48 通过；Node 服务端冒烟脚本覆盖平台登录、仓库同步、协作、分享与限流。
-- **技术栈与文档收敛**：移除历史 FastAPI + React 原型，运行时统一为 Vue 3 + Node.js 20 + Go；全部报告与文档集中到 `docs/`，CI 统一为 `.github/workflows/ci.yml`。
+- **工程与测试**：Vitest 前端单测 25/25 通过；Playwright E2E 5/5 通过；Go 测试 58 项中 57 通过、1 跳过、0 失败；P4 Schema 48/48 通过；Node 服务端冒烟脚本覆盖平台登录、仓库同步、协作、分享与限流。
+- **技术栈与文档收敛**：移除历史 FastAPI + React 原型，运行时统一为 Vue 3 + Node.js 20 + Go（仅保留 `frontend/` 一套前端）；全部报告与文档集中到 `docs/`，CI 统一为 `.github/workflows/ci.yml`，含 E2E 实跑。
 
 ## 目录
 
@@ -102,8 +102,8 @@
 | `docs/agents/` | 主智能体 Yuyi 与 4 个 dak 的设计、契约、护栏与测试说明 |
 | `docs/design/` | P2 设计系统、可用性走查与接口自测清单 |
 | `docs/deploy/` | Docker / Compose 部署说明 |
-| `docs/test/` | P5 测试计划、契约 / E2E / 集成 / 安全回归文档、本地实测记录与夹具 |
-| `docs/archive/` | 历史 tty 工作流规范、旧分支独有过程草稿（仅追溯） |
+| `docs/test/` | 正式测试文档（测试计划、契约与夹具、安全回归、Playwright E2E 方案、实测结果、发布检查清单） |
+| `docs/archive/` | 历史 tty 工作流规范、旧分支草稿与测试草稿归档（仅追溯） |
 
 ## 3. 系统架构
 
@@ -242,8 +242,8 @@ precheck（安全预检 / 提示注入隔离）
 │  ├─ agents/                               # Yuyi 主智能体、dak 子智能体与 Skill 说明
 │  ├─ design/                               # P2 设计系统与可用性自测清单
 │  ├─ deploy/                               # Docker / Compose 部署说明
-│  ├─ test/                                 # P5 测试材料、实测记录与夹具目录
-│  └─ archive/                              # 历史 tty 规范与旧分支过程草稿（仅追溯）
+│  ├─ test/                                 # 正式测试文档（计划、契约、安全、E2E、结果、发布清单）
+│  └─ archive/                              # 历史 tty 规范、旧分支草稿与测试草稿（仅追溯）
 ├─ contracts/                               # 5 份 JSON Schema 契约
 ├─ backend/                                 # Go 后端 + IAH v1 Harness + LLM brain + 单测
 │  ├─ main.go / store.go / auth.go / repo.go
@@ -405,6 +405,7 @@ Go 后端（`backend/`）提供同源接口的子集（Issue / 分诊 / 轨迹 /
 
 - `cd frontend && npm test`：`utils.test.ts` 25 项全部通过；
 - `cd frontend && npm run build`：vue-tsc + Vite 构建通过；
+- `cd frontend && npm run test:e2e`：Playwright Chromium 端到端 5/5 通过（登录与总览、Issue 搜索与报告下载、新建并分诊、团队/轨迹/规则/安全页面、只读访客 403）；
 - `cd backend && go test ./...`：共 58 项，57 通过、1 跳过（`TestP4AgentsWithDeepSeekBrainSmoke` 需 `P4_TEST_REMOTE_BRAIN=1`）、0 失败；
 - `python3 tools/validate_p4_schemas.py`：P4 Schema 48/48 通过（type_triage 12、evidence_check 11、label_owner 11、reply_draft 11、skipped 3）；
 - 离线夹具：4 份 `contract_samples` 共 18/18 可解析，`issue_cases.json` 60 条，`security_cases.json` 50 条（32 baseline + 18 extended）；
@@ -416,7 +417,8 @@ Go 后端（`backend/`）提供同源接口的子集（Issue / 分诊 / 轨迹 /
 - 当前主分支为 `main`，已吸收各工作分支的报告、文档与成果；后续开发、测试与提交统一在 `main`。
 - 运行时技术栈统一为 **Vue 3 + Node.js 20 动态服务端 + Go 1.22+ 后端**；历史 FastAPI（`server/`）+ React（`web/`）原型已移除，不再保留重复实现。
 - 全部文档与交付物集中在 `docs/`，入口见 [docs/README.md](docs/README.md)：报告在 `docs/reports/`，智能体说明在 `docs/agents/`，设计在 `docs/design/`，部署在 `docs/deploy/`，测试材料在 `docs/test/`，历史规范归档在 `docs/archive/`。
-- CI 统一为 `.github/workflows/ci.yml`：前端单测与构建、Node 服务端语法检查、Go vet 与单测、P4 Schema 契约校验。
+- CI 统一为 `.github/workflows/ci.yml`：前端单测与构建、Playwright E2E、Node 服务端语法检查、Go vet 与单测、P4 Schema 契约校验。
+- 测试材料已完成去草稿化：正式文档在 `docs/test/`（索引 `docs/test/README.md`），原 `docs/test/p5/` 草稿归档到 `docs/archive/test-drafts/`。
 - 本仓库中 `.env`、`.uploads/`、`frontend/dist/`、`node_modules/` 等已被 `.gitignore` 忽略；`.env.example` 仅包含变量名与占位示例。
 
 ---

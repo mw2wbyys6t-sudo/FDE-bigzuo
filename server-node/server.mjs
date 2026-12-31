@@ -97,6 +97,29 @@ const state = {
   security: seed.security || {},
 }
 
+// 启动时载入离线演示种子（Issue / 分诊 / 轨迹），保证本地 mock 与线上演示站首屏有数据。
+function hydrateSeedState() {
+  const issues = Array.isArray(seed.issues) ? seed.issues : []
+  for (const raw of issues) {
+    const issue = { ...raw }
+    const embeddedTriage = issue.triage || null
+    delete issue.triage
+    const detail = seed.details?.[issue.id] || null
+    const triage = detail?.triage || embeddedTriage || null
+    const trace = detail?.trace || seed.traceDetails?.[issue.traceId]?.trace || null
+    if (triage?.id) {
+      state.triages.set(triage.id, triage)
+      issue.triageId = triage.id
+    }
+    if (trace?.traceId) {
+      state.traces.set(trace.traceId, trace)
+      issue.traceId = trace.traceId
+    }
+    state.issues.set(issue.id, issue)
+  }
+}
+hydrateSeedState()
+
 const repoConfig = {
   connected: false,
   provider: 'github',
