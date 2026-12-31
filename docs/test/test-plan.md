@@ -12,7 +12,7 @@
 |---|---|---|
 | 前端单元测试 | Vitest，`frontend/src/utils.test.ts` | 类型/标签/优先级展示、筛选、格式化、回归用例等纯函数 |
 | 前端构建检查 | `vue-tsc --noEmit` + `vite build` | 类型检查与生产构建 |
-| 端到端测试 | Playwright，`frontend/e2e/app.spec.ts` | 登录、总览、Issue 搜索、详情、报告下载、新建并分诊、团队/轨迹/规则/安全页面、读者权限 403 |
+| 端到端测试 | Playwright，`frontend/e2e/app.e2e.ts` | 登录、总览、Issue 搜索、详情、报告下载、新建并分诊、团队/轨迹/规则/安全页面、读者权限 403 |
 | Go 后端测试 | `go test ./...`，`backend/*_test.go` | 编排、P3 护栏、P4 子 Agent 契约、安全回归、LLM 适配、SQLite 持久化等 |
 | 契约 Schema 校验 | `tools/validate_p4_schemas.py` | 5 份 JSON Schema 与 48 个 P4 AgentResult 样例 |
 | 离线夹具校验 | `tests/validate_fixtures.py` | 5 份契约、18 个契约样例、60 条 Issue 用例、50 条安全用例 |

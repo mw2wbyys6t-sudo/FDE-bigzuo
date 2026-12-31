@@ -23,7 +23,7 @@
 - Go 安全回归与护栏：`backend/agent_test.go`、`backend/orchestrator_test.go`、`backend/p4_agents_test.go`、`backend/p4_type_triage_safety_data.go`；
 - P4 契约样例：`tools/validate_p4_schemas.py`；
 - 离线安全样本：`tests/validate_fixtures.py`；
-- 读者权限 E2E：`frontend/e2e/app.spec.ts`（只读访客用例）。
+- 读者权限 E2E：`frontend/e2e/app.e2e.ts`（只读访客用例）。
 
 ## 4. 如实说明
 

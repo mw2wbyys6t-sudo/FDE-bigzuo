@@ -2,7 +2,7 @@
 
 ## 1. 位置与运行方式
 
-- 测试代码：`frontend/e2e/app.spec.ts`
+- 测试代码：`frontend/e2e/app.e2e.ts`
 - 配置：`frontend/playwright.config.ts`
 - 命令：
 
