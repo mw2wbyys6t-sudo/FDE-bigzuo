@@ -40,4 +40,4 @@ npm run test:e2e
 
 ## 5. 本地结果
 
-2026-12-31 实测：5/5 通过，耗时约 15.7 秒。详细记录见 [test-results.md](test-results.md)。
+2026-12-31 实测：5/5 通过，耗时约 14.7 秒；GitHub Actions `ci` 运行 **#52946966949**（提交 `51c373c`）五个 job 全部成功。详细记录见 [test-results.md](test-results.md)。

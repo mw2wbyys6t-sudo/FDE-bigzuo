@@ -410,6 +410,7 @@ Go 后端（`backend/`）提供同源接口的子集（Issue / 分诊 / 轨迹 /
 - `python3 tools/validate_p4_schemas.py`：P4 Schema 48/48 通过（type_triage 12、evidence_check 11、label_owner 11、reply_draft 11、skipped 3）；
 - 离线夹具：4 份 `contract_samples` 共 18/18 可解析，`issue_cases.json` 60 条，`security_cases.json` 50 条（32 baseline + 18 extended）；
 - Node 服务端本地冒烟：DeepSeek 真实分诊（6 次模型调用，失败 0）、安全类提示注入防护（仍判安全、`draft_md=null`）、三平台公开仓库同步（GitHub / GitLab / Gitee）、PR 同步、协作认领 / 评论 / 分享 / 只读 403、静态路径穿越拦截（400）、响应安全头、限流逻辑；
+- GitHub Actions `ci`：运行 **#52946966949**（提交 `51c373c`）五个 job 全部成功（frontend、node-server、backend、contracts、e2e），记录见 `docs/test/test-results.md`；
 - 公开演示站部署成功并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>，`/api/health` 显示 `mode=api`、DeepSeek 已配置。
 
 ## 16. 技术栈统一与文档说明
