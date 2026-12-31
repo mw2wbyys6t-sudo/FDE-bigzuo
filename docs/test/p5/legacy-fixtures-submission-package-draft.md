@@ -25,8 +25,8 @@
   - `docs/test/p5/p5-test-plan-draft.md`
   - `docs/test/p5/defect-severity-draft.md`
   - `docs/test/p5/release-checklist-draft.md`
-  - `tests/fixtures/issue-test-cases-v0-draft.md`
-  - `tests/fixtures/security-regression-cases-v0-draft.md`
+  - `docs/test/fixtures/issue-test-cases-v0-draft.md`
+  - `docs/test/fixtures/security-regression-cases-v0-draft.md`
 - **下一份候选文件**：`docs/test/p5/legacy-fixtures-submission-package-draft.md`（即本文件，单独列为下一份候选，未纳入上述 8 个候选文件，也未暂存或提交）。
 
 ## 3. 逐文件说明
@@ -77,8 +77,8 @@ PASS：全部通过
 
 ## 6. 风险与待拍板
 
-1. **60 条 Issue 与 v0 目录 30 条的关系**：`issue_cases.json` 的 60 条与已提交 `tests/fixtures/issue-test-cases-v0-draft.md` 的 30 条目录是否同一套口径、是否需合并/替换/编号对齐，待组长拍板。
-2. **50 条安全样本与现有 32 条运行时样本的关系**：`security_cases.json` 的 32 条基线 + 18 条扩展，与 `backend/seed.go:163-207` 运行时自检 32 条、已提交 `tests/fixtures/security-regression-cases-v0-draft.md` 的 32 条目录如何对应，扩展 18 条是否被认可，待拍板。
+1. **60 条 Issue 与 v0 目录 30 条的关系**：`issue_cases.json` 的 60 条与已提交 `docs/test/fixtures/issue-test-cases-v0-draft.md` 的 30 条目录是否同一套口径、是否需合并/替换/编号对齐，待组长拍板。
+2. **50 条安全样本与现有 32 条运行时样本的关系**：`security_cases.json` 的 32 条基线 + 18 条扩展，与 `backend/seed.go:163-207` 运行时自检 32 条、已提交 `docs/test/fixtures/security-regression-cases-v0-draft.md` 的 32 条目录如何对应，扩展 18 条是否被认可，待拍板。
 3. **delegation 契约口径**：仓库现有 4 份 `contracts/*.schema.json` 与文档所称「5 份契约」不一致，delegation 相关字段、失败行为与只读约束口径待拍板。
 4. **是否使用 `jsonschema`、是否写入 CI**：校验脚本依赖第三方 Python 包 `jsonschema`，是否允许作为工具链依赖、是否纳入后续 CI 流水线，待拍板。
 5. **是否正式入库**：7 个旧夹具文件与 2 份验证/说明草稿是否正式纳入 `p5-test-dev-wwn01` 并提交，或重做/废弃，待组长拍板；拍板前不得视为已确定的测试基线。

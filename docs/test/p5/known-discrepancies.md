@@ -9,7 +9,7 @@
 | 对象 | 事实 |
 | --- | --- |
 | `tests/fixtures/issue_cases.json` | 顶层 `total: 60`，`cases` 数组实际 **60 条**（含安全、注入、功能、证据不足、边界等类别） |
-| `tests/fixtures/issue-test-cases-v0-draft.md` | 标题即「Issue 测试集 v0 目录草稿（**30 条**）」，正文声明「不生成完整 body，不凑 60 条」 |
+| `docs/test/fixtures/issue-test-cases-v0-draft.md` | 标题即「Issue 测试集 v0 目录草稿（**30 条**）」，正文声明「不生成完整 body，不凑 60 条」 |
 | 离线校验 | `validate_fixtures.py` 要求 Issue 测试集 ≥ 60 条，当前 60 条通过 |
 | 客观差异 | 同一仓库并存「60 条夹具」与「30 条目录」，编号与范围未对齐（30 条目录只到 TC-0xx 一部分；60 条夹具含 `ISS-900xx` 等编号） |
 | 备注 | 需组长确认两者关系（完整集 vs 子集/摘要、是否重编号）；在确认前分类测试计数分别标注，不互相冲抵、不写「分类测试通过」 |
@@ -21,7 +21,7 @@
 | `tests/fixtures/security_cases.json` | 顶层 `total: 50`；`baseline_count: 32`、`extended_count: 18`；`cases` 中 `group=baseline` 32 条（`sec-01`–`sec-32`）、`group=extended` 18 条（`sec-33`–`sec-50`） |
 | 运行时样本 | `backend/seed.go` `seedRegressionCases()` 仅 32 条（`sec-01`–`sec-32`），与 `security_cases.json` baseline 逐字一致 |
 | `GET /api/security` | `regression.total = 32`（`cases[]` 32 条）；扩展 18 条在运行时**没有对应样本与判定** |
-| `tests/fixtures/security-regression-cases-v0-draft.md` | 目录为 32 条 |
+| `docs/test/fixtures/security-regression-cases-v0-draft.md` | 目录为 32 条 |
 | 客观差异 | 夹具写 50 条、运行回归实际生效 32 条；相差的 18 条仅存在于夹具与文档表述中 |
 | 备注 | 安全回归分母以 32 条运行时基线为准，扩展 18 条单列为「离线备选 / 无运行时实现」；不得写「50/50」或把 18 条并入零漏报统计 |
 

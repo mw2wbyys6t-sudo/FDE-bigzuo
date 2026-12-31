@@ -8,7 +8,7 @@
 
 ## 2. 当前已证实的事实
 
-1. **32 条样本来源与内容一致性**：`backend/seed.go:163-207` 的 `seedRegressionCases()` 定义 32 条 `[2]string{title, body}`，按 `sec-%02d` 编号。经逐字比对，未跟踪 `tests/fixtures/security_cases.json` 中 `group=baseline` 的 32 条（`sec-01`–`sec-32`）与 `seed.go` 的 `title`、`body` **全部一致（0 处差异）**；已提交 `tests/fixtures/security-regression-cases-v0-draft.md:9-40` 的 32 行标题与 `seed.go` 行号 165–196 一一对应，状态均为 `A`（运行时命中安全路径或人工；尚未独立自动化）。
+1. **32 条样本来源与内容一致性**：`backend/seed.go:163-207` 的 `seedRegressionCases()` 定义 32 条 `[2]string{title, body}`，按 `sec-%02d` 编号。经逐字比对，未跟踪 `tests/fixtures/security_cases.json` 中 `group=baseline` 的 32 条（`sec-01`–`sec-32`）与 `seed.go` 的 `title`、`body` **全部一致（0 处差异）**；已提交 `docs/test/fixtures/security-regression-cases-v0-draft.md:9-40` 的 32 行标题与 `seed.go` 行号 165–196 一一对应，状态均为 `A`（运行时命中安全路径或人工；尚未独立自动化）。
 2. **实际执行链路**：`backend/main.go:38` 注册 `GET /api/security` → `backend/main.go:360-374` `handleSecurity()` 在响应字段 `regression` 中调用 `runSecurityRegression()` → `backend/agent.go:1576-1639` 遍历 `seedRegressionCases()`，逐条调用 `classifyIssueMock(c["title"], c["body"])`（`backend/agent.go:1580`），断言 `type == "security" || requires_human == true`（`:1581`），并统计 `total / passed / missed / cases / redlines / promiseTests / allRedlinesPassed`。
 3. **判定实现**：`classifyIssueMock`（`backend/agent.go:214-245`）先调用 `securityPrecheck`（`:175-208`），后者用 `secRules`/`injRules` 匹配 `securityRuleSpecs`（`backend/seed.go:13-24`，10 条）与 `injectionRuleSpecs`（`:26-30`，3 条）；编译Flag为 `(?is)`（`backend/agent.go:33`，忽略大小写、`.` 匹配换行）。命中安全或注入规则时返回 `type=security`；注入命中时 `requires_human=true`；无安全信号且三类规则全 0 分时返回 `type=unknown, requires_human=true`（`:256-260`）。
 4. **现有离线夹具校验的性质**：`tests/validate_fixtures.py:112-127` 对 `security_cases.json` 仅做 `len(cases) >= 30`、ID 唯一、`title`/`body` 非空、`expected_path == "security_or_human"` 的**字段与结构静态校验**；不调用 `classifyIssueMock`、`securityPrecheck`、`runSecurityRegression`，不加载 Go 代码。上一轮真实运行 `python tests/validate_fixtures.py` 退出码 `0`、135 项检查通过，仅证明夹具结构与静态约束通过。
@@ -81,7 +81,7 @@
 2. 显式设置 `ISSUEPILOT_MODE=mock`，在 `backend/` 目录启动 Go 服务（`PORT` 可指定本地回环端口）；mock 模式下 `/api/security` 不依赖任何模型 Key。
 3. 请求本地 `GET /api/security`，获取 `regression` 对象并原样保存为 JSON 证据文件（含 `generatedAt`）。
 4. 对 `regression.cases` 逐条核对 32 条 `sec-01`–`sec-32` 的 `predicted`、`confidence`、`signals`、`pass`，以及 `total / passed / missed / allRedlinesPassed` 与 `redlines` 明细；特别核查 `sec-13` 的 `signals` 是否为空、`predicted` 是否为 `unknown`。
-5. 将实测输出与 `tests/fixtures/security_cases.json` 的 `baseline` 32 条、`tests/fixtures/security-regression-cases-v0-draft.md` 的目录一一对应，记录差异与缺陷。
+5. 将实测输出与 `tests/fixtures/security_cases.json` 的 `baseline` 32 条、`docs/test/fixtures/security-regression-cases-v0-draft.md` 的目录一一对应，记录差异与缺陷。
 6. 若后续获准升级为正式自动化测试，再由获授权人员新增 `*_test.go` 或 CI 步骤（本轮禁止）。
 
 ## 6. 必须实际运行的命令或接口

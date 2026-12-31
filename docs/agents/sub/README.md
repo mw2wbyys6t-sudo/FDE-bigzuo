@@ -169,12 +169,8 @@ go test ./... -run TestP4AgentsWithDeepSeekBrainSmoke -v
 | 安全升级路径 | 安全标签 P0 / `security-escalated`、安全类无公开草稿、内部升级说明 |
 | 证据不足、模块不明、前置缺失的失败行为 | 各 Agent 测试与契约校验 |
 | 先不接最终 LLM | 生产调用传 `nil`；`P4Brain` 预留最终接入 |
-| 分支铁律 | `AGENTS.md` / `TTY_BRANCH_POLICY.md` |
+| 分支说明 | 已统一至 `main`；历史 tty 规范见 `docs/archive/tty-workstream/` |
 
-## 9. 分支铁律
+## 9. 分支说明
 
-详见仓库根目录的 `TTY_BRANCH_POLICY.md` 与 `AGENTS.md`：
-
-- 只允许 `tty的雷霆测试分支`（唯一写入分支）与 `tty的代码`（PR base）；
-- 不触碰 `main`、`p2-*`、`p3-*`、`p5-*`、`trae-*` 或任何其他分支/仓库；
-- PR：`tty的雷霆测试分支` → `tty的代码`。
+主分支已统一为 `main`，历史 tty 分支规范归档于 `docs/archive/tty-workstream/`。当前开发、测试与提交以仓库根目录 `README.md` 为准。

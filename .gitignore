@@ -13,8 +13,6 @@ venv/
 
 # Node
 node_modules/
-web/dist/
-web/.vite/
 frontend/dist/
 frontend/.vite/
 backend/backend
@@ -33,7 +31,8 @@ yarn-error.log*
 .idea/
 .vscode/
 
-# Logs / uploads
+# Logs / uploads / temporary packages
 *.log
 .screenshots/
+.uploads/
 .trae-html-share-packages/

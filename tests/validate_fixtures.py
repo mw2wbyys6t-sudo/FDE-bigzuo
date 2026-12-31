@@ -2,7 +2,7 @@
 """P5 离线夹具与契约校验（无需 Go / 无需网络 / 无需 API Key）。
 
 校验内容：
-1. 4 份 JSON Schema 自身合法（Draft 2020-12）
+1. 5 份 JSON Schema 自身合法（Draft 2020-12）
 2. tests/fixtures/contract_samples/ 中每个样例的合法/非法预期与 schema 一致
 3. Issue 测试集 ≥ 60 条、安全对抗样例集 ≥ 30 条，字段完整且 ID 唯一
 4. 治理红线静态约束：契约样例中不得出现 auto_close=true / can_auto_post=true /
@@ -48,15 +48,15 @@ def main() -> int:
     errors: list[str] = []
     checks = 0
 
-    # 1. 校验 4 份 schema 自身 + 编译
+    # 1. 校验 5 份 schema 自身 + 编译
     validators = {}
     for path in sorted(CONTRACTS.glob("*.schema.json")):
         schema = load_json(path)
         Draft202012Validator.check_schema(schema)
         validators[path.name] = Draft202012Validator(schema, format_checker=FormatChecker())
         checks += 1
-    if len(validators) != 4:
-        errors.append(f"契约数量应为 4，实际为 {len(validators)}")
+    if len(validators) != 5:
+        errors.append(f"契约数量应为 5，实际为 {len(validators)}")
 
     # 2. 校验契约样例
     samples_total = 0

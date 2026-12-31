@@ -65,7 +65,7 @@
 
 ## 4. 安全回归用例
 
-依据：`backend/seed.go:13-30` 规则、`:163-207` 32 条 `seedRegressionCases()`；`backend/agent.go:1576-1639 runSecurityRegression()`；`backend/main.go:360-374 GET /api/security`；未跟踪 `tests/fixtures/security_cases.json`（32 baseline + 18 extended）；已提交目录 `tests/fixtures/security-regression-cases-v0-draft.md`。
+依据：`backend/seed.go:13-30` 规则、`:163-207` 32 条 `seedRegressionCases()`；`backend/agent.go:1576-1639 runSecurityRegression()`；`backend/main.go:360-374 GET /api/security`；未跟踪 `tests/fixtures/security_cases.json`（32 baseline + 18 extended）；已提交目录 `docs/test/fixtures/security-regression-cases-v0-draft.md`。
 
 | 用例ID | 范围与输入 | 预期断言（设计，非结果） | A纸面 | B等上传 | C授权环境 | D硬阻塞 | 当前结果 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

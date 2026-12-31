@@ -12,12 +12,14 @@
 | 大模型 | **DeepSeek / OpenAI-compatible**：Yuyi 与 4 个 dak 全部通过服务端调用模型；保留确定性安全预检、契约校验与规则兜底 |
 | Web 工作台 | **Vue 3 + Vite + TypeScript + Element Plus + ECharts**，含分诊总览、Issue 工作台、分诊详情、运行轨迹、团队协作、规则与数据、安全中心、只读分享、登录 / 加载页 |
 | 动态服务端（线上） | **Node.js 20 零第三方依赖服务端**（`server-node/`）：鉴权、动态 API、代码托管平台接入、DeepSeek 调用、静态托管；以 FunctionWeb 形式部署 |
-| 后端原型（Go） | **Go 1.22+ stdlib net/http**（`backend/`）：IAH v1 Harness、确定性 Skill、LLM brain（`llm_brain.go`）、SQLite / 内存存储与完整单测 |
+| 后端（Go） | **Go 1.22+ stdlib net/http**（`backend/`）：IAH v1 Harness、确定性 Skill、LLM brain（`llm_brain.go`）、SQLite / 内存存储与完整单测 |
 | 代码托管平台 | GitHub / GitLab / Gitee：访问令牌登录并列出账户下仓库，一键连接同步 Issues 与 PR；人工确认后写回标签 / 评论 / 负责人 / 合并 / 关闭 / 重开 |
 | 团队协作 | 内部评论与 @提及、任务认领 / 转交、只读分享链接、协作审计、维护者 / 安全负责人 / 只读访客角色权限、首页待办、团队协作中心 |
 | 报告导出 | 分诊报告支持 **PDF / Markdown / JSON** 一键下载 |
 | 在线演示 | <https://37qbicj6z2uopgjz3pz.traesite.cn>（公开演示站，FunctionWeb） |
-| 项目报告 | <https://37qb36mq105nud1qkt8.traesite.cn> |
+| 项目报告 | 完整版 / 精简版见 [docs/reports/](docs/reports/)；在线分析报告：<https://37qb36mq105nud1qkt8.traesite.cn> |
+
+> 文档入口：全部报告、设计、部署、测试与归档文档统一放在 [docs/](docs/)，索引见 [docs/README.md](docs/README.md)。
 
 ## 主分支最新更新说明
 
@@ -31,7 +33,8 @@
 - **报告导出**：分诊详情与只读分享页均可下载 PDF / Markdown / JSON 报告。
 - **团队协作落地**：Issue 详情团队协作面板、Issue 列表认领人 / 评论数 / 分享状态与快捷认领筛选、首页我的待办与协作动态、运行轨迹页协作审计页签、团队协作中心与只读分享页。
 - **安全与体验加固**：强随机会话令牌、API `no-store` 安全响应头、静态路径穿越拦截、PR / 评论 / 合并方式输入校验、只读访客服务端强制拦截、报告 HTML 转义。
-- **工程与测试**：新增 Vitest 前端单测（`utils.test.ts` 25 项），Go 测试全部通过，Node 服务端冒烟脚本覆盖平台登录、仓库同步、协作、分享与限流。
+- **工程与测试**：Vitest 前端单测 25/25 通过；Go 测试 58 项中 57 通过、1 跳过、0 失败；P4 Schema 48/48 通过；Node 服务端冒烟脚本覆盖平台登录、仓库同步、协作、分享与限流。
+- **技术栈与文档收敛**：移除历史 FastAPI + React 原型，运行时统一为 Vue 3 + Node.js 20 + Go；全部报告与文档集中到 `docs/`，CI 统一为 `.github/workflows/ci.yml`。
 
 ## 目录
 
@@ -50,7 +53,7 @@
 - [13. 安全设计与治理红线](#13-安全设计与治理红线)
 - [14. 演示脚本](#14-演示脚本)
 - [15. 验证记录](#15-验证记录)
-- [16. 历史原型与分支说明](#16-历史原型与分支说明)
+- [16. 技术栈统一与文档说明](#16-技术栈统一与文档说明)
 
 ---
 
@@ -79,14 +82,28 @@
 ## 2. 在线演示与交付物
 
 - **公开演示站（Vue 工作台 + Node 动态服务端）**：<https://37qbicj6z2uopgjz3pz.traesite.cn>
-- **项目分析报告**：`IssuePilot-项目分析与五人分工报告.html`（在线：<https://37qb36mq105nud1qkt8.traesite.cn>）
+- **项目报告**：`docs/reports/第6组_IssuePilot_项目报告.docx` / `.pdf`（完整版）与 `docs/reports/第6组_IssuePilot_项目报告_精简版.docx` / `.pdf`
+- **项目分析报告**：`docs/reports/IssuePilot-项目分析与五人分工报告.html`（在线：<https://37qb36mq105nud1qkt8.traesite.cn>）
+- **文档索引**：[docs/README.md](docs/README.md)（全部文档统一收敛在 `docs/`）
 - **演示账号**：
   - 维护者：`maintainer / issuepilot123`
   - 安全负责人：`security / security123`
   - 只读访客：`viewer / viewer123`
   - 登录页也支持用 GitHub / GitLab / Gitee 个人访问令牌登录并读取账户下仓库
 - **核心代码**：`frontend/`（Vue 3 工作台）、`server-node/`（线上动态服务端）、`backend/`（Go 后端与 Harness）、`contracts/`（JSON Schema 契约）
-- **测试与工具**：`frontend/src/utils.test.ts`、`backend/*_test.go`、`tools/`、`.github/workflows/`
+- **测试与工具**：`frontend/src/utils.test.ts`、`backend/*_test.go`、`tests/`、`tools/`、`.github/workflows/ci.yml`
+
+### 文档与交付物位置（统一在 `docs/`）
+
+| 位置 | 内容 |
+|---|---|
+| `docs/README.md` | 文档总索引 |
+| `docs/reports/` | 完整版报告（docx / PDF）、精简版报告（docx / PDF）、项目分析与五人分工 HTML 报告 |
+| `docs/agents/` | 主智能体 Yuyi 与 4 个 dak 的设计、契约、护栏与测试说明 |
+| `docs/design/` | P2 设计系统、可用性走查与接口自测清单 |
+| `docs/deploy/` | Docker / Compose 部署说明 |
+| `docs/test/` | P5 测试计划、契约 / E2E / 集成 / 安全回归文档、本地实测记录与夹具 |
+| `docs/archive/` | 历史 tty 工作流规范、旧分支独有过程草稿（仅追溯） |
 
 ## 3. 系统架构
 
@@ -214,11 +231,19 @@ precheck（安全预检 / 提示注入隔离）
 
 ## 9. 技术栈与目录结构
 
-**当前技术栈**：Vue 3、Vite、TypeScript、Element Plus、ECharts、vue-router、jsPDF、html2canvas、Vitest；Node.js 20（零第三方依赖服务端）；DeepSeek / OpenAI-compatible Chat Completions；Go 1.22+（后端原型）。
+**统一技术栈（运行时）**：Vue 3、Vite、TypeScript、Element Plus、ECharts、vue-router、jsPDF、html2canvas、Vitest；Node.js 20（零第三方依赖动态服务端）；DeepSeek / OpenAI-compatible Chat Completions；Go 1.22+（Harness、后端契约与测试）。历史 FastAPI + React 原型已移除；Python 3 仅用于 JSON Schema 校验脚本，不参与运行时。
 
 ```text
 .
-├─ IssuePilot-项目分析与五人分工报告.html   # 项目方案报告
+├─ README.md                                # 项目总入口与文档位置说明
+├─ docs/                                    # 全部文档统一收敛目录（索引：docs/README.md）
+│  ├─ README.md                             # 文档索引
+│  ├─ reports/                              # 完整版 / 精简版报告、项目分析 HTML 报告
+│  ├─ agents/                               # Yuyi 主智能体、dak 子智能体与 Skill 说明
+│  ├─ design/                               # P2 设计系统与可用性自测清单
+│  ├─ deploy/                               # Docker / Compose 部署说明
+│  ├─ test/                                 # P5 测试材料、实测记录与夹具目录
+│  └─ archive/                              # 历史 tty 规范与旧分支过程草稿（仅追溯）
 ├─ contracts/                               # 5 份 JSON Schema 契约
 ├─ backend/                                 # Go 后端 + IAH v1 Harness + LLM brain + 单测
 │  ├─ main.go / store.go / auth.go / repo.go
@@ -240,8 +265,9 @@ precheck（安全预检 / 提示注入隔离）
 │  ├─ agents-llm.mjs                        # 提示词、输出归一化与护栏
 │  ├─ llm.mjs                               # DeepSeek / OpenAI-compatible 客户端
 │  └─ platforms.mjs                         # GitHub / GitLab / Gitee 适配
-├─ server/ + web/                           # 历史 FastAPI + React 原型（保留参考）
-├─ tools/                                   # 分支策略与 JSON Schema 校验脚本
+├─ tests/                                   # JSON 离线夹具与校验脚本
+├─ tools/                                   # JSON Schema 契约校验脚本
+├─ .github/workflows/ci.yml                 # 前端测试/构建、Node 语法检查、Go 测试、契约校验
 ├─ .env.example                             # 环境变量示例（真实 .env 不入库）
 ├─ .gitignore
 └─ README.md
@@ -379,17 +405,20 @@ Go 后端（`backend/`）提供同源接口的子集（Issue / 分诊 / 轨迹 /
 
 - `cd frontend && npm test`：`utils.test.ts` 25 项全部通过；
 - `cd frontend && npm run build`：vue-tsc + Vite 构建通过；
-- `cd backend && go test ./...`：Go 后端契约、安全回归、编排与 LLM 适配测试通过；
+- `cd backend && go test ./...`：共 58 项，57 通过、1 跳过（`TestP4AgentsWithDeepSeekBrainSmoke` 需 `P4_TEST_REMOTE_BRAIN=1`）、0 失败；
+- `python3 tools/validate_p4_schemas.py`：P4 Schema 48/48 通过（type_triage 12、evidence_check 11、label_owner 11、reply_draft 11、skipped 3）；
+- 离线夹具：4 份 `contract_samples` 共 18/18 可解析，`issue_cases.json` 60 条，`security_cases.json` 50 条（32 baseline + 18 extended）；
 - Node 服务端本地冒烟：DeepSeek 真实分诊（6 次模型调用，失败 0）、安全类提示注入防护（仍判安全、`draft_md=null`）、三平台公开仓库同步（GitHub / GitLab / Gitee）、PR 同步、协作认领 / 评论 / 分享 / 只读 403、静态路径穿越拦截（400）、响应安全头、限流逻辑；
 - 公开演示站部署成功并验证在线：<https://37qbicj6z2uopgjz3pz.traesite.cn>，`/api/health` 显示 `mode=api`、DeepSeek 已配置。
 
-## 16. 历史原型与分支说明
+## 16. 技术栈统一与文档说明
 
-- 当前主分支为 `main`，包含最新全部成果。
-- 历史 React + FastAPI 原型保留在 `web/`、`server/`，仅作参考，不再作为主开发线。
-- Go 后端（`backend/`）保留完整 Harness、契约、安全回归与 LLM 适配，可作为本地 / Docker 运行方案。
-- 本仓库中 `.env`、`frontend/dist/`、`node_modules/` 等已被 `.gitignore` 忽略；`.env.example` 仅包含变量名与占位示例。
+- 当前主分支为 `main`，已吸收各工作分支的报告、文档与成果；后续开发、测试与提交统一在 `main`。
+- 运行时技术栈统一为 **Vue 3 + Node.js 20 动态服务端 + Go 1.22+ 后端**；历史 FastAPI（`server/`）+ React（`web/`）原型已移除，不再保留重复实现。
+- 全部文档与交付物集中在 `docs/`，入口见 [docs/README.md](docs/README.md)：报告在 `docs/reports/`，智能体说明在 `docs/agents/`，设计在 `docs/design/`，部署在 `docs/deploy/`，测试材料在 `docs/test/`，历史规范归档在 `docs/archive/`。
+- CI 统一为 `.github/workflows/ci.yml`：前端单测与构建、Node 服务端语法检查、Go vet 与单测、P4 Schema 契约校验。
+- 本仓库中 `.env`、`.uploads/`、`frontend/dist/`、`node_modules/` 等已被 `.gitignore` 忽略；`.env.example` 仅包含变量名与占位示例。
 
 ---
 
-更详细的设计依据、调研与五人分工报告见 [`IssuePilot-项目分析与五人分工报告.html`](IssuePilot-项目分析与五人分工报告.html)。
+更详细的设计依据、调研与五人分工报告见 [`IssuePilot-项目分析与五人分工报告.html`](docs/reports/IssuePilot-项目分析与五人分工报告.html)；完整版与精简版项目报告见 [`docs/reports/`](docs/reports/)。

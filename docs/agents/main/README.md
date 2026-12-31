@@ -62,9 +62,6 @@ go test -count=1 ./...
 - `TestDefaultModeIsLocalSkills`：默认 `ISSUEPILOT_MODE` 为 `mock`；
 - `TestTriageAPIRunsWithoutLLMKey`：无 `.env`、无 API Key 直接调用 triage handler 成功，HTTP 200 且无 `_llm`。
 
-## 6. 分支铁律
+## 6. 分支说明
 
-详见仓库根目录的 `TTY_BRANCH_POLICY.md` 与 `AGENTS.md`：
-
-- 只允许 `tty的雷霆测试分支`（唯一写入分支）与 `tty的代码`（PR base）；
-- 不触碰 `main`、`p2-*`、`p3-*`、`p5-*`、`trae-*` 或任何其他分支/仓库。
+主分支已统一为 `main`，历史 tty 分支规范归档于 `docs/archive/tty-workstream/`。当前开发、测试与提交以仓库根目录 `README.md` 为准。
