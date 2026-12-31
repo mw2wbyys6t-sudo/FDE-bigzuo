@@ -7,7 +7,7 @@
 | 文件 | 说明 |
 |---|---|
 | `第6组_IssuePilot_项目报告.docx` | 完整版小组项目报告（Word，V1.4） |
-| `第6组_IssuePilot_项目报告.pdf` | 完整版小组项目报告（PDF，V1.4，74 页） |
+| `第6组_IssuePilot_项目报告.pdf` | 完整版小组项目报告（PDF，V1.4，73 页） |
 | `第6组_IssuePilot_项目报告_精简版.docx` | 精简版项目报告（Word，V1.1） |
 | `第6组_IssuePilot_项目报告_精简版.pdf` | 精简版项目报告（PDF，V1.1，6 页） |
 | `IssuePilot-项目分析与五人分工报告.html` | 项目分析、方案设计与五人分工 HTML 报告 |
