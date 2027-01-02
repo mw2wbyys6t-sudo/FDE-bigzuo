@@ -142,15 +142,17 @@ func snippet(text, kw string) string {
 	if idx < 0 {
 		return ""
 	}
-	start := idx - 24
+	runes := []rune(text)
+	rIdx := len([]rune(lowText[:idx]))
+	start := rIdx - 24
 	if start < 0 {
 		start = 0
 	}
-	end := idx + len(kw) + 24
-	if end > len(text) {
-		end = len(text)
+	end := rIdx + len([]rune(kw)) + 24
+	if end > len(runes) {
+		end = len(runes)
 	}
-	return strings.TrimSpace(strings.ReplaceAll(text[start:end], "\n", " "))
+	return strings.TrimSpace(strings.ReplaceAll(string(runes[start:end]), "\n", " "))
 }
 
 func matchRules(rules []compiledRule, text string) []map[string]any {
